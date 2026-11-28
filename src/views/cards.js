@@ -3,6 +3,7 @@ import { esc } from '../util.js';
 import * as store from '../store.js';
 import * as K from '../cards.js';
 import * as B from '../barcode.js';
+import * as CI from '../codeimg.js';
 import { sheet } from './lessons/ui.js';
 
 let ui = null, q = '', show = '', showArch = false, fixed = false;
@@ -46,7 +47,8 @@ function editSheet(c = null) {
   sheet(`<div class="mid">${c ? 'Κάρτα' : 'Νέα κάρτα'}</div>
     <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(c?.name || '')}" placeholder="π.χ. Γυμναστήριο, Βρεφικός, ΑΒ"></label>
     <label class="f"><span>Κωδικός (αυτό που κρύβει το QR / ο αριθμός κάτω από το barcode)</span><textarea name="code" rows="2">${esc(c?.code || '')}</textarea></label>
-    ${'BarcodeDetector' in window ? '<button type="button" class="btn" data-scan style="margin:-4px 0 12px">📷 Σάρωση με την κάμερα</button>' : ''}
+    <div class="grid2" style="margin:-4px 0 12px">${navigator.mediaDevices?.getUserMedia ? '<button type="button" class="btn" data-scan>📷 Κάμερα</button>' : ''}
+      <label class="btn" style="text-align:center">🖼 Από φωτογραφία<input type="file" accept="image/*" data-photo hidden></label></div>
     <div class="grid2"><label class="f"><span>Τύπος</span><select name="fmt">${B.TYPES.map(([v, l]) => `<option value="${v}" ${v === fmt ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="f"><span>Χρώμα</span><input type="color" name="color" value="${esc(c?.color || '#5b6b7a')}" style="height:44px;padding:4px"></label></div>
     <div data-prev style="background:#fff;padding:10px;border-radius:12px;margin-bottom:12px;max-width:260px"></div>
@@ -76,7 +78,14 @@ function editSheet(c = null) {
     qq('code').addEventListener('input', prev); qq('fmt').addEventListener('change', prev); prev(); privVis();
     el.querySelectorAll('[data-who] .chip').forEach((b) => b.addEventListener('click', () => { who = b.dataset.val; el.querySelectorAll('[data-who] .chip').forEach((x) => x.classList.toggle('on', x === b)); privVis(); }));
     el.querySelectorAll('[data-pin] button').forEach((b) => b.addEventListener('click', () => { pin = Number(b.dataset.val); el.querySelectorAll('[data-pin] button').forEach((x) => x.classList.toggle('on', x === b)); }));
-    el.querySelector('[data-scan]')?.addEventListener('click', () => scan((code, f) => { qq('code').value = code; if (f) qq('fmt').value = f; prev(); }));
+    const got = (code, f) => { qq('code').value = code; if (f) qq('fmt').value = f; prev(); ui.toast('Βρέθηκε ✓'); };
+    el.querySelector('[data-scan]')?.addEventListener('click', () => scan(got));
+    el.querySelector('[data-photo]').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      ui.toast('Ψάχνω τον κωδικό…', 8000);
+      try { const r = await CI.readPhoto(f); if (r) got(r.code, r.fmt); else ui.toast('Δεν βρέθηκε κωδικός — δοκίμασε πιο κοντά, με φως και χωρίς θάμπωμα', 5000); }
+      catch (err) { ui.toast('Δεν διαβάστηκε: ' + err.message, 5000); }
+    });
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${c.name}»;`, 'Διαγραφή'))) return; await store.del(c._sp, c.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
@@ -92,16 +101,17 @@ function editSheet(c = null) {
     };
   });
 }
-/** σάρωση με την κάμερα (BarcodeDetector: Chrome σε Android) */
+/** σάρωση με την κάμερα (σε κάθε κινητό — και iPhone) */
 function scan(done) {
-  const MAP = { qr_code: 'QR_CODE', code_128: 'CODE_128', ean_13: 'EAN_13', upc_a: 'UPC_A', ean_8: 'EAN_8' };
-  sheet(`<div class="mid">Σάρωση</div><video data-v playsinline muted style="width:100%;border-radius:12px;background:#000;margin:10px 0"></video><div class="small muted">Στόχευσε τον κωδικό.</div><button class="btn ghost" data-no>Άκυρο</button>`, async (el, close) => {
+  sheet(`<div class="mid">Σάρωση</div><video data-v playsinline muted style="width:100%;border-radius:12px;background:#000;margin:10px 0"></video><div class="small muted">Στόχευσε τον κωδικό, γέμισε με αυτόν το μεγαλύτερο μέρος της εικόνας. Αν δυσκολεύεται, «Από φωτογραφία».</div><button class="btn ghost" data-no>Άκυρο</button>`, async (el, close) => {
     let stream = null, on = true; const stop = () => { on = false; stream?.getTracks().forEach((t) => t.stop()); close(); };
     el.querySelector('[data-no]').onclick = stop; el.parentElement.addEventListener('click', (e) => { if (e.target === el.parentElement) stop(); });
     try {
-      const det = new window.BarcodeDetector({ formats: Object.keys(MAP) });
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); const v = el.querySelector('[data-v]'); v.srcObject = stream; await v.play();
-      const loop = async () => { if (!on) return; try { const r = await det.detect(v); if (r[0]) { done(r[0].rawValue, MAP[r[0].format]); stop(); return; } } catch (_) { /* */ } setTimeout(loop, 200); }; loop();
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      const tr = stream.getVideoTracks()[0];
+      try { if (tr.getCapabilities?.().focusMode?.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (_) { /* */ }
+      const v = el.querySelector('[data-v]'); v.srcObject = stream; await v.play();
+      const loop = async () => { if (!on) return; try { const r = await CI.readFrame(v); if (r && on) { done(r.code, r.fmt); stop(); return; } } catch (_) { /* */ } setTimeout(loop, 150); }; loop();
     } catch (e) { ui.toast('Δεν άνοιξε η κάμερα: ' + e.message, 4000); stop(); }
   });
 }
