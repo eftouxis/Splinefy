@@ -78,7 +78,11 @@ function editSheet(c = null) {
     qq('code').addEventListener('input', prev); qq('fmt').addEventListener('change', prev); prev(); privVis();
     el.querySelectorAll('[data-who] .chip').forEach((b) => b.addEventListener('click', () => { who = b.dataset.val; el.querySelectorAll('[data-who] .chip').forEach((x) => x.classList.toggle('on', x === b)); privVis(); }));
     el.querySelectorAll('[data-pin] button').forEach((b) => b.addEventListener('click', () => { pin = Number(b.dataset.val); el.querySelectorAll('[data-pin] button').forEach((x) => x.classList.toggle('on', x === b)); }));
-    const got = (code, f) => { qq('code').value = code; if (f) qq('fmt').value = f; prev(); ui.toast('Βρέθηκε ✓'); };
+    const got = (code, f) => {
+      qq('code').value = code;
+      if (!f || B.TYPES.some(([v]) => v === f)) { if (f) qq('fmt').value = f; prev(); ui.toast('Βρέθηκε ✓'); return; }
+      prev(); ui.toast(`Βρέθηκε, αλλά είναι κωδικός ${f.replace('_', ' ')} — δεν μπορώ να τον δείξω ίδιο. Αν η κάρτα έχει και barcode (γραμμές), φωτογράφισε εκείνο.`, 8000);
+    };
     el.querySelector('[data-scan]')?.addEventListener('click', () => scan(got));
     el.querySelector('[data-photo]').addEventListener('change', async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
