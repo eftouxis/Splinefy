@@ -2,7 +2,7 @@
 // 1) the phone's own detector (BarcodeDetector — Chrome on Android), 2) ZXing (every phone, also iPhone), 3) jsQR (QR only).
 const ZX = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
 const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-const MAP = { qr_code: 'QR_CODE', code_128: 'CODE_128', ean_13: 'EAN_13', upc_a: 'UPC_A', ean_8: 'EAN_8' };
+const MAP = { qr_code: 'QR_CODE', code_128: 'CODE_128', ean_13: 'EAN_13', upc_a: 'UPC_A', ean_8: 'EAN_8', aztec: 'AZTEC', pdf417: 'PDF_417', data_matrix: 'DATA_MATRIX', code_39: 'CODE_39', itf: 'ITF', upc_e: 'UPC_E' };
 const loaded = {};
 const load = (src) => (loaded[src] ||= new Promise((res, rej) => {
   const fail = () => { delete loaded[src]; rej(new Error('χρειάζεται ίντερνετ την πρώτη φορά')); };
@@ -23,7 +23,7 @@ async function zxing() {
   await load(ZX); const Z = window.ZXing;
   const hints = new Map();
   hints.set(Z.DecodeHintType.TRY_HARDER, true);
-  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, ['QR_CODE', 'CODE_128', 'EAN_13', 'UPC_A', 'EAN_8'].map((f) => Z.BarcodeFormat[f]));
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, ['QR_CODE', 'CODE_128', 'EAN_13', 'UPC_A', 'EAN_8', 'AZTEC', 'PDF_417', 'DATA_MATRIX', 'CODE_39', 'ITF', 'UPC_E'].map((f) => Z.BarcodeFormat[f]));
   const r = new Z.MultiFormatReader(); r.setHints(hints);
   zx = { Z, r }; return zx;
 }
