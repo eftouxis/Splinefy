@@ -43,8 +43,8 @@ export function readOth(root) {
 }
 /** «Για ποιον» of an expense — the same in every form: Κοινό ½ / Α / Β / Παιδί / + Άλλοι */
 export function forHtml(f, seg) {
-  return `<label class="f"><span>Για ποιον</span>${seg('forx', [['Κοινό', 'Κοινό ½'], ['Α', 'Α'], ['Β', 'Β'], ['Παιδί', 'Παιδί'], ['__oth', '+ Άλλοι']], f.withOth ? '__oth' : f.for)}</label>
-    ${f.for === 'Παιδί' && !f.withOth ? '<div class="small muted" style="margin:-6px 2px 10px">👶 Πληρώνεται από τα λεφτά του Παιδιού — μειώνει όσα έχει. Αν το πληρώνετε εσείς, διάλεξε Κοινό.</div>' : ''}
+  return `<label class="f"><span>Για ποιον</span>${seg('forx', [['Κοινό', 'Α & Β'], ['Α', 'Α'], ['Β', 'Β'], ['Παιδί', 'Παιδί'], ['__oth', '+ Άλλοι']], f.withOth ? '__oth' : f.for, 'fit')}</label>
+    ${f.for === 'Παιδί' && !f.withOth ? '<div class="small muted" style="margin:-6px 2px 10px">👶 Πληρώνεται από τα λεφτά του Παιδιού — μειώνει όσα έχει. Αν το πληρώνετε εσείς, διάλεξε «Α & Β».</div>' : ''}
     ${f.withOth ? `<div class="note" style="margin:-2px 0 10px"><div class="small" style="font-weight:700;margin-bottom:6px">Μοιράζεται</div>${othHtml(f, parseAmount(f.a))}</div>` : ''}`;
 }
 /** tap on «Για ποιον» */
