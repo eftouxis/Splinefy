@@ -15,8 +15,9 @@ export function who(r) {
   if (r.kind === 'Μεταφορά') return `${esc(r.payer)} → ${esc(r.for)}`;
   const O = fx(r).O || (r.for === 'Φίλιππος' ? 'Φίλιππος' : r.for || 'Κοινό');
   const f = { O };
-  const fo = r.kind === 'Έσοδο' ? (r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for === 'Φίλιππος' ? 'Φίλιππος' : '') : (f.O === 'Κοινό' ? 'Άλκης & Χαρά' : f.O === r.payer ? '' : f.O);
-  return fo ? `${esc(r.payer)} → ${esc(fo)}` : esc(r.payer);
+  // για ποιον είναι (Άλκης / Άλκης & Χαρά / Φίλιππος…)· ποιος πλήρωσε γράφεται μόνο όταν δεν είσαι εσύ
+  const fo = r.kind === 'Έσοδο' ? (r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for === 'Φίλιππος' ? 'Φίλιππος' : r.payer) : (f.O === 'Κοινό' ? 'Άλκης & Χαρά' : f.O);
+  return r.payer && r.payer !== state.user ? `${esc(fo)} · ${r.kind === 'Έσοδο' ? 'πήρε' : 'πλήρωσε'} ${esc(r.payer)}` : esc(fo);
 }
 
 export function itemHtml(r, opts = {}) {
