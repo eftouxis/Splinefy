@@ -86,10 +86,24 @@ export async function check() {
     if (!seenStu.has(s.id)) continue;            // a student who is not in the calendar at all: no «not found» guesses
     for (const l of ls) if (l.h > 0 && !mine.some((e) => e.d === l.d)) out.push({ stu: s.id, d: l.d, kind: 'gone', h: 0, time: '', was: { h: l.h, time: l.time || '' } });
   }
+  // μεταφορά: νέο μάθημα στο ημερολόγιο + λείπει μάθημα του προγράμματος του ίδιου μαθητή, ως 7 μέρες απόσταση → μία πρόταση «μεταφορά»
+  for (const a of out.filter((x) => x.kind === 'add')) {
+    const g = out.filter((x) => x.kind === 'gone' && x.stu === a.stu && !x.used && Math.abs(Date.parse(x.d) - Date.parse(a.d)) <= 7 * 864e5)
+      .sort((x, y) => Math.abs(Date.parse(x.d) - Date.parse(a.d)) - Math.abs(Date.parse(y.d) - Date.parse(a.d)))[0];
+    if (g) { g.used = 1; a.kind = 'move'; a.from = g.d; a.was = g.was; }
+  }
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].used) out.splice(i, 1);
   return out.map((x) => ({ ...x, key: `${x.stu}|${x.d}|${x.kind}|${x.h}|${x.time}` })).filter((x) => !ign.has(x.key)).sort((a, b) => (a.d < b.d ? -1 : 1));
 }
 /** accept: the lesson of that day takes the calendar's hours / time (or «did not happen») */
 export async function apply(x) {
+  if (x.kind === 'move') {
+    await store.batch(async () => {
+      await store.put(L.LSP, `lx:${x.stu}:${x.from}`, { type: 'lx', stu: x.stu, d: x.from, h: 0, time: null, mvTo: x.d });
+      await store.put(L.LSP, `lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null, mv: x.from });
+    }, 'Μεταφορά μαθήματος από το ημερολόγιο');
+    return;
+  }
   await store.put(L.LSP, `lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null });
 }
 export async function ignore(x) { const p = pref(); await setPref({ ign: [...(p.ign || []), x.key].slice(-400) }); }
