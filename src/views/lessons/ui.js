@@ -74,6 +74,31 @@ function bindChips(el, name, onPick) {
 }
 
 /** one lesson (student + day): hours, cancel, back to schedule */
+/** μαθήματα του προγράμματος του ίδιου μαθητή, ως 7 μέρες πριν/μετά, που θα μπορούσαν να «μεταφέρθηκαν» σε αυτή τη μέρα */
+function moveCands(stu, d) {
+  return L.lessons({ stu, from: addDays(d, -7), to: addDays(d, 7) }).filter((x) => x.sched > 0 && x.d !== d && !x.mv)
+    .sort((a, b) => Math.abs(Date.parse(a.d) - Date.parse(d)) - Math.abs(Date.parse(b.d) - Date.parse(d)) || (a.d > d ? -1 : 1));     // το πιο κοντινό πρώτο
+}
+/** το μάθημα της od μεταφέρεται στη nd (ακυρώνεται εκεί, μετράει στη νέα μέρα ως «μεταφορά», όχι έκτακτο) */
+async function doMove(stu, od, nd, h, time) {
+  const ex = L.lessons({ stu, from: nd, to: nd, all: true })[0];
+  await store.batch(async () => {
+    await store.put(L.LSP, `lx:${stu}:${od}`, { type: 'lx', stu, d: od, h: 0, time: null, mvTo: nd });
+    if (ex && ex.h > 0 && !ex.sched) await store.put(L.LSP, `lx:${stu}:${nd}`, { type: 'lx', stu, d: nd, mv: od });
+    else await store.put(L.LSP, `lx:${stu}:${nd}`, { type: 'lx', stu, d: nd, h: Math.round(((ex && ex.h > 0 ? ex.h : 0) + h) * 1e6) / 1e6, time: time || ex?.time || null, mv: od });
+  }, `Μεταφορά μαθήματος ${dShort(od)} → ${dShort(nd)}`);
+}
+/** «είναι μεταφορά του μαθήματος…;» για έκτακτο μάθημα */
+export function moveAsk(ui, stu, d, h) {
+  const c = moveCands(stu, d); if (!c.length) return false;
+  sheet(`<div class="mid">Είναι μεταφορά;</div><div class="small muted" style="margin:4px 0 10px">Αν το μάθημα της ${dShort(d)} έγινε αντί για κάποιο του προγράμματος, διάλεξέ το — εκείνο ακυρώνεται και αυτό δεν μετράει σαν έκτακτο.</div>
+    ${c.map((x) => `<button class="btn" data-od="${x.d}">↔ Αντί για ${dShort(x.d)}${x.time ? ' · ' + esc(String(x.time).slice(0, 5)) : ''}</button>`).join('')}
+    <button class="btn ghost" data-no>Όχι, είναι έκτακτο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelectorAll('[data-od]').forEach((b) => b.addEventListener('click', async () => { await doMove(stu, b.dataset.od, d, h); close(); ui.toast('Μεταφέρθηκε ✓'); }));
+  });
+  return true;
+}
 export function lessonSheet(stu, d, ui) {
   const st = L.student(stu);
   const l = L.lessons({ stu, from: d, to: d, all: true })[0];
@@ -94,6 +119,8 @@ export function lessonSheet(stu, d, ui) {
     <label class="f"><span>📝 Σημείωση μαθήματος</span><input name="nnote" placeholder="π.χ. πήρε 18 στο τεστ, κάναμε εξισώσεις"></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>
     ${l?.ov && sched ? '<button class="btn" data-reset>Όπως το πρόγραμμα</button>' : ''}
+    ${l?.h > 0 && sched ? '<button class="btn" data-move>↔ Μεταφορά σε άλλη μέρα (μόνο αυτό)</button>' : ''}
+    ${l?.h > 0 && !sched && !l.mv && moveCands(stu, d).length ? '<button class="btn" data-isMove>↔ Έγινε αντί για μάθημα του προγράμματος</button>' : ''}
     ${slot ? '<button class="btn" data-slotfrom>↻ Άλλη μέρα / ώρα από εδώ και πέρα</button><button class="btn" data-sdel style="color:var(--red)">🗑 Διαγραφή</button>' : ''}
     ${l?.ov && !sched ? '<button class="btn" data-dellesson style="color:var(--red)">🗑 Διαγραφή μαθήματος</button>' : ''}
     ${location.hash.startsWith('#/lessons/s/') ? '' : `<button class="btn" data-card>Καρτέλα ${esc(L.label(st))} ›</button>`}
@@ -113,6 +140,15 @@ export function lessonSheet(stu, d, ui) {
     el.querySelector('[data-dellesson]')?.addEventListener('click', async () => { await store.del(L.LSP, l.ov); close(); ui.toast('Το μάθημα σβήστηκε ✓'); });
     el.querySelector('[data-reset]')?.addEventListener('click', async () => { await store.del(L.LSP, l.ov, { quiet: true }); close(); ui.toast('Όπως το πρόγραμμα ✓'); });
     el.querySelector('[data-slotfrom]')?.addEventListener('click', () => { close(); slotSheet(ui, stu, slot, d); });
+    el.querySelector('[data-ismove]')?.addEventListener('click', () => { close(); setTimeout(() => moveAsk(ui, stu, d, l.h), 0); });
+    el.querySelector('[data-move]')?.addEventListener('click', () => { close(); setTimeout(() => {
+      sheet(`<div class="mid">Μεταφορά μαθήματος</div><div class="small muted" style="margin:4px 0 10px">${esc(L.label(st))} · από ${dShort(d)} — τα επόμενα μένουν όπως είναι</div>
+        <div class="grid2"><label class="f"><span>Νέα μέρα</span><input type="date" name="nd" value="${today()}"></label><label class="f"><span>Ώρα</span><input name="nt" value="${esc(l.time || '')}" placeholder="π.χ. 17:00"></label></div>
+        <button class="btn primary" data-ok>Μεταφορά</button><button class="btn ghost" data-no>Άκυρο</button>`, (e2, c2) => {
+        e2.querySelector('[data-no]').onclick = c2;
+        e2.querySelector('[data-ok]').onclick = async () => { const nd = e2.querySelector('[name=nd]').value; if (!nd || nd === d) { ui.toast('Διάλεξε άλλη μέρα'); return; } await doMove(stu, d, nd, l.h, e2.querySelector('[name=nt]').value.trim()); c2(); ui.toast(`Μεταφέρθηκε στις ${dShort(nd)} ✓`); };
+      });
+    }, 0); });
     el.querySelector('[data-sdel]')?.addEventListener('click', async () => {
       const ans = await askScope('Διαγραφή', `${esc(L.label(st))} · ${dShort(d)} ${d.slice(0, 4)}`, { del: true });
       if (!ans) return;
@@ -155,7 +191,7 @@ export function addLessonSheet(ui, stu0 = null, d0 = today()) {
   const list = L.students().filter((s) => L.isActive(s, d0));
   let stu = stu0 || list[0]?.id, d = d0;
   if (!stu) { ui.toast('Πρόσθεσε πρώτα μαθητή'); return; }
-  sheet(`<div class="mid">Νέο μάθημα</div><div class="small muted" style="margin-bottom:10px">έκτακτο ή αναπλήρωση (τα κανονικά μπαίνουν μόνα τους από το πρόγραμμα)</div>
+  sheet(`<div class="mid">Νέο μάθημα</div><div class="small muted" style="margin-bottom:10px">έκτακτο ή μεταφορά (τα κανονικά μπαίνουν μόνα τους από το πρόγραμμα)</div>
     ${studentChips(list, stu)}
     <div class="grid2" style="margin-top:12px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${d}"></label>
     <label class="f"><span>Ώρες</span><input name="h" inputmode="decimal" value="${fmtH(L.student(stu)?.dur || 1)}"></label></div>
@@ -168,6 +204,7 @@ export function addLessonSheet(ui, stu0 = null, d0 = today()) {
       const ex = L.lessons({ stu, from: d, to: d, all: true })[0];
       await store.put(L.LSP, `lx:${stu}:${d}`, { type: 'lx', stu, d, h: (ex && ex.h > 0 ? ex.h : 0) + h });
       close(); ui.toast('Προστέθηκε ✓');
+      if (!(ex && ex.sched)) setTimeout(() => moveAsk(ui, stu, d, h), 300);
     };
   });
 }
