@@ -32,7 +32,7 @@ export default {
       if (l?.h) { mh += l.h; mv += l.v; }
       const cls = ['cal-d', d === t ? 'today' : '', hol ? (hol.kind === 'αργία' ? 'hol' : 'fest') : '', we ? 'we' : '',
         l ? (l.h ? (d <= t ? 'done' : 'plan') : 'off') : '', st.start && d < st.start ? 'out' : '', st.end && d > st.end ? 'out' : ''].join(' ');
-      cells += `<button class="${cls}" data-day="${d}" title="${esc(hol?.name || '')}"><span>${Number(d.slice(8))}</span><b>${l ? (l.h ? fmtH(l.h) : '✗') : ''}${ppd.has(d) ? '<i style="display:block;font-style:normal;font-size:10px;color:var(--green,#2a9d8f)">€✓</i>' : ''}</b></button>`;
+      cells += `<button class="${cls}" data-day="${d}" title="${esc(hol?.name || '')}"><span>${Number(d.slice(8))}</span><b>${l ? (l.h ? fmtH(l.h) : '✗') : ''}${l?.h && L.online(id, d) ? '<i style="display:block;font-style:normal;font-size:10px">💻</i>' : ''}${ppd.has(d) ? '<i style="display:block;font-style:normal;font-size:10px;color:var(--green,#2a9d8f)">€✓</i>' : ''}</b></button>`;
     }
     const mp = L.payments(id).filter((p) => (p.md || p.d).startsWith(month)).reduce((s, p) => s + p.a, 0);
     // school-year table
