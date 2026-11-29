@@ -20,19 +20,21 @@ import * as H from '../health.js';
 import { parseRx } from '../meds.js';
 import { rxSheet } from './meds.js';
 
+/** «όχι μισό-μισό»: ο καθένας γράφει το δικό του μέρος· αποθηκεύεται πάντα το μέρος του Άλκη */
+const alkShare = (share, a) => { const v = parseAmount(share); if (v == null) return null; return store.state.user === 'Χαρά' ? Math.round(((parseAmount(a) || 0) - v) * 100) / 100 : v; };
 /** «who finally pays what» line under the expense form */
 function burdenHtml(f) {
   const amt = parseAmount(f.a); if (f.kind !== 'Έξοδο' || !amt) return '';
   const oth = (f.oth || []).filter((o) => o.p && (o.a != null || o.f));
   const both = f.payer === 'Και οι 2' ? parseAmount(f.both) ?? (parseAmount(f.bothX) != null ? amt - parseAmount(f.bothX) : null) : null;
-  const r = { kind: 'Έξοδο', d: '2000-01-01', a: amt, payer: f.payer === 'Και οι 2' ? 'Άλκης' : f.payer, for: f.for || 'Κοινό', both, share: f.for === 'Κοινό' ? parseAmount(f.share) : null, oth };
+  const r = { kind: 'Έξοδο', d: '2000-01-01', a: amt, payer: f.payer === 'Και οι 2' ? 'Άλκης' : f.payer, for: f.for || 'Κοινό', both, share: f.for === 'Κοινό' ? alkShare(f.share, amt) : null, oth };
   if (f.ofc && f.for === 'Χαρά' && f.payer !== 'Χαρά' && f.payer !== 'Και οι 2' && (f.ooff ?? !f.id)) return `🏢 Έξοδο του γραφείου → <b>το γραφείο της Χαράς χρωστάει ${eur(amt)}</b> ${f.payer === 'Άλκης' ? 'στον Άλκη' : 'σε ' + esc(f.payer)} (η Χαρά προσωπικά δεν χρωστάει τίποτα).`;
   const x = fx(r, '9999-12-31');
   const credLine = (() => { if (!f.cred) return ''; const c = P.credits(f.id, f.cred).find((z) => z.id === f.cred); if (!c) return ''; const used = Math.min(amt, Math.max(0, c.avail)), rest = amt - used;
     return `💳 Από το πιστωτικό ${esc(c.name)}: <b>${eur(used)}</b>${rest > 0.004 ? ` · τα υπόλοιπα <b>${eur(rest)}</b> τα πληρώνει όποιος διάλεξες στο «Πλήρωσε»` : ` · μένει πιστωτικό ${eur(c.avail - used)}`}`; })();
   const othParts = oth.map((o) => [P.person(o.p)?.name || '—', o.a != null ? o.a : o.f * amt]);
   const parts = (x.O === 'Φίλιππος' ? [['Φίλιππος', x.N]] : [['Άλκης', x.Q], ['Χαρά', x.S]]).filter(([, v]) => Math.abs(v) > 0.004).concat(othParts);
-  const lines = [...(credLine ? [credLine] : []), `Τελικά το επιβαρύνονται: ${parts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(' · ') || '—'}`];
+  const lines = [...(credLine ? [credLine] : []), `Επιβαρύνονται από αυτό το έξοδο: ${parts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(' · ') || '—'}`];
   if (x.O === 'Φίλιππος') lines.push('Βγαίνει από τα χρήματα του Φιλίππου (πορτοφόλι του).');
   else { const net = x.P - x.Q; if (Math.abs(net) > 0.004) lines.push(net > 0 ? `→ Η Χαρά χρωστάει στον Άλκη <b>${eur(net)}</b> από αυτό` : `→ Ο Άλκης χρωστάει στη Χαρά <b>${eur(-net)}</b> από αυτό`); }
   if (othParts.length) lines.push(r.payer === store.state.user ? `→ ${othParts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(', ')} στα Χρωστούμενα (σου τα χρωστάνε)` : '→ Τα Χρωστούμενα μετράνε μόνο όταν πλήρωσες εσύ.');
@@ -185,7 +187,7 @@ export default {
         let r = store.state.data[sp]?.recs.get(id);
         if (!r && id.includes('@')) { occ = recurringMovements('2100-01-01', 'all').find((x) => x.id === id); r = occ; }
         if (!r) return `<h1>Δεν βρέθηκε</h1><a class="btn" href="#/">Αρχική</a>`;
-        f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(r.share), cons: cm(r.cons), q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '' };
+        f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === 'Χαρά' && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '' };
         if (r.kind === 'Έξοδο' && r.both != null) { f.payer = 'Και οι 2'; f.bothX = String(Math.round(((r.a || 0) - r.both) * 100) / 100).replace('.', ','); }
       }
     } else if (!f || f.id || f.kindKey !== a || location.hash.includes('?')) { f = blank(a); f.kindKey = a; if (f.desc) { const m0 = memory().get(norm(f.desc)); if (m0 && m0.kind === f.kind) { if (!f.cat && m0.cat) f.cat = m0.cat; f.for = m0.for ?? f.for; } } if (location.hash.includes('?')) history.replaceState(null, '', `#/add/${a}`); }
@@ -291,8 +293,8 @@ export default {
       ${f.id && f.inst && f.inst.n ? `<div class="note" style="margin-bottom:10px">💳 Δόση ${f.inst.i}/${f.inst.n} · σύνολο ${eur(f.inst.total)}
         <button type="button" class="btn sm ghost red" data-instdel style="margin-left:6px">Διαγραφή όλων των δόσεων</button></div>` : ''}
       ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && f.cat !== 'Αυτοκίνητο') ? 'open' : ''}><summary>Περισσότερα ▾</summary>
-        ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό αλλά όχι μισό-μισό: πόσα είναι ${me === 'Άλκης' ? 'τα δικά σου' : 'του Άλκη'} (€)</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισό-μισό">
-            <div class="small muted" style="margin:4px 2px 0">Π.χ. λογαριασμός 46,73 € όπου τα 10 € ${me === 'Άλκης' ? 'είναι δικά σου' : 'είναι του Άλκη'}: γράψε 10 — τα υπόλοιπα χρεώνονται στη${me === 'Άλκης' ? ' Χαρά' : ' Χαρά (σε σένα)'}.</div></label>` : ''}
+        ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό αλλά όχι μισό-μισό: πόσα είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'} (€)</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισό-μισό">
+            <div class="small muted" style="margin:4px 2px 0">Π.χ. λογαριασμός 46,73 € όπου τα 10 € είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'}: γράψε 10 — τα υπόλοιπα χρεώνονται ${me === 'Άλκης' ? 'στη Χαρά' : 'στον Άλκη'}.</div></label>` : ''}
         ${k === 'Έξοδο' && f.cat === 'Αυτοκίνητο' && K.cars().length && !K.isFuelText(f.desc) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
         ${k === 'Έξοδο' && !(f.trip || T.tripOn(f.d || today()) || f.showTrip) ? '<button type="button" class="btn sm ghost" data-showtrip style="margin-bottom:8px">✈️ Σε ταξίδι…</button>' : ''}
         ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι (για να μετράει στα έξοδα του ταξιδιού)</span>
@@ -469,7 +471,7 @@ export default {
       if (!f.id && f.kind !== 'Μεταφορά') { const w = amountWarning(f, amt); if (w && !(await ui.confirm(w, `Ναι, ${eur(amt)}`, false))) return; }
       f._saving = 1; setTimeout(() => { if (f) f._saving = 0; }, 1500);
       const rec = { type: 'tx', d: f.d, a: amt, desc: f.desc.trim(), cat: f.kind === 'Μεταφορά' ? 'Μεταφορά μεταξύ μας' : f.cat, kind: f.kind,
-        payer: f.payer, for: f.for, both: parseAmount(f.both), share: parseAmount(f.share), trip: f.trip || null, note: f.note || null,
+        payer: f.payer, for: f.for, both: parseAmount(f.both), share: alkShare(f.share, amt), trip: f.trip || null, note: f.note || null,
         bill: f.bill || billType(f.desc) || null, period: f.period || null, cons: parseAmount(f.cons), heat: parseAmount(String(f.heat ?? '')), fix: parseAmount(String(f.fix ?? '')),
         stu: f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' ? f.stu || null : null, md: null, ...(f.id && f.inst && typeof f.inst === 'object' ? { inst: f.inst } : {}),
         extra: f.kind === 'Έσοδο' && f.cat === 'Μισθός' && (f.extra === true || f.extra === 'on') ? true : null,

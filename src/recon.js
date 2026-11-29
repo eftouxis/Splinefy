@@ -5,12 +5,14 @@ import { state } from './store.js';
 import { today } from './util.js';
 import { movements, fx, othSum } from './ledger.js';
 import { startBal, mySpace } from './views/list.js';
-import { KINDS } from './people.js';
+import { KINDS, entries, people } from './people.js';
 
 const SAVE = new Set(['Επενδύσεις', 'Αποταμίευση']);
 export const cfg = () => store.records('pref', [mySpace()]).find((r) => r.id === 'recon') || null;
 export const checks = () => store.records('recon', [mySpace()]).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (b._m || '').localeCompare(a._m || '')));
-export async function setAccts(accts) { await store.put(mySpace(), 'recon', { type: 'pref', accts }); }
+export async function setAccts(accts, held) { await store.put(mySpace(), 'recon', { type: 'pref', accts, ...(held ? { held } : {}) }); }
+/** άτομα με υπόλοιπο στις Οφειλές (για την επιλογή «τα χρήματά τους είναι στους λογαριασμούς μου», π.χ. αποθεματικό πολυκατοικίας) */
+export const debtPeople = () => people().map((p) => ({ ...p, bal: Math.round(entries(p.id).reduce((x, e) => x + e.a, 0) * 100) / 100 }));
 
 /** αφετηρία: { d, a, incl, src } — incl: μετράει και η ίδια η μέρα (αρχικό υπόλοιπο) ή μόνο μετά (έλεγχος στο τέλος της μέρας) */
 export function base() {
@@ -22,10 +24,12 @@ export function base() {
 export function expected(b = base(), to = today()) {
   if (!b) return null;
   const me = state.user, A = me === 'Άλκης';
-  const r0 = { inc: 0, exp: 0, inv: 0, partner: 0, phil: 0, others: 0, n: 0, months: new Map() };
+  const r0 = { inc: 0, exp: 0, inv: 0, partner: 0, phil: 0, others: 0, cred: 0, held: 0, n: 0, months: new Map() };
+  const addM = (d, v) => { const m = d.slice(0, 7); r0.months.set(m, (r0.months.get(m) || 0) + v); };
   const inR = (d) => (b.incl ? d >= b.d : d > b.d) && d <= to;
   for (const r of movements()) {
     if (r.skipped || !inR(r.d)) continue;
+    if (r.cred && r.credA && r.payer === me) { r0.cred += r.credA; addM(r.d, r.credA); }      // πληρώθηκε από πιστωτικό (π.χ. Polygon): δεν βγήκε από τους λογαριασμούς σου
     const f = fx(r, to); const U = A ? f.U : f.V, P = A ? f.P : f.R, Q = A ? f.Q : f.S;
     const own = -U, partner = -(P - Q), phil = A ? f.T || 0 : 0, oth = r.payer === me && r.oth ? -othSum(r) : 0;
     if (!(own || partner || phil || oth)) continue;
@@ -37,7 +41,12 @@ export function expected(b = base(), to = today()) {
     if (!inR(m.d || '')) continue; const s = m.k === 'got' ? 1 : m.k === 'gave' ? -1 : 0; if (!s) continue;
     r0.others += s * (m.a || 0); const mm = m.d.slice(0, 7); r0.months.set(mm, (r0.months.get(mm) || 0) + s * (m.a || 0));
   }
-  const tot = b.a + r0.inc + r0.exp + r0.inv + r0.partner + r0.phil + r0.others;
+  const held = new Set(cfg()?.held || []);                       // χρήματα άλλων που είναι στους λογαριασμούς σου: τα χρέη σου προς αυτούς = μετρητά
+  for (const pid of held) for (const e of entries(pid)) {
+    if (!e.m || !['iowe', 'owesme', 'set'].includes(e.m.k) || !inR(e.d || '')) continue;
+    r0.held -= e.a; addM(e.d, -e.a);
+  }
+  const tot = b.a + r0.inc + r0.exp + r0.inv + r0.partner + r0.phil + r0.others + r0.cred + r0.held;
   return { ...r0, base: b, total: Math.round(tot * 100) / 100 };
 }
 export async function save(accts, accepted) {

@@ -21,10 +21,13 @@ export function tripOn(d) {
 }
 /** quick picks for the form: on now / upcoming / recently used */
 export function recentTrips(d = today()) {
+  const lim = addDays(d, -10), ended = new Set();          // ταξίδι που τελείωσε πάνω από 10 μέρες πριν δεν προτείνεται
   const used = new Map();
   for (const r of movements()) if (r.trip && r.d >= addDays(d, -120)) used.set(r.trip, Math.max(used.get(r.trip) || 0, Date.parse(r.d)));
-  const soon = records('trip').filter((t) => (t.end && t.end >= addDays(d, -30)) || (!t.end && t.start && t.start >= addDays(d, -30))).map((t) => t.name);
-  return [...new Set([...soon, ...[...used.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n)])].slice(0, 5);
+  for (const t of records('trip')) if ((t.end || t.start) && (t.end || t.start) < lim) ended.add(t.name);
+  const soon = records('trip').filter((t) => (t.end && t.end >= lim) || (!t.end && t.start && t.start >= lim)).map((t) => t.name);
+  const recent = [...used.entries()].filter(([n, ms]) => !ended.has(n) && ms >= Date.parse(lim)).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  return [...new Set([...soon, ...recent])].slice(0, 5);
 }
 export function moves(name) {
   const n = norm(name).trim();

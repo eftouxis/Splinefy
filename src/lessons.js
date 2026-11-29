@@ -86,11 +86,19 @@ function build() {
   }
   for (const x of lx) {
     const key = `${x.stu}|${x.d}`; const cur = L.get(key);
-    if (cur) { cur.oh = cur.h; cur.otime = cur.time; cur.h = x.h || 0; cur.ov = x.id; if (x.time) cur.time = x.time; if (x.v != null) cur.fv = x.v; }
-    else L.set(key, { stu: x.stu, d: x.d, h: x.h || 0, sched: 0, time: x.time || '', ov: x.id, fv: x.v });
+    if (cur) { cur.oh = cur.h; cur.otime = cur.time; cur.h = x.h || 0; cur.ov = x.id; if (x.time) cur.time = x.time; if (x.v != null) cur.fv = x.v; if (x.mv) cur.mv = x.mv; if (x.mvTo) cur.mvTo = x.mvTo; }
+    else L.set(key, { stu: x.stu, d: x.d, h: x.h || 0, sched: 0, time: x.time || '', ov: x.id, fv: x.v, mv: x.mv || null });
   }
   const cancelled = [];                                          // προγραμματισμένα που ακυρώθηκαν (για το «δεν θα γίνει»)
-  for (const [k, l] of L) if (!(l.h > 0)) { if (l.sched) cancelled.push({ stu: l.stu, d: l.d, time: l.otime || l.time, h: 0, sched: l.oh || l.sched, ov: l.ov, v: 0, cancelled: 1 }); L.delete(k); }
+  for (const [k, l] of L) if (!(l.h > 0)) { if (l.sched) cancelled.push({ stu: l.stu, d: l.d, time: l.otime || l.time, h: 0, sched: l.oh || l.sched, ov: l.ov, v: 0, cancelled: 1, mvTo: l.mvTo || null }); L.delete(k); }
+  // μεταφορά: έκτακτο μάθημα + ακυρωμένο μάθημα του προγράμματος του ίδιου μαθητή, ως 7 μέρες απόσταση → «μεταφέρθηκε», όχι έκτακτο
+  const used = new Set(cancelled.filter((c) => c.mvTo).map((c) => `${c.stu}|${c.d}`));
+  for (const l of L.values()) {
+    if (l.sched || !(l.h > 0) || l.mv) continue;
+    const near = cancelled.filter((c) => c.stu === l.stu && !c.mvTo && !used.has(`${c.stu}|${c.d}`) && Math.abs(Date.parse(c.d) - Date.parse(l.d)) <= 7 * 864e5)
+      .sort((a, b) => Math.abs(Date.parse(a.d) - Date.parse(l.d)) - Math.abs(Date.parse(b.d) - Date.parse(l.d)))[0];
+    if (near) { l.mv = near.d; near.mvTo = l.d; used.add(`${near.stu}|${near.d}`); }
+  }
   const lessons = [...L.values()].map((l) => ({ ...l, v: l.fv != null ? l.fv : valueOf(byId.get(l.stu), l.d, l.h) }))
     .sort((a, b) => (a.d === b.d ? (a.time < b.time ? -1 : 1) : a.d < b.d ? -1 : 1));
   const pays = records('tx', [LSP]).filter((r) => r.stu && byId.has(r.stu)).concat(records('lpay', [LSP]).filter((r) => byId.has(r.stu)));

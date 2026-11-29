@@ -138,7 +138,7 @@ function otherCard() {
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
   const who = me === 'Άλκης' ? 'τη Χαρά' : 'τον Άλκη';
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length})</b><button class="btn sm" data-seeno>OK</button></div>
-    <div class="small" style="margin-top:6px">${l.slice(0, 10).map(({ r, isNew, del }) => `${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'κοινό' : r.for) : ''}</span>`).join('<br>')}${l.length > 10 ? `<br>… και ${l.length - 10} ακόμα` : ''}</div></div>`;
+    <div class="small" style="margin-top:6px">${l.slice(0, 10).map(({ r, isNew, del }) => `${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span>`).join('<br>')}${l.length > 10 ? `<br>… και ${l.length - 10} ακόμα` : ''}</div></div>`;
 }
 function tidyCard() {
   const m = TD.misplaced(); const n = m.tx.length + m.rec.length; if (!n) return '';

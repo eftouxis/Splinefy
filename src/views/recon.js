@@ -24,7 +24,7 @@ export default {
     ${e ? `<div class="card"><div class="small muted" style="margin-bottom:6px">Τι θα έπρεπε να έχεις</div>
       <div class="row" style="padding:5px 0;border-bottom:1px solid var(--line,#2a3442)"><span class="grow">${b.src === 'check' ? `Έλεγχος ${dFull(b.d)}` : `Αρχικό υπόλοιπο ${dFull(b.d)}`}</span><b>${eur(b.a)}</b></div>
       ${row('Έσοδα', e.inc, 'pos')}${row('Έξοδα', e.exp)}${e.inv ? row('Σε επενδύσεις / αποταμίευση', e.inv) : ''}
-      ${row('Με τη Χαρά (κοινά, πληρωμές μεταξύ σας)', e.partner)}${e.phil ? row('Λεφτά του Φιλίππου που κρατάς', e.phil) : ''}${e.others ? row('Με άλλους (Οφειλές)', e.others) : ''}
+      ${row('Με τη Χαρά (κοινά, πληρωμές μεταξύ σας)', e.partner)}${e.phil ? row('Λεφτά του Φιλίππου που κρατάς', e.phil) : ''}${e.others ? row('Με άλλους (Οφειλές: δόσατε / πήρατε χρήματα)', e.others) : ''}${e.cred ? row('Πληρώθηκαν από πιστωτικό (π.χ. διαχείριση)', e.cred) : ''}${e.held ? row('Χρήματα άλλων που κρατάς (π.χ. αποθεματικό)', e.held) : ''}
       <div class="row" style="padding-top:8px"><span class="grow mid">Αναμενόμενο</span><span class="mid">${eur(e.total)}</span></div></div>` : ''}
     ${diff != null ? `<div class="card center" style="border:2px solid ${Math.abs(diff) < 5 ? 'var(--green)' : 'var(--red)'}"><div class="small muted">Διαφορά (έχεις − θα έπρεπε)</div>
       <div class="big ${Math.abs(diff) < 5 ? 'pos' : 'neg'}" style="font-size:28px;font-weight:700">${sgn(diff)}</div>
@@ -48,9 +48,12 @@ export default {
     });
     root.querySelector('[data-accts]')?.addEventListener('click', () => {
       sheet(`<div class="mid">Λογαριασμοί</div><div class="small muted" style="margin:4px 0 8px">Ένας ανά γραμμή — π.χ. Μετρητά, η τράπεζά σου, Revolut. Οι επενδύσεις δεν μπαίνουν εδώ.</div>
-        <textarea data-list rows="5">${esc(accts().join('\n'))}</textarea><button class="btn primary" data-ok style="width:100%;margin-top:8px">Αποθήκευση</button><button class="btn ghost" data-no style="width:100%;margin-top:6px">Άκυρο</button>`, (el, close) => {
+        <textarea data-list rows="5">${esc(accts().join('\n'))}</textarea>
+        ${(() => { const ps = R.debtPeople().filter((p) => Math.abs(p.bal) > 0.004 || (R.cfg()?.held || []).includes(p.id)); const h = R.cfg()?.held || [];
+          return ps.length ? `<div class="small muted" style="margin:12px 0 4px">Χρήματα άλλων που είναι μέσα στους λογαριασμούς σου (π.χ. αποθεματικό πολυκατοικίας):</div>${ps.map((p) => `<label class="row small" style="gap:8px;margin:4px 0"><input type="checkbox" data-held="${esc(p.id)}" style="width:auto" ${h.includes(p.id) ? 'checked' : ''}> ${esc(p.name)} <span class="muted">(${p.bal < 0 ? 'τους χρωστάς ' + eur(-p.bal) : 'σου χρωστάνε ' + eur(p.bal)})</span></label>`).join('')}` : ''; })()}
+        <button class="btn primary" data-ok style="width:100%;margin-top:8px">Αποθήκευση</button><button class="btn ghost" data-no style="width:100%;margin-top:6px">Άκυρο</button>`, (el, close) => {
         el.querySelector('[data-no]').onclick = close;
-        el.querySelector('[data-ok]').onclick = async () => { const l = el.querySelector('[data-list]').value.split('\n').map((x) => x.trim()).filter(Boolean); if (!l.length) return; await R.setAccts(l); close(); ui.render(); };
+        el.querySelector('[data-ok]').onclick = async () => { const l = el.querySelector('[data-list]').value.split('\n').map((x) => x.trim()).filter(Boolean); if (!l.length) return; await R.setAccts(l, [...el.querySelectorAll('[data-held]:checked')].map((c) => c.dataset.held)); close(); ui.render(); };
       });
     });
   },
