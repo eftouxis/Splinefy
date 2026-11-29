@@ -88,6 +88,7 @@ export function lessonSheet(stu, d, ui) {
     <div class="grid2"><label class="f"><span>Άλλη διάρκεια (π.χ. 1:20)</span><input name="hx" inputmode="decimal" placeholder="${fmtH(h)}"></label>
       <label class="f"><span>Ώρα / σημείωση</span><input name="time" value="${esc(time)}" placeholder="π.χ. 17:00"></label></div>
     <div class="small muted" data-valtxt></div>
+    <label class="row small" style="gap:8px;margin:10px 2px"><input type="checkbox" name="onl" style="width:auto" ${L.online(stu, d) ? 'checked' : ''}> 💻 Διαδικτυακό</label>
     ${(() => { const on = L.notes(stu).filter((n) => n.d === d || (n.imp && !n.done && n.d < d)); return on.length ? `<div class="note small" style="margin:8px 0">${on.map((n) => `<div class="row" style="margin:3px 0"><span class="grow">${n.imp ? (n.done ? '✓ ' : '📌 ') : '📝 '}${esc(n.text)}${n.d !== d ? ` <span class="muted">(${dShort(n.d)})</span>` : ''}</span>${n.imp && !n.done ? `<button type="button" class="btn sm" data-ndone="${esc(n.id)}" style="width:auto">✓</button>` : ''}</div>`).join('')}</div>` : ''; })()}
     <label class="f"><span>📌 Για την επόμενη φορά (στην αρχική από την προηγούμενη μέρα)</span><input name="nimp" placeholder="π.χ. γράφει διαγώνισμα την Παρασκευή"></label>
     <label class="f"><span>📝 Σημείωση μαθήματος</span><input name="nnote" placeholder="π.χ. πήρε 18 στο τεστ, κάναμε εξισώσεις"></label>
@@ -123,6 +124,8 @@ export function lessonSheet(stu, d, ui) {
     });
     el.querySelector('[data-ok]').onclick = async () => {
       await saveNotes();
+      const onl = el.querySelector('[name=onl]').checked;
+      if (onl !== L.online(stu, d)) { if (onl) await store.put(L.LSP, `lo:${stu}:${d}`, { type: 'lonl', stu, d, on: 1 }); else await store.del(L.LSP, `lo:${stu}:${d}`, { quiet: true }); }
       time = el.querySelector('[name=time]').value.trim();
       if (time === (l?.time || '') && l && Math.abs(h - cur) > 1e-9 && h) time = spanOf(time, h) || '';     // other hours, same start → the end follows
       const id = `lx:${stu}:${d}`;

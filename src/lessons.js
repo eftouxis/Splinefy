@@ -101,6 +101,8 @@ export const students = () => build().students;
 export const archive = () => build().archive;
 const firstName = (s) => (s.full || s.name || '').trim().split(/\s+/)[0];
 /** how a student is shown: first name; full name only when two active students share it */
+/** διαδικτυακό μάθημα εκείνη τη μέρα (record «lonl», id lo:stu:d) */
+export const online = (stu, d) => records('lonl', [LSP]).some((r) => r.stu === stu && r.d === d && r.on);
 export function label(s) {
   if (!s) return '';
   const c = build();

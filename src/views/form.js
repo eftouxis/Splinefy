@@ -88,10 +88,13 @@ function bindAc(root, input, kind) {
   const box = root.querySelector('[data-ac]'); if (!box || !input) return;
   const show = () => {
     let q = norm(input.value).trim(); if (!q) { box.hidden = true; return; }
-    const gl = /[a-z]/.test(q); if (gl) q = latin(q);          // γράφεις με αγγλικό πληκτρολόγιο: «magk» βρίσκει «Μαγκιόρος»
+    const ql = latin(q);          // ελληνικά ή αγγλικά πληκτρολόγιο: «magk» βρίσκει «Μαγκιόρος», «ζεν» βρίσκει «Zenith»
     const all = acList().filter((x) => x.kind === kind || kind === 'Μεταφορά');
     const st = [], inc = [];
-    for (const x of all) { const key = gl ? (x.l ||= latin(x.d)) : x.k; if (key === q) continue; if (key.startsWith(q)) { st.push(x); if (st.length >= 7) break; } else if (inc.length < 7 && key.includes(q)) inc.push(x); }
+    for (const x of all) {
+      const key = x.k, kl = (x.l ||= latin(x.d)); if (key === q || kl === ql) continue;
+      if (key.startsWith(q) || kl.startsWith(ql)) { st.push(x); if (st.length >= 7) break; } else if (inc.length < 7 && (key.includes(q) || kl.includes(ql))) inc.push(x);
+    }
     const hits = [...st, ...inc].slice(0, 5);
     if (!hits.length) { box.hidden = true; return; }
     box.innerHTML = hits.map((x) => `<button type="button" data-acv="${esc(x.d)}"><b>${esc(x.d)}</b><span class="small muted">${esc(x.cat || '')} · ${x.n}×</span></button>`).join('');
