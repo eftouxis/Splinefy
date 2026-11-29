@@ -203,7 +203,6 @@ export default {
     }
     if (k === 'Έξοδο' && !f.id && !f.tripTouched) { const on = T.tripOn(f.d || today()); f.trip = on ? on.name : ''; f.tripAuto = !!on; }
     const tripPicks = k === 'Έξοδο' ? [...new Set([...(f.trip ? [f.trip] : []), ...T.recentTrips(f.d || today())])] : [];
-    const tgtName = target === 'shared' ? `Κοινό — το βλέπει και ${me === 'Χαρά' ? 'ο Άλκης' : 'η Χαρά'}` : 'Προσωπικό — μόνο εσύ';
     const lesPay = k === 'Έσοδο' && f.cat === 'Ιδιαίτερα' && LS.hasLessons() && LS.students().length > 0;     // a lesson payment: only what matters
     if (f.occ) {
       return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${esc(f.desc)} <span class="small muted">↻ επαναλαμβανόμενο</span></h1></div>
@@ -252,7 +251,7 @@ export default {
           return `<label class="f"><span>💳 Πληρωμή από πιστωτικό</span>${seg('cred', [['', 'Όχι'], ...cl.map((c) => [c.id, `${c.name} · ${eur(c.avail)}`])], f.cred || '')}</label>`; })()}
         ${k === 'Έξοδο' && f.payer === 'Και οι 2' ? `<div class="grid2"><label class="f"><span>Έδωσε ο Άλκης (€)</span><input name="both" inputmode="decimal" value="${esc(f.both)}"></label>
           <label class="f"><span>Έδωσε η Χαρά (€)</span><input name="bothX" inputmode="decimal" value="${esc(f.bothX ?? '')}"></label></div>` : ''}
-        ${k === 'Έσοδο' ? `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || me], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')}</label>${f.for === 'Φίλιππος' ? '<div class="small muted" style="margin:-6px 2px 10px">👶 Μπαίνει στα λεφτά του Φιλίππου</div>' : ''}` : forHtml(f, seg)}
+        ${k === 'Έσοδο' ? `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || me], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')}</label>${f.for === 'Φίλιππος' ? '<div class="small muted" style="margin:-6px 2px 10px">👶 Μπαίνει στα λεφτά του Φιλίππου</div>' : f.for === 'Κοινό' ? `<div class="burden muted" data-incsplit>${parseAmount(f.a) ? `Μοιράζεται: Άλκης <b>${eur(parseAmount(f.a) / 2)}</b> · Χαρά <b>${eur(parseAmount(f.a) / 2)}</b>` : ''}</div>` : ''}` : forHtml(f, seg)}
         ${k === 'Έξοδο' && f.for === 'Χαρά' && !f.withOth ? `<label class="row small" style="margin:-4px 2px 10px"><input type="checkbox" name="ofc" style="width:auto" ${f.ofc ? 'checked' : ''}> 🏢 Έξοδο του γραφείου της Χαράς (μετράει στο γραφείο, όχι στα προσωπικά της)</label>
           ${f.ofc ? `<div class="note" style="margin:-4px 0 10px">
             ${f.payer !== 'Χαρά' && f.payer !== 'Και οι 2' ? `<label class="row small" style="margin:0 0 6px"><input type="checkbox" name="ooff" style="width:auto" ${(f.ooff ?? !f.id) ? 'checked' : ''}> <span>Το χρωστάει το γραφείο στον ${esc(f.payer === 'Άλκης' ? 'Άλκη' : f.payer)} (όχι η Χαρά)</span></label>` : ''}
@@ -302,7 +301,7 @@ export default {
           <datalist id="trips">${trips.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>` : ''}
         ${!f.id && target !== 'shared' ? `<label class="row small"><input type="checkbox" name="toShared" style="width:auto" ${f.toShared ? 'checked' : ''}> Να μπει στο Κοινό (να το βλέπει και η Χαρά)</label>` : ''}
       </details>
-      <div class="small muted" style="margin-top:8px">Αποθηκεύεται στο: <b>${tgtName}</b></div>`}
+`}
     </div>
     <button class="btn primary" style="width:100%" data-save>${f.id ? 'Αποθήκευση' : 'Καταχώρηση'}</button>
     ${f.id ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>
@@ -381,7 +380,10 @@ export default {
     root.querySelector('[name=desc]')?.addEventListener('blur', () => { if ((f.cat !== 'Μισθός' && f.cat !== 'Ιδιαίτερα') || f.mmTouched) return; read(); const m = monthFromText(`${f.desc} ${f.note || ''}`, f.d); if (m && m !== f.mm) { f.mm = m; ui.render(); } });
     if (!f.id && !f.a) setTimeout(() => root.querySelector('[name=a]')?.focus(), 50);
     root.querySelector('[data-freq]')?.addEventListener('change', () => { read(); f.rep = true; ui.render(); });
-    const upBurden = () => { const b = root.querySelector('[data-burden]'); if (!b) return; read(); b.innerHTML = burdenHtml(f); };
+    const upBurden = () => {
+      const ib = root.querySelector('[data-incsplit]'); if (ib) { read(); const a = parseAmount(f.a) || 0; ib.innerHTML = !a ? '' : `Μοιράζεται: Άλκης <b>${eur(a / 2)}</b> · Χαρά <b>${eur(a / 2)}</b>`; }
+      const b = root.querySelector('[data-burden]'); if (!b) return; read(); b.innerHTML = burdenHtml(f);
+    };
     bindCalc(root, aI, upBurden);
     root.addEventListener('input', (e) => { if (['a', 'share', 'both', 'bothX', 'otha'].includes(e.target.name)) upBurden(); });
     root.addEventListener('change', (e) => { if (e.target.name === 'othp') upBurden(); });
