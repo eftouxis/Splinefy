@@ -7,6 +7,37 @@ import studentView from './student.js';
 import { editView, schedView, salView, statsView, holView, allView, helpView } from './more.js';
 
 let weekOff = 0, monOff = 0;
+let UNP = new Map(), MON = null;     // απλήρωτο μέρος ανά μάθημα (stu|d) και τα μαθήματα του μήνα — για τις λίστες όταν πατάς ένα ποσό
+/** λίστα πίσω από κάθε ποσό της κάρτας μήνα */
+function monthList(ui, k) {
+  if (!MON) return;
+  const { m, mon } = MON; const mn = `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+  const unp = (l) => UNP.get(`${l.stu}|${l.d}`) || 0;
+  let rows = [], title = '';
+  const L2 = mon.map((l) => ({ ...l, u: unp(l), started: L.started(l) }));
+  if (k === 'all') { title = `Όλα τα μαθήματα · ${mn}`; rows = L2; }
+  else if (k === 'done') { title = `Έγιναν ως σήμερα · ${mn}`; rows = L2.filter((l) => l.started); }
+  else if (k === 'paid') { title = `Πήρες · ${mn}`; rows = L2.filter((l) => l.started && l.v - l.u > 0.004).map((l) => ({ ...l, show: l.v - l.u })); }
+  else if (k === 'owe') { title = `Χρωστάνε · ${mn}`; rows = L2.filter((l) => l.u > 0.004).map((l) => ({ ...l, show: l.u })); }
+  else if (k === 'come') { title = `Έρχονται · ${mn}`; rows = L2.filter((l) => !l.started); }
+  else if (k === 'left') { title = `Μένουν να πάρεις · ${mn}`; rows = L2.filter((l) => l.u > 0.004 || !l.started).map((l) => ({ ...l, show: l.started ? l.u : l.v })); }
+  else if (k === 'owed') {
+    title = 'Μου χρωστάνε συνολικά';
+    rows = [...UNP.entries()].map(([key, u]) => { const [stu, d] = key.split('|'); const l = L.lessons({ stu, from: d, to: d, all: true })[0]; return { ...(l || { stu, d, h: 0 }), u, show: u }; }).sort((a, b) => (a.d < b.d ? 1 : -1));
+  }
+  const tot = rows.reduce((a, l) => a + (l.show ?? l.v), 0);
+  const by = new Map(); for (const l of rows) { if (!by.has(l.stu)) by.set(l.stu, []); by.get(l.stu).push(l); }
+  const groups = [...by.entries()].map(([stu, ls]) => ({ st: L.student(stu), ls: ls.sort((a, b) => (a.d < b.d ? -1 : 1)), sum: ls.reduce((a, l) => a + (l.show ?? l.v), 0) })).sort((a, b) => b.sum - a.sum);
+  sheet(`<div class="row"><b class="grow">${esc(title)}</b><b>${eur(tot)}</b></div>
+    ${groups.length ? groups.map((g) => `<div style="margin-top:12px"><div class="row click" data-stu="${esc(g.st?.id || '')}"><b class="grow">${esc(g.st ? L.label(g.st) : '—')} ›</b><b>${eur(g.sum)}</b></div>
+      ${g.ls.map((l) => `<div class="row small" style="padding:3px 0 3px 8px;border-bottom:1px solid var(--line)"><span class="grow">${dShort(l.d)}${l.time ? ' · ' + esc(String(l.time).slice(0, 5)) : ''} · ${hoursTxt(l.h)}${l.show != null && Math.abs(l.show - l.v) > 0.004 ? ` <span class="muted">(από ${eur(l.v)})</span>` : ''}</span><span>${eur(l.show ?? l.v)}</span></div>`).join('')}</div>`).join('')
+      : '<div class="small muted" style="margin-top:8px">Τίποτα</div>'}
+    ${k === 'paid' ? (() => { const ps = L.payments().filter((p) => (p.md || p.d).startsWith(m)); return ps.length ? `<div class="small muted" style="margin-top:12px">Πληρωμές του μήνα: ${ps.map((p) => `${esc((p.stu && L.student(p.stu) ? L.label(L.student(p.stu)) : p.desc) || '')} ${eur(p.a)} (${dShort(p.d)})`).join(' · ')}<br>Οι πληρωμές ξοφλούν πρώτα τα παλιότερα μαθήματα.</div>` : ''; })() : ''}
+    <button class="btn ghost" data-no style="width:100%;margin-top:10px">Κλείσιμο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelectorAll('[data-stu]').forEach((x) => x.addEventListener('click', () => { if (!x.dataset.stu) return; close(); ui.go(`#/lessons/s/${x.dataset.stu}`); }));
+  });
+}
 const home = {
   html() {
     const t = today();
@@ -24,11 +55,11 @@ const home = {
     const done = mon.filter((l) => L.started(l)).reduce((a, l) => a + l.v, 0), plan = mon.reduce((a, l) => a + l.v, 0);
     const paidM = L.payments().filter((p) => (p.md || p.d).startsWith(m)).reduce((a, p) => a + (p.a || 0), 0);   // πληρωμές μαθημάτων μέσα στον μήνα
     // χρωστάνε για ΑΥΤΟΝ τον μήνα: οι πληρωμές ξοφλούν πρώτα τα παλιότερα, άρα απλήρωτα είναι τα πιο πρόσφατα μαθήματα, ως το χρέος του καθενός
-    let owe = 0;
+    let owe = 0; UNP = new Map(); MON = { m, mon };
     for (const x of sums) {
       let rest = x.bal; if (rest <= 0.005) continue;
       const ls = L.lessons({ stu: x.s.id, from: '2000-01-01', to: t }).filter((l) => L.started(l)).sort((a, b) => (a.d < b.d ? 1 : -1));
-      for (const l of ls) { if (rest <= 0.005) break; const v = Math.min(l.v, rest); rest -= v; if (l.d.startsWith(m)) owe += v; }
+      for (const l of ls) { if (rest <= 0.005) break; const v = Math.min(l.v, rest); rest -= v; UNP.set(`${l.stu}|${l.d}`, v); if (l.d.startsWith(m)) owe += v; }
     }
     owe = Math.round(owe * 100) / 100;
     const paid = Math.max(0, done - owe), come = Math.max(0, plan - done), left = owe + come, other = Math.round((owed - owe) * 100) / 100;
@@ -59,18 +90,18 @@ const home = {
 
       const pc = (x) => (plan > 0 ? (x / plan) * 100 : 0);
       return `<div class="card"><div class="row"><button class="btn sm ghost" data-mon="-1">‹</button><b class="grow center">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</b><button class="btn sm ghost" data-mon="1" ${monOff >= 1 ? 'disabled' : ''}>›</button></div>
-        <div style="margin:6px 0 2px"><span class="big" style="font-size:26px;font-weight:700">${eur(plan)}</span> ${past ? '' : '<span class="small muted">αν γίνουν όλα</span>'}</div>
-        ${done < plan - 0.004 ? `<div class="small muted">ως σήμερα: <b>${eur(done)}</b></div>` : ''}
+        <div style="margin:6px 0 2px"><span class="big click" data-ml="all" style="font-size:26px;font-weight:700">${eur(plan)}</span> ${past ? '' : '<span class="small muted">αν γίνουν όλα</span>'}</div>
+        ${done < plan - 0.004 ? `<div class="small muted click" data-ml="done">ως σήμερα: <b>${eur(done)}</b> ›</div>` : ''}
         ${plan > 0 ? `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--chip);margin:10px 0 8px">
           <i style="width:${pc(paid)}%;background:var(--green)"></i><i style="width:${pc(owe)}%;background:#f08a3c"></i><i style="width:${pc(come)}%;background:repeating-linear-gradient(45deg,var(--chip),var(--chip) 4px,var(--line) 4px,var(--line) 8px)"></i></div>` : ''}
         <div class="small" style="line-height:1.9">
-          <div class="row"><span style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block;margin-right:8px"></span><span class="grow">Πήρες</span><b class="pos">${eur(paid)}</b></div>
-          ${owe > 0.004 ? `<div class="row"><span style="width:10px;height:10px;border-radius:50%;background:#f08a3c;display:inline-block;margin-right:8px"></span><span class="grow">Χρωστάνε <span class="muted">· από μαθήματα που έγιναν</span></span><b style="color:#f08a3c">${eur(owe)}</b></div>` : ''}
-          ${come > 0.004 ? `<div class="row"><span style="width:10px;height:10px;border-radius:50%;background:var(--muted);opacity:.6;display:inline-block;margin-right:8px"></span><span class="grow">Έρχονται <span class="muted">· μαθήματα που δεν έγιναν ακόμα</span></span><b>${eur(come)}</b></div>` : ''}
-          ${left > 0.004 ? `<div class="row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : plan > 0 ? '<div class="pos">✓ Πληρώθηκαν όλα</div>' : ''}
+          <div class="row click" data-ml="paid"><span style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block;margin-right:8px"></span><span class="grow">Πήρες</span><b class="pos">${eur(paid)}</b></div>
+          ${owe > 0.004 ? `<div class="row click" data-ml="owe"><span style="width:10px;height:10px;border-radius:50%;background:#f08a3c;display:inline-block;margin-right:8px"></span><span class="grow">Χρωστάνε <span class="muted">· από μαθήματα που έγιναν</span></span><b style="color:#f08a3c">${eur(owe)}</b></div>` : ''}
+          ${come > 0.004 ? `<div class="row click" data-ml="come"><span style="width:10px;height:10px;border-radius:50%;background:var(--muted);opacity:.6;display:inline-block;margin-right:8px"></span><span class="grow">Έρχονται <span class="muted">· μαθήματα που δεν έγιναν ακόμα</span></span><b>${eur(come)}</b></div>` : ''}
+          ${left > 0.004 ? `<div class="row click" data-ml="left" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : plan > 0 ? '<div class="pos">✓ Πληρώθηκαν όλα</div>' : ''}
         </div></div>`;
     })()}
-    ${owed > 0.005 ? `<div class="card"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά${other > 0.004 ? ` <span class="small">(${eur(other)} από άλλους μήνες)</span>` : ''}</span><b class="neg">${eur(owed)}</b></div>
+    ${owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά${other > 0.004 ? ` <span class="small">(${eur(other)} από άλλους μήνες)</span>` : ''}</span><b class="neg">${eur(owed)}</b></div>
       <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : ''}
     ${notesCard()}${gcalCard()}
     <div class="grid3 quick" style="margin-bottom:12px">
@@ -90,6 +121,7 @@ const home = {
   mount(root, p, ui) {
     bindNotes(root, ui); bindGcal(root, ui); bindConfirm(root, ui); bindMessages(root, ui);
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
+    root.querySelectorAll('[data-ml]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); monthList(ui, b.dataset.ml); }));
     root.querySelectorAll('[data-mon]').forEach((b) => b.addEventListener('click', () => { monOff += Number(b.dataset.mon); ui.render(); }));
     root.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { weekOff = b.dataset.w === '0' ? 0 : weekOff + Number(b.dataset.w); ui.render(); }));
     root.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => { const [s, d] = b.dataset.lesson.split('|'); lessonSheet(s, d, ui); }));
