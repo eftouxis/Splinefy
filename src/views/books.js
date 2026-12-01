@@ -94,7 +94,9 @@ function bookHtml(b) {
 function editSheet(ui, b0 = null) {
   let f = b0 ? { ...b0 } : { st: tab === 'want' || tab === 'star' || tab === 'all' ? 'want' : tab === 'done' ? 'done' : 'now', fmt: 'paper', want: wantF ? [wantF] : [] };
   const html = () => `<div class="mid">${b0 ? 'Στοιχεία βιβλίου' : 'Νέο βιβλίο'}</div>
-    ${b0 ? '' : '<label class="btn" style="text-align:center;margin:8px 0">📷 Από το barcode (ISBN) — φωτογραφία<input type="file" accept="image/*" data-isbn hidden></label>'}
+    ${b0 ? '' : `<div class="row" style="gap:6px;margin:8px 0 4px"><input name="fq" placeholder="🔎 Βρες το: τίτλος ή συγγραφέας" class="grow" enterkeyhint="search"><button type="button" class="btn sm primary" data-fq>🔎</button></div><div data-fres></div>
+      <label class="btn" style="text-align:center;margin:4px 0 8px">📷 Από το barcode (ISBN) — φωτογραφία<input type="file" accept="image/*" data-isbn hidden></label>`}
+    ${f.cover ? `<div class="center"><img src="${esc(f.cover)}" style="height:90px;border-radius:6px"></div>` : ''}
     <label class="f"><span>Τίτλος</span><input name="title" value="${esc(f.title || '')}"></label>
     <label class="f"><span>Συγγραφέας</span><input name="author" value="${esc(f.author || '')}" list="bk-auth"></label><datalist id="bk-auth">${[...new Set(B.all().map((x) => x.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
     <div class="chips" style="margin-bottom:8px">${B.FMT.map(([k, i, l]) => `<button type="button" class="chip ${f.fmt === k ? 'on' : ''}" data-fmt="${k}">${i} ${l}</button>`).join('')}</div>
@@ -113,6 +115,15 @@ function editSheet(ui, b0 = null) {
       el.querySelectorAll('[data-fmt]').forEach((x) => (x.onclick = () => { f.fmt = x.dataset.fmt; re(); }));
       el.querySelectorAll('[data-fst]').forEach((x) => (x.onclick = () => { f.st = x.dataset.fst; re(); }));
       el.querySelectorAll('[data-fw]').forEach((x) => (x.onclick = () => { const w = new Set(f.want || []); w.has(x.dataset.fw) ? w.delete(x.dataset.fw) : w.add(x.dataset.fw); f.want = [...w]; re(); }));
+      const fsearch = async () => {
+        const t = el.querySelector('[name=fq]').value.trim(); if (!t) return; const box = el.querySelector('[data-fres]'); box.innerHTML = '<div class="small muted">Ψάχνω…</div>';
+        const l = await B.find(t);
+        if (!l.length) { box.innerHTML = '<div class="small muted">Δεν βρέθηκε — γράψε τα στοιχεία παρακάτω</div>'; return; }
+        box.innerHTML = `<div class="list" style="max-height:300px;overflow:auto">${l.map((x, i) => `<div class="item click" data-fi="${i}" style="gap:10px">${x.cover ? `<img src="${esc(x.cover)}" style="width:36px;height:52px;object-fit:cover;border-radius:4px" loading="lazy">` : '<div style="width:36px;height:52px;background:var(--chip);border-radius:4px"></div>'}<div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}${x.year ? ' · ' + esc(x.year) : ''}${x.len ? ' · ' + x.len + ' σελ.' : ''}</div></div></div>`).join('')}</div>`;
+        box.querySelectorAll('[data-fi]').forEach((r) => r.addEventListener('click', () => { const x = l[Number(r.dataset.fi)]; read(); f = { ...f, title: x.title, author: x.author || f.author, cover: x.cover || f.cover, isbn: x.isbn || f.isbn, year: x.year || f.year, ...(x.len && f.fmt !== 'audio' ? { len: x.len } : {}) }; re(); }));
+      };
+      el.querySelector('[data-fq]')?.addEventListener('click', fsearch);
+      el.querySelector('[name=fq]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); fsearch(); } });
       el.querySelector('[data-isbn]')?.addEventListener('change', async (e) => {
         const file = e.target.files[0]; e.target.value = ''; if (!file) return;
         ui.toast('Ψάχνω το barcode…', 8000);
@@ -139,17 +150,18 @@ function editSheet(ui, b0 = null) {
 
 /** διάλεξε έκδοση (εξώφυλλο, σελίδες, ISBN) από τις βάσεις βιβλίων */
 function pickEdition(ui, b) {
-  let q = b.title || '', a = b.author || '';
-  sheet(`<div class="mid">🔎 Εξώφυλλο και στοιχεία</div><div class="small muted" style="margin:4px 0 8px">Από Google Books και Open Library — διάλεξε την έκδοση που έχεις</div>
-    <div class="grid2"><input name="q" value="${esc(q)}" placeholder="Τίτλος"><input name="a" value="${esc(a)}" placeholder="Συγγραφέας"></div>
-    <button class="btn" data-go style="width:100%;margin-top:6px">Αναζήτηση</button><div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
+  let q = [b.title, b.author].filter(Boolean).join(' ');
+  sheet(`<div class="mid">🔎 Εξώφυλλο και στοιχεία</div><div class="small muted" style="margin:4px 0 8px">Γράψε τίτλο ή συγγραφέα — ψάχνει ελληνικές και ξένες εκδόσεις</div>
+    <div class="row" style="gap:6px"><input name="q" value="${esc(q)}" placeholder="π.χ. Ο λύκος της στέπας" class="grow" enterkeyhint="search"><button class="btn sm primary" data-go>🔎</button></div>
+    <div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
     <button class="btn ghost" data-no style="width:100%">Κλείσιμο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[name=q]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); run(); } });
     const run = async () => {
-      q = el.querySelector('[name=q]').value.trim(); a = el.querySelector('[name=a]').value.trim();
+      q = el.querySelector('[name=q]').value.trim();
       const box = el.querySelector('[data-res]'); box.textContent = 'Ψάχνω…';
-      const l = await B.find(q, a);
-      if (!l.length) { box.innerHTML = 'Δεν βρέθηκε τίποτα (χρειάζεται ίντερνετ) — δοκίμασε μόνο τον τίτλο ή στα αγγλικά'; return; }
+      const l = await B.find(q);
+      if (!l.length) { box.innerHTML = 'Δεν βρέθηκε τίποτα (χρειάζεται ίντερνετ) — δοκίμασε λιγότερες λέξεις ή τον αγγλικό τίτλο'; return; }
       box.innerHTML = `<div class="list">${l.map((x, i) => `<div class="item click" data-i="${i}" style="gap:10px">${x.cover ? `<img src="${esc(x.cover)}" style="width:44px;height:64px;object-fit:cover;border-radius:4px" loading="lazy">` : '<div style="width:44px;height:64px;background:var(--chip);border-radius:4px"></div>'}
         <div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}</div><div class="s">${[x.pub, x.year, x.len ? x.len + ' σελ.' : '', x.lang === 'el' ? '🇬🇷' : x.lang ? x.lang : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('')}</div>`;
       box.querySelectorAll('[data-i]').forEach((r) => r.addEventListener('click', async () => {
