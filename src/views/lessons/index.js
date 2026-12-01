@@ -22,7 +22,7 @@ function monthList(ui, k) {
   else if (k === 'come') { title = `Έρχονται · ${mn}`; rows = L2.filter((l) => !l.started); }
   else if (k === 'left') { title = `Μένουν να πάρεις · ${mn}`; rows = L2.filter((l) => l.u > 0.004 || !l.started).map((l) => ({ ...l, show: l.started ? l.u : l.v })); }
   else if (k === 'owed') {
-    title = 'Μου χρωστάνε συνολικά';
+    title = 'Μου χρωστάνε';
     rows = [...UNP.entries()].map(([key, u]) => { const [stu, d] = key.split('|'); const l = L.lessons({ stu, from: d, to: d, all: true })[0]; return { ...(l || { stu, d, h: 0 }), u, show: u }; }).sort((a, b) => (a.d < b.d ? 1 : -1));
   }
   const tot = rows.reduce((a, l) => a + (l.show ?? l.v), 0);
@@ -119,7 +119,7 @@ const home = {
           ${left > 0.004 ? `<div class="row click" data-ml="left" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : ''}
         </div></div>`;
     })()}
-    ${owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά${other > 0.004 ? ` <span class="small">(${eur(other)} από άλλους μήνες)</span>` : ''}</span><b class="neg">${eur(owed)}</b></div>
+    ${owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε</span><b class="neg">${eur(owed)}</b></div>
       <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : ''}
     ${notesCard()}${gcalCard()}
     <div class="grid3 quick" style="margin-bottom:12px">

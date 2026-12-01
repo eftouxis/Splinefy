@@ -178,3 +178,7 @@ details.catgrp > summary::-webkit-details-marker { display: none; }
 details.catgrp > summary .t::after { content: ' ▾'; color: var(--muted, #8a94a6); font-size: .8em; }
 details.catgrp[open] > summary .t::after { content: ' ▴'; }
 .cnt { display: inline-block; min-width: 1.5em; padding: 0 .45em; margin-left: 4px; border-radius: 999px; background: rgba(46, 204, 154, .2); color: var(--teal, #2ecc9a); font-size: .75em; font-weight: 700; text-align: center; vertical-align: middle; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+:root[data-theme="dark"] input[type=time], :root[data-theme="dark"] input[type=date] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) input[type=time], :root:not([data-theme="light"]) input[type=date] { color-scheme: dark; } }

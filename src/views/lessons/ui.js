@@ -111,7 +111,7 @@ export function lessonSheet(stu, d, ui) {
       <div class="small muted right">${sched ? 'Πρόγραμμα: ' + hoursTxt(sched) : 'Εκτός προγράμματος'}<br>${(() => { const b = L.balance(stu); return Math.abs(b) < 0.005 ? 'εξοφλημένος' : b > 0 ? `<b class="neg">χρωστάει ${eur(b)}</b>` : `<span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(stu); return pp ? ` · ${pp.n} μαθ. ως ${dShort(pp.until || d)}` : ''; })()}</span>`; })()}</div></div>
     <label class="f" style="margin-top:12px"><span>Ώρες</span>${segBtns('h', opts.map((x) => [x, x ? fmtH(x) : 'Δεν έγινε']), h)}</label>
     <div class="grid2"><label class="f"><span>Άλλη διάρκεια (π.χ. 1:20)</span><input name="hx" inputmode="decimal" placeholder="${fmtH(h)}"></label>
-      <label class="f"><span>Ώρα / σημείωση</span><input name="time" value="${esc(time)}" placeholder="π.χ. 17:00"></label></div>
+      <label class="f"><span>Ώρα έναρξης</span><input type="time" name="t0" value="${esc(startHM(time))}"></label></div>
     <div class="small muted" data-valtxt></div>
     <label class="row small" style="gap:8px;margin:10px 2px"><input type="checkbox" name="onl" style="width:auto" ${L.online(stu, d) ? 'checked' : ''}> 💻 Διαδικτυακό</label>
     ${(() => { const on = L.notes(stu).filter((n) => n.d === d || (n.imp && !n.done && n.d < d)); return on.length ? `<div class="note small" style="margin:8px 0">${on.map((n) => `<div class="row" style="margin:3px 0"><span class="grow">${n.imp ? (n.done ? '✓ ' : '📌 ') : '📝 '}${esc(n.text)}${n.d !== d ? ` <span class="muted">(${dShort(n.d)})</span>` : ''}</span>${n.imp && !n.done ? `<button type="button" class="btn sm" data-ndone="${esc(n.id)}" style="width:auto">✓</button>` : ''}</div>`).join('')}</div>` : ''; })()}
@@ -143,10 +143,10 @@ export function lessonSheet(stu, d, ui) {
     el.querySelector('[data-ismove]')?.addEventListener('click', () => { close(); setTimeout(() => moveAsk(ui, stu, d, l.h), 0); });
     el.querySelector('[data-move]')?.addEventListener('click', () => { close(); setTimeout(() => {
       sheet(`<div class="mid">Μεταφορά μαθήματος</div><div class="small muted" style="margin:4px 0 10px">${esc(L.label(st))} · από ${dShort(d)} — τα επόμενα μένουν όπως είναι</div>
-        <div class="grid2"><label class="f"><span>Νέα μέρα</span><input type="date" name="nd" value="${today()}"></label><label class="f"><span>Ώρα</span><input name="nt" value="${esc(l.time || '')}" placeholder="π.χ. 17:00"></label></div>
+        <div class="grid2"><label class="f"><span>Νέα μέρα</span><input type="date" name="nd" value="${today()}"></label><label class="f"><span>Ώρα έναρξης</span><input type="time" name="nt" value="${esc(startHM(l.time))}"></label></div>
         <button class="btn primary" data-ok>Μεταφορά</button><button class="btn ghost" data-no>Άκυρο</button>`, (e2, c2) => {
         e2.querySelector('[data-no]').onclick = c2;
-        e2.querySelector('[data-ok]').onclick = async () => { const nd = e2.querySelector('[name=nd]').value; if (!nd || nd === d) { ui.toast('Διάλεξε άλλη μέρα'); return; } await doMove(stu, d, nd, l.h, e2.querySelector('[name=nt]').value.trim()); c2(); ui.toast(`Μεταφέρθηκε στις ${dShort(nd)} ✓`); };
+        e2.querySelector('[data-ok]').onclick = async () => { const nd = e2.querySelector('[name=nd]').value; if (!nd || nd === d) { ui.toast('Διάλεξε άλλη μέρα'); return; } await doMove(stu, d, nd, l.h, spanOf(e2.querySelector('[name=nt]').value, l.h) || ''); c2(); ui.toast(`Μεταφέρθηκε στις ${dShort(nd)} ✓`); };
       });
     }, 0); });
     el.querySelector('[data-sdel]')?.addEventListener('click', async () => {
@@ -162,8 +162,8 @@ export function lessonSheet(stu, d, ui) {
       await saveNotes();
       const onl = el.querySelector('[name=onl]').checked;
       if (onl !== L.online(stu, d)) { if (onl) await store.put(L.LSP, `lo:${stu}:${d}`, { type: 'lonl', stu, d, on: 1 }); else await store.del(L.LSP, `lo:${stu}:${d}`, { quiet: true }); }
-      time = el.querySelector('[name=time]').value.trim();
-      if (time === (l?.time || '') && l && Math.abs(h - cur) > 1e-9 && h) time = spanOf(time, h) || '';     // other hours, same start → the end follows
+      const t0 = el.querySelector('[name=t0]').value;
+      time = !t0 ? '' : t0 === startHM(l?.time) && Math.abs(h - cur) < 1e-9 ? (l?.time || '') : spanOf(t0, h) || '';     // ίδια έναρξη και ώρες → όπως ήταν· αλλιώς το τέλος ακολουθεί
       const id = `lx:${stu}:${d}`;
       const same = Math.abs(h - sched) < 1e-9 && (time === (l?.time || '') || !l?.ov);
       const onlyThis = async () => {
@@ -264,6 +264,8 @@ export function paySheet(ui, stu0 = null, tx = null) {
 }
 
 /** «17:00» or «17:00–18:00» with new hours → «17:00–18:30» (anything else is kept as written) */
+/** «16:30–17:30» → «16:30» (για το ρολόι) */
+export const startHM = (t) => { const m = String(t || '').match(/(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
 export function spanOf(time, h) {
   const m = String(time || '').match(/^\s*(\d{1,2})[:.](\d{2})/); if (!m || !h) return time || null;
   const a = Number(m[1]) * 60 + Number(m[2]), b = a + Math.round(h * 60);
@@ -297,7 +299,8 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
   sheet(`<div class="mid">${slot ? (ended ? 'Διόρθωση προγράμματος' : 'Αλλαγή προγράμματος') : 'Νέα ημέρα στο πρόγραμμα'} · ${esc(L.label(st))}</div>
     <label class="f" style="margin-top:10px"><span>Ημέρα</span>${segBtns('wd', DSHORT.map((n, i) => [i + 1, n]), wd)}</label>
     <div class="grid2"><label class="f"><span>Ώρες</span><input name="h" inputmode="decimal" value="${fmtH(slot?.h || st.dur || 1)}"></label>
-    <label class="f"><span>Ώρα</span><input name="time" value="${esc(slot?.time || '')}" placeholder="π.χ. 17:00–18:30"></label></div>
+    <label class="f"><span>Ώρα έναρξης</span><input type="time" name="time" value="${esc(startHM(slot?.time))}"></label></div>
+    <div class="small muted" data-tend style="margin:-6px 2px 8px"></div>
     ${started ? '' : `<div class="grid2"><label class="f"><span>Πρώτο μάθημα</span><input type="date" name="from" value="${slot?.from || (t < L.winter(Y) ? L.winter(Y) : t)}"></label>
       ${ended ? `<label class="f"><span>Τελευταίο μάθημα</span><input type="date" name="to" value="${slot.to}"></label>` : '<div></div>'}</div>`}
     <div class="small muted" style="margin:-4px 2px 10px">Τα μαθήματα μπαίνουν ως το τέλος της χρονιάς (${dFull(L.yEnd(Y))}) ή ως το «Τελευταίο μάθημα» του μαθητή.</div>
@@ -308,7 +311,10 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
     el.querySelector('[data-no]').onclick = close;
     const q = (n) => el.querySelector(`[name=${n}]`);
     const sub = esc(L.label(st)); const prog = { one: '', fwd: `Από το επόμενο (${next ? dShort(next) : ''}) και πέρα` };
-    const vals = () => ({ wd, h: parseAmount(q('h').value.replace(/(\d+):(\d+)/, '$1+$2/60')), time: q('time').value.trim() || null });
+    const hOf = () => parseAmount(q('h').value.replace(/(\d+):(\d+)/, '$1+$2/60'));
+    const vals = () => ({ wd, h: hOf(), time: q('time').value ? spanOf(q('time').value, hOf()) : null });
+    const tend = () => { const x = q('time').value && spanOf(q('time').value, hOf()); el.querySelector('[data-tend]').textContent = x ? `Μάθημα ${x}` : ''; };
+    q('time').addEventListener('input', tend); q('h').addEventListener('input', tend); tend();
     el.querySelector('[data-del]')?.addEventListener('click', async () => {
       const ans = started ? await askScope('Διαγραφή', sub, { ...prog, del: true })
         : (await ui.confirm('Θα σβηστούν και τα μαθήματα αυτής της γραμμής. Διαγραφή;', 'Διαγραφή')) && 'all';
@@ -380,7 +386,7 @@ let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false;
 const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημα που δεν υπάρχει στην εφαρμογή', gone: 'δεν είναι στο ημερολόγιο — να διαγραφεί;', move: 'μεταφορά' };
 export function gcalCard() {
   if (!GC.connected()) return '';
-  const head = `<div class="row"><b class="grow">📅 Συγχρονισμός από το Google Calendar</b><button class="btn sm" data-gcheck ${gcBusy ? 'disabled' : ''}>${gcBusy ? 'Έλεγχος…' : gcRes ? 'Ξανά' : 'Έλεγχος'}</button></div>`;
+  const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📅 Συγχρονισμός από ημερολόγιο</b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
   if (gcErr) return `<div class="card">${head}<div class="small neg" style="margin-top:6px">${esc(gcErr)}</div></div>`;
   if (!gcRes) return `<div class="card">${head}</div>`;
   if (!gcRes.length) return `<div class="card">${head}<div class="small pos" style="margin-top:4px">✓ Όλα ίδια με το ημερολόγιο</div></div>`;
