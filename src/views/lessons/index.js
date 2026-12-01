@@ -23,6 +23,16 @@ const home = {
     const mon = L.lessons({ from: `${m}-01`, to: `${m}-31` });
     const done = mon.filter((l) => L.started(l)).reduce((a, l) => a + l.v, 0), plan = mon.reduce((a, l) => a + l.v, 0);
     const paidM = L.payments().filter((p) => (p.md || p.d).startsWith(m)).reduce((a, p) => a + (p.a || 0), 0);   // πληρωμές μαθημάτων μέσα στον μήνα
+    // χρωστάνε για ΑΥΤΟΝ τον μήνα: οι πληρωμές ξοφλούν πρώτα τα παλιότερα, άρα απλήρωτα είναι τα πιο πρόσφατα μαθήματα, ως το χρέος του καθενός
+    let owe = 0;
+    for (const x of sums) {
+      let rest = x.bal; if (rest <= 0.005) continue;
+      const ls = L.lessons({ stu: x.s.id, from: '2000-01-01', to: t }).filter((l) => L.started(l)).sort((a, b) => (a.d < b.d ? 1 : -1));
+      for (const l of ls) { if (rest <= 0.005) break; const v = Math.min(l.v, rest); rest -= v; if (l.d.startsWith(m)) owe += v; }
+    }
+    owe = Math.round(owe * 100) / 100;
+    const paid = Math.max(0, done - owe), come = Math.max(0, plan - done), left = owe + come, other = Math.round((owed - owe) * 100) / 100;
+    const past = m < t.slice(0, 7);
     // week
     const ws = addDays(L.isoWeekStart(t), weekOff * 7), we = addDays(ws, 6);
     const wl = [...L.lessons({ from: ws, to: we, all: true }), ...L.cancelledIn(ws, we)].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.time || '').localeCompare(String(b.time || ''))));
@@ -46,10 +56,10 @@ const home = {
     return `<div class="top"><h1>Μαθήματα</h1>${syncBadge()}</div>${confirmCard()}
     ${messagesCard()}
     ${(() => {
-      const paid = Math.min(paidM, plan), owe = Math.max(0, done - paid), come = Math.max(0, plan - Math.max(done, paid)), left = owe + come;
+
       const pc = (x) => (plan > 0 ? (x / plan) * 100 : 0);
       return `<div class="card"><div class="row"><button class="btn sm ghost" data-mon="-1">‹</button><b class="grow center">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</b><button class="btn sm ghost" data-mon="1" ${monOff >= 1 ? 'disabled' : ''}>›</button></div>
-        <div style="margin:6px 0 2px"><span class="big" style="font-size:26px;font-weight:700">${eur(plan)}</span> <span class="small muted">αν γίνουν όλα τα μαθήματα του μήνα</span></div>
+        <div style="margin:6px 0 2px"><span class="big" style="font-size:26px;font-weight:700">${eur(plan)}</span> ${past ? '' : '<span class="small muted">αν γίνουν όλα</span>'}</div>
         ${done < plan - 0.004 ? `<div class="small muted">ως σήμερα: <b>${eur(done)}</b></div>` : ''}
         ${plan > 0 ? `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--chip);margin:10px 0 8px">
           <i style="width:${pc(paid)}%;background:var(--green)"></i><i style="width:${pc(owe)}%;background:#f08a3c"></i><i style="width:${pc(come)}%;background:repeating-linear-gradient(45deg,var(--chip),var(--chip) 4px,var(--line) 4px,var(--line) 8px)"></i></div>` : ''}
@@ -60,7 +70,7 @@ const home = {
           ${left > 0.004 ? `<div class="row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : plan > 0 ? '<div class="pos">✓ Πληρώθηκαν όλα</div>' : ''}
         </div></div>`;
     })()}
-    ${owed > 0.005 ? `<div class="card"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά</span><b class="neg">${eur(owed)}</b></div>
+    ${owed > 0.005 ? `<div class="card"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά${other > 0.004 ? ` <span class="small">(${eur(other)} από άλλους μήνες)</span>` : ''}</span><b class="neg">${eur(owed)}</b></div>
       <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : ''}
     ${notesCard()}${gcalCard()}
     <div class="grid3 quick" style="margin-bottom:12px">
