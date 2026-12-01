@@ -184,3 +184,10 @@ details.catgrp[open] > summary .t::after { content: ' ▴'; }
 @keyframes spin { to { transform: rotate(360deg); } }
 :root[data-theme="dark"] input[type=time], :root[data-theme="dark"] input[type=date] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) input[type=time], :root:not([data-theme="light"]) input[type=date] { color-scheme: dark; } }
+
+.dfix { position: relative; display: block; min-width: 0; }
+.dfix > input { width: 100%; color: transparent; }
+.dfix > input::-webkit-datetime-edit { opacity: 0; }
+.dfix > input:focus { color: transparent; }
+.dfix-l { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--ink); white-space: nowrap; }
+.dfix-l.empty { color: var(--muted); }

@@ -37,6 +37,7 @@ import officeView from './views/office/index.js';
 import { hasOffice } from './office.js';
 import { hasLessons } from './lessons.js';
 import { autoCalc } from './views/calc.js';
+import { initDateFix } from './datefix.js';
 
 import { sheetHistory, sheetClosed, afterSheet, backPending } from './views/lessons/ui.js';
 const app = document.getElementById('app');
@@ -180,7 +181,7 @@ async function start() {
   catch (e) { setTimeout(() => ui.toast('Σύνδεση: ' + e.message, 4000), 300); }
   await store.init();
   syncState.last = (await store.kv.get('lastSync')) || 0;
-  autoCalc();
+  autoCalc(); initDateFix();
   // reopen where you left off (not inside a half-filled form)
   const FORM = /^#\/(add|edit|office\/(in|ex)\/|rec\/)/;
   try { const last = localStorage.getItem('lastHash'), seen = Number(localStorage.getItem('lastSeen') || 0);       // back where you were only if it was a few minutes ago
