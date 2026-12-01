@@ -92,12 +92,12 @@ const home = {
       days += `<div class="day ${d === t ? 'today' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
       days += ls.map((l) => {
         const st = L.student(l.stu); const past = L.started(l);
-        const status = !l.h ? (l.mvTo ? '<span class="muted">↔ μεταφέρθηκε</span>' : `<span class="neg">${l.d >= t ? '✖ ακυρώθηκε' : 'δεν έγινε'}</span>`) : past ? '<span class="pos">✓ έγινε</span>' : '';
+        const status = !l.h ? (l.mvTo ? `<span class="muted small" style="text-align:right;display:block">μεταφέρθηκε<br>→ ${dShort(l.mvTo)}</span>` : `<span class="neg">${l.d >= t ? '✖ ακυρώθηκε' : 'δεν έγινε'}</span>`) : past ? '<span class="pos">✓ έγινε</span>' : '';
         const b = l.h ? L.balance(l.stu) : 0; const after = !past && l.h ? L.balance(l.stu, l.d) : null;
         return `<div class="item" data-lesson="${esc(l.stu)}|${l.d}" style="${l.h ? '' : 'opacity:.6'}">
           <div class="dot" style="font-size:12px;font-weight:700">${esc((l.time || '').split(/[–-]/)[0] || '•')}</div>
           <div class="grow"><div class="t" style="${l.h ? '' : 'text-decoration:line-through'}">${esc(L.label(st))}${L.openNotes(l.stu).length && l.d >= t ? ' 📌' : ''}</div>
-          <div class="s">${l.h ? hoursTxt(l.h) : hoursTxt(l.sched)}${l.mv && l.h ? ` · ↔ μεταφορά από ${dShort(l.mv)}` : !l.h && l.mvTo ? ` · ↔ έγινε ${dShort(l.mvTo)}` : l.ov && l.sched && l.h ? ' · αλλαγή' : !l.sched ? ' · έκτακτο' : ''}${l.h && L.online(l.stu, l.d) ? ' · 💻 διαδικτυακό' : ''}${b > 0.005 ? ` · <b class="neg">χρωστάει ${eur(b)}</b>` : b < -0.005 ? ` · <span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(l.stu); return pp ? ` (${pp.n} μαθ.)` : ''; })()}</span>` : ''}${after != null && Math.abs(b) > 0.005 && after > 0.005 ? ` · μετά ${eur(after)}` : ''}</div></div>
+          <div class="s">${l.h ? hoursTxt(l.h) : hoursTxt(l.sched)}${l.mv && l.h ? ` · μεταφορά από ${dShort(l.mv)}` : !l.h && l.mvTo ? '' : l.ov && l.sched && l.h ? ' · αλλαγή' : !l.sched ? ' · έκτακτο' : ''}${l.h && L.online(l.stu, l.d) ? ' · 💻 διαδικτυακό' : ''}${b > 0.005 ? ` · <b class="neg">χρωστάει ${eur(b)}</b>` : b < -0.005 ? ` · <span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(l.stu); return pp ? ` (${pp.n} μαθ.)` : ''; })()}</span>` : ''}${after != null && Math.abs(b) > 0.005 && after > 0.005 ? ` · μετά ${eur(after)}` : ''}</div></div>
           <div class="right"><div class="amt">${l.h ? eur(l.v) : ''}</div><div class="small">${status}</div></div></div>`;
       }).join('') || '';
     }
