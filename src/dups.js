@@ -5,7 +5,7 @@ import { norm } from './util.js';
 const keyOf = (r) => `${r.kind}|${Math.round((r.a || 0) * 100)}|${norm(r.desc || r.cat || '').trim()}`;
 const okRec = () => store.records('pref').find((r) => r.id === 'dupok');
 export const dismissed = () => new Set(okRec()?.keys || []);
-/** ίδια κίνηση (ποσό + περιγραφή) την ίδια μέρα — έλεγχος πριν την καταχώρηση */
+/** ίδια κίνηση (ποσό + περιγραφή) την ίδια μέρα — έλεγχος πριν την καταχώριση */
 export function sameDay({ kind, a, desc, cat, d }, exceptId) {
   const k = keyOf({ kind, a, desc, cat });
   return store.records('tx').filter((r) => r.id !== exceptId && keyOf(r) === k && r.d === d)[0] || null;

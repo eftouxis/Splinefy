@@ -10,7 +10,7 @@ const LOCAL_KEEP = 3;
 
 export function snapshot(spId) {
   const s = store.spaceById(spId); const d = store.state.data[spId];
-  const records = [...d.recs.values()].filter((r) => !r._x).map(({ _t, _u, _m, _x, _sp, ...r }) => r);
+  const records = [...d.recs.values()].filter((r) => !r._x).map(({ _t, _u, _m, _x, _sp, _cu, ...r }) => r);
   return { format: 1, space: { id: s.id, name: s.name, members: s.members }, created: new Date().toISOString(), records };
 }
 const weekKey = (s) => { const d = new Date(s + 'T12:00'); const th = new Date(d); th.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = th.getFullYear(); return `${y}-${Math.ceil(((th - new Date(y, 0, 1)) / 864e5 + 1) / 7)}`; };

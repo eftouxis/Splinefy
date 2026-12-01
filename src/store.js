@@ -24,7 +24,7 @@ function applyOp(sp, op) {
   if (op.s) {
     for (const [f, v] of Object.entries(op.s)) {
       const ft = r._t[f] || '0';
-      if (op.i > ft) { r[f] = v; r._t[f] = op.i; r._u = op.u; r._m = op.i; }
+      if (op.i > ft) { r[f] = v; r._t[f] = op.i; r._u = op.u; r._m = op.i; if (f === 'type' && op.u && !r._cu) r._cu = op.u; }     // _cu: ποιος την έφτιαξε
     }
   }
   if (op.x && (!r._x || op.i > r._x)) { r._x = op.i; r._u = op.u; r._m = op.i; }
@@ -120,7 +120,7 @@ export async function del(spaceId, id, opts = {}) {
 }
 /** move a record to another space (e.g. personal -> shared) */
 export async function move(fromId, toId, rec) {
-  const { id, _t, _u, _m, _x, _sp, ...fields } = rec;
+  const { id, _t, _u, _m, _x, _sp, _cu, ...fields } = rec;
   const nid = await put(toId, null, fields);
   await del(fromId, id, { quiet: true });
   return nid;

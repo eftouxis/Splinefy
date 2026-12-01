@@ -100,6 +100,7 @@ export function billType(desc) {
   const kw = setting().billKw || []; const t = norm(desc);
   let hit = '';
   for (const [k, v] of kw) if (k && t.includes(norm(k))) hit = v;
+  if (!hit && t.includes('κοινοχρηστ')) hit = 'Κοινόχρηστα';
   return hit;
 }
 
