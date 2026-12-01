@@ -6,7 +6,14 @@ import * as CI from '../codeimg.js';
 import { sheet } from './lessons/ui.js';
 
 let tab = 'now', wantF = '', q = '';
-const tried = new Set();     // βιβλία χωρίς εξώφυλλο που ψάξαμε ήδη σε αυτό το άνοιγμα
+const tried = new Set();
+/** φωτογραφία εξωφύλλου → μικρή εικόνα (πλάτος 320px, jpeg) για να μένει ελαφριά */
+async function coverFromPhoto(file) {
+  const img = await createImageBitmap(file); const k = Math.min(1, 320 / img.width);
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.72);
+}
+const photoBtn = '<label class="btn" style="text-align:center;display:block;margin-top:6px">📷 Δική μου φωτογραφία εξωφύλλου<input type="file" accept="image/*" data-cphoto hidden></label>';     // βιβλία χωρίς εξώφυλλο που ψάξαμε ήδη σε αυτό το άνοιγμα
 const stars5 = (n) => (n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '');
 const cover = (b, big) => (b.cover ? `<img src="${esc(b.cover)}" alt="" style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;object-fit:cover;border-radius:6px;flex:none" loading="lazy" onerror="this.remove()">`
   : `<div style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;border-radius:6px;background:var(--chip);display:grid;place-items:center;font-size:${big ? 30 : 20}px;flex:none">${B.FI[b.fmt] || '📖'}</div>`);
@@ -96,6 +103,7 @@ function editSheet(ui, b0 = null) {
   const html = () => `<div class="mid">${b0 ? 'Στοιχεία βιβλίου' : 'Νέο βιβλίο'}</div>
     ${b0 ? '' : `<div class="row" style="gap:6px;margin:8px 0 4px"><input name="fq" placeholder="🔎 Βρες το: τίτλος ή συγγραφέας" class="grow" enterkeyhint="search"><button type="button" class="btn sm primary" data-fq>🔎</button></div><div data-fres></div>
       <label class="btn" style="text-align:center;margin:4px 0 8px">📷 Από το barcode (ISBN) — φωτογραφία<input type="file" accept="image/*" data-isbn hidden></label>`}
+    ${b0 ? '' : photoBtn.replace('margin-top:6px', 'margin:0 0 8px')}
     ${f.cover ? `<div class="center"><img src="${esc(f.cover)}" style="height:90px;border-radius:6px"></div>` : ''}
     <label class="f"><span>Τίτλος</span><input name="title" value="${esc(f.title || '')}"></label>
     <label class="f"><span>Συγγραφέας</span><input name="author" value="${esc(f.author || '')}" list="bk-auth"></label><datalist id="bk-auth">${[...new Set(B.all().map((x) => x.author).filter(Boolean))].map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
@@ -123,6 +131,7 @@ function editSheet(ui, b0 = null) {
         box.querySelectorAll('[data-fi]').forEach((r) => r.addEventListener('click', () => { const x = l[Number(r.dataset.fi)]; read(); f = { ...f, title: x.title, author: x.author || f.author, cover: x.cover || f.cover, isbn: x.isbn || f.isbn, year: x.year || f.year, ...(x.len && f.fmt !== 'audio' ? { len: x.len } : {}) }; re(); }));
       };
       el.querySelector('[data-fq]')?.addEventListener('click', fsearch);
+      el.querySelector('[data-cphoto]')?.addEventListener('change', async (e) => { const fl = e.target.files[0]; if (!fl) return; read(); f.cover = await coverFromPhoto(fl); re(); });
       el.querySelector('[name=fq]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); fsearch(); } });
       el.querySelector('[data-isbn]')?.addEventListener('change', async (e) => {
         const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -153,9 +162,10 @@ function pickEdition(ui, b) {
   let q = [b.title, b.author].filter(Boolean).join(' ');
   sheet(`<div class="mid">🔎 Εξώφυλλο και στοιχεία</div><div class="small muted" style="margin:4px 0 8px">Γράψε τίτλο ή συγγραφέα — ψάχνει ελληνικές και ξένες εκδόσεις</div>
     <div class="row" style="gap:6px"><input name="q" value="${esc(q)}" placeholder="π.χ. Ο λύκος της στέπας" class="grow" enterkeyhint="search"><button class="btn sm primary" data-go>🔎</button></div>
-    <div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
+    ${photoBtn}<div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
     <button class="btn ghost" data-no style="width:100%">Κλείσιμο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-cphoto]').addEventListener('change', async (e) => { const fl = e.target.files[0]; if (!fl) return; await B.save(b.id, { cover: await coverFromPhoto(fl) }); close(); ui.toast('Το εξώφυλλο μπήκε ✓'); });
     el.querySelector('[name=q]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); run(); } });
     const run = async () => {
       q = el.querySelector('[name=q]').value.trim();
