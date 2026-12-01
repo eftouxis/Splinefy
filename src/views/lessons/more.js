@@ -134,12 +134,11 @@ export const salView = {
     const rows = months.map((r) => {
       const ex = exp.filter((x) => x.m === r.m), g = got.filter((x) => (x.md || x.d).startsWith(r.m)).sort((x, y) => (x.d < y.d ? -1 : 1));
       if (!ex.length && !g.length) return '';
-      const late = eom(r.m) < t && r.salGot + 0.005 < r.salExp;
-      return `<div class="day">${MONTHS[Number(r.m.slice(5)) - 1]} ${r.m.slice(0, 4)}</div>`
+            return `<div class="day">${MONTHS[Number(r.m.slice(5)) - 1]} ${r.m.slice(0, 4)}</div>`
         + g.map((x) => `<div class="item" data-edit="${esc(x._sp)}/${esc(x.id)}"><div class="dot">💼</div><div class="grow"><div class="t">${esc(x.desc || 'Μισθός')}</div>
           <div class="s">πληρώθηκε ${dFull(x.d)}</div></div><div class="amt pos">${eur(x.a)}</div></div>`).join('')
-        + (eom(r.m) < t ? [] : ex).map((x) => `<div class="item" data-sal="${esc(x.id)}" style="opacity:.75"><div class="dot">⏳</div><div class="grow"><div class="t">Αναμενόμενος · ${esc(x.src)}</div>
-          <div class="s">για τις προβλέψεις</div></div><div class="amt muted">${eur(x.a)}</div></div>`).join('');
+        + (r.salPend ? ex : []).map((x) => `<div class="item" data-sal="${esc(x.id)}" style="opacity:.75"><div class="dot">⏳</div><div class="grow"><div class="t">Αναμενόμενος · ${esc(x.src)}</div>
+          <div class="s">${r.salLate ? 'δεν έχει καταχωριστεί ακόμα — μετράει μέχρι να τον περάσεις' : 'για τις προβλέψεις'}</div></div><div class="amt muted">${eur(x.a)}</div></div>`).join('');
     }).join('');
     return `<div class="top">${back()}<h1>Μισθοί</h1></div>
     <div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">Χρονιά ${L.yLabel(salY)}</div><button class="btn sm ghost" data-y="1">▶</button></div>
