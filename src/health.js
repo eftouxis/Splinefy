@@ -295,7 +295,7 @@ export function guidesFor(text) {
 }
 
 // ---- import of a history file (.json — never part of the app's code, so it stays private) ----
-const TYPES = ['hvisit', 'hlab', 'hvac', 'hdoc', 'hprofile', 'hlog', 'hguide', 'hfever'];
+const TYPES = ['hvisit', 'hlab', 'hvac', 'hdoc', 'hprofile', 'hlog', 'hguide', 'hfever', 'med'];   // med: medicines that came with the history (Φάρμακα)
 export async function importFile(file) {
   const j = JSON.parse(await file.text());
   const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type));
