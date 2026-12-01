@@ -1,4 +1,4 @@
-import { esc, eur, today, parseAmount, norm, MONTHS, MONTHS_GEN, addMonths, dFull, latin } from '../util.js';
+import { esc, eur, today, parseAmount, norm, MONTHS, MONTHS_GEN, addMonths, dFull, latin, monthLabel } from '../util.js';
 import { categories, memory, billType, recurringMovements } from '../ledger.js';
 import { addDays } from '../util.js';
 import * as store from '../store.js';
@@ -13,6 +13,7 @@ import * as FQ from './freq.js';
 import * as T from '../trips.js';
 import * as P from '../people.js';
 import { fx } from '../ledger.js';
+import { tsOf } from '../hlc.js';
 import { tripSheet } from './trips.js';
 import { scanReceipt } from '../scan.js';
 import * as DUP from '../dups.js';
@@ -20,6 +21,15 @@ import * as H from '../health.js';
 import { parseRx } from '../meds.js';
 import { rxSheet } from './meds.js';
 
+/** «Καταχωρίστηκε 01/12 12:31 · Άλκης · Αλλαγή …» — ό,τι ξέρουμε (οι κινήσεις από την αρχική εισαγωγή δεν έχουν ώρα) */
+function metaTxt(m) {
+  if (!m) return '';
+  const when = (h) => { const t = tsOf(h); if (!t) return ''; const d = new Date(t); const p = (x) => String(x).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const c = when(m.c), e = when(m.m), parts = [];
+  if (c) parts.push(`Καταχωρίστηκε ${c}${m.cu ? ' · ' + esc(m.cu) : ''}`);
+  if (e && (!c || tsOf(m.m) - tsOf(m.c) > 60000)) parts.push(`Αλλαγή ${e}${m.u ? ' · ' + esc(m.u) : ''}`);
+  return parts.length ? `<div class="small muted center" style="margin-top:8px">${parts.join('<br>')}</div>` : '';
+}
 /** «όχι μισό-μισό»: ο καθένας γράφει το δικό του μέρος· αποθηκεύεται πάντα το μέρος του Άλκη */
 const alkShare = (share, a) => { const v = parseAmount(share); if (v == null) return null; return store.state.user === 'Χαρά' ? Math.round(((parseAmount(a) || 0) - v) * 100) / 100 : v; };
 /** «who finally pays what» line under the expense form */
@@ -107,7 +117,7 @@ function bindAc(root, input, kind) {
   box.addEventListener('pointerdown', (e) => e.preventDefault());
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-acv]'); if (!b) return; input.value = b.dataset.acv; box.hidden = true; input.blur(); input.dispatchEvent(new Event('change'));
-    setTimeout(() => { if (document.querySelector('[name=a]')?.value.trim()) document.querySelector('[data-save]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);     // κλείνει το πληκτρολόγιο και φέρνει την «Καταχώρηση» στην οθόνη
+    setTimeout(() => { if (document.querySelector('[name=a]')?.value.trim()) document.querySelector('[data-save]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);     // κλείνει το πληκτρολόγιο και φέρνει την «Καταχώριση» στην οθόνη
   });
 }
 const cm = (x) => (x == null || x === '' ? '' : String(x).replace('.', ','));
@@ -187,7 +197,7 @@ export default {
         let r = store.state.data[sp]?.recs.get(id);
         if (!r && id.includes('@')) { occ = recurringMovements('2100-01-01', 'all').find((x) => x.id === id); r = occ; }
         if (!r) return `<h1>Δεν βρέθηκε</h1><a class="btn" href="#/">Αρχική</a>`;
-        f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === 'Χαρά' && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '' };
+        f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === 'Χαρά' && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '', meta: { c: r._t?.type || r._t?.d, cu: r._cu, m: r._m, u: r._u } };
         if (r.kind === 'Έξοδο' && r.both != null) { f.payer = 'Και οι 2'; f.bothX = String(Math.round(((r.a || 0) - r.both) * 100) / 100).replace('.', ','); }
       }
     } else if (!f || f.id || f.kindKey !== a || location.hash.includes('?')) { f = blank(a); f.kindKey = a; if (f.desc) { const m0 = memory().get(norm(f.desc)); if (m0 && m0.kind === f.kind) { if (!f.cat && m0.cat) f.cat = m0.cat; f.for = m0.for ?? f.for; } } if (location.hash.includes('?')) history.replaceState(null, '', `#/add/${a}`); }
@@ -223,7 +233,7 @@ export default {
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow">${f.id ? 'Επεξεργασία' : { Έξοδο: '− Νέο έξοδο', Έσοδο: '+ Νέο έσοδο', Μεταφορά: '⇄ Νέα μεταφορά' }[k] || 'Νέα κίνηση'}</h1>${f.id || f.showKind ? '' : '<button class="btn sm ghost" data-showkind>αλλαγή είδους</button>'}</div>
     ${f.id || !f.showKind ? '' : seg('kind', [['Έξοδο', 'Έξοδο'], ['Έσοδο', 'Έσοδο'], ['Μεταφορά', 'Μεταφορά']], k, kk)}
     ${!f.id && k === 'Έξοδο' ? `<div class="grid2" style="margin-top:8px"><label class="btn" style="display:block;text-align:center" data-scanlbl>📷 Φωτογραφία απόδειξης<input type="file" accept="image/*" capture="environment" data-scan hidden></label><label class="btn" style="display:block;text-align:center">📄 PDF απόδειξης<input type="file" accept="application/pdf,.pdf" data-scan hidden></label></div>
-      ${f.scanned ? `<div class="note small" style="margin-top:6px">📷 Από την απόδειξη: ${f.scanned} — έλεγξε ποσό, ημερομηνία και περιγραφή πριν την καταχώρηση. <a href="#" data-scaninfo>Τι διάβασε ›</a>${f.scanInfo?.qr && f.scanInfo.via !== 'qr' ? `<br>Δεν βγήκε σωστά; <a href="${esc(f.scanInfo.qr)}" target="_blank" rel="noopener">🔗 Άνοιξε τη σελίδα της απόδειξης</a> → Αποθήκευση → PDF, και μετά πάτα «📄 PDF απόδειξης».` : ''}</div>` : ''}` : ''}
+      ${f.scanned ? `<div class="note small" style="margin-top:6px">📷 Από την απόδειξη: ${f.scanned} — έλεγξε ποσό, ημερομηνία και περιγραφή πριν την καταχώριση. <a href="#" data-scaninfo>Τι διάβασε ›</a>${f.scanInfo?.qr && f.scanInfo.via !== 'qr' ? `<br>Δεν βγήκε σωστά; <a href="${esc(f.scanInfo.qr)}" target="_blank" rel="noopener">🔗 Άνοιξε τη σελίδα της απόδειξης</a> → Αποθήκευση → PDF, και μετά πάτα «📄 PDF απόδειξης».` : ''}</div>` : ''}` : ''}
     <div class="card" style="margin-top:10px">
       <input class="amount" name="a" inputmode="decimal" placeholder="0,00 €" value="${esc(f.a)}" autocomplete="off">
       ${calcHtml()}
@@ -274,7 +284,11 @@ export default {
       })() : ''}
       ${k === 'Έξοδο' && (f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="small" style="font-weight:600;margin-bottom:6px">📄 Λογαριασμός (προαιρετικά)</div>
         <div class="grid3"><label class="f"><span>Είδος</span><input name="bill" value="${esc(f.bill || billType(f.desc))}"></label>
-        <label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}" placeholder="π.χ. 8/8–2/10"></label>
+        ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? (() => {
+          const ms = [-3, -2, -1, 0, 1].map((k) => monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, k).slice(0, 7)));
+          const cur = f.period || ms[2];
+          return `<label class="f"><span>Για τον μήνα</span><select name="period">${[...new Set([...ms, cur])].map((m) => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`;
+        })() : `<label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}" placeholder="π.χ. 8/8–2/10"></label>`}
         <label class="f"><span>${({ 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'Μονάδες', 'Κοινόχρηστα': 'Μονάδες θέρμ.' })[f.bill || billType(f.desc)] || 'Κατανάλωση'}</span><input name="cons" inputmode="decimal" value="${esc(f.cons ?? '')}"></label></div>
         ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? `<div class="grid2"><label class="f"><span>🔥 Κατανάλωση θέρμανσης €</span><input name="heat" inputmode="decimal" value="${esc(String(f.heat ?? '').replace('.', ','))}"></label><label class="f"><span>Πάγιο θέρμανσης €</span><input name="fix" inputmode="decimal" value="${esc(String(f.fix ?? '').replace('.', ','))}"></label></div>` : ''}</div>` : ''}
       ${!f.id && k !== 'Μεταφορά' && !lesPay ? (() => {
@@ -305,9 +319,9 @@ export default {
       </details>
 `}
     </div>
-    <button class="btn primary" style="width:100%" data-save>${f.id ? 'Αποθήκευση' : 'Καταχώρηση'}</button>
+    <button class="btn primary" style="width:100%" data-save>${f.id ? 'Αποθήκευση' : 'Καταχώριση'}</button>
     ${f.id ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>
-      <div class="small muted center" style="margin-top:8px">${f._u ? '' : ''}</div>` : `<button class="btn" style="width:100%;margin-top:8px" data-saveadd>Καταχώρηση και νέα</button>`}
+      ${metaTxt(f.meta)}` : `<button class="btn" style="width:100%;margin-top:8px" data-saveadd>Καταχώριση και νέα</button>`}
     <button class="btn ghost" style="width:100%;margin-top:8px" data-cancel>Άκυρο</button>`;
   },
   mount(root, [a, b], ui) {
@@ -472,7 +486,7 @@ export default {
       f._saving = 1; setTimeout(() => { if (f) f._saving = 0; }, 1500);
       const rec = { type: 'tx', d: f.d, a: amt, desc: f.desc.trim(), cat: f.kind === 'Μεταφορά' ? 'Μεταφορά μεταξύ μας' : f.cat, kind: f.kind,
         payer: f.payer, for: f.for, both: parseAmount(f.both), share: alkShare(f.share, amt), trip: f.trip || null, note: f.note || null,
-        bill: f.bill || billType(f.desc) || null, period: f.period || null, cons: parseAmount(f.cons), heat: parseAmount(String(f.heat ?? '')), fix: parseAmount(String(f.fix ?? '')),
+        bill: f.bill || billType(f.desc) || null, period: f.period || (/κοινοχρ/.test(norm(f.bill || billType(f.desc) || '')) ? monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, -1).slice(0, 7)) : null), cons: parseAmount(f.cons), heat: parseAmount(String(f.heat ?? '')), fix: parseAmount(String(f.fix ?? '')),
         stu: f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' ? f.stu || null : null, md: null, ...(f.id && f.inst && typeof f.inst === 'object' ? { inst: f.inst } : {}),
         extra: f.kind === 'Έσοδο' && f.cat === 'Μισθός' && (f.extra === true || f.extra === 'on') ? true : null,
         car: f.kind === 'Έξοδο' && f.car && (K.isFuelText(f.desc) || f.cat === 'Αυτοκίνητο') ? f.car : null,
@@ -513,18 +527,18 @@ export default {
               both: rec.both != null ? Math.round(rec.both * k2 * 100) / 100 : null, share: rec.share != null ? Math.round(rec.share * k2 * 100) / 100 : null,
               inst: { g, i: i + 1, n: nInst, total: amt } });
           }
-          ui.toast(`Καταχωρήθηκαν ${nInst} δόσεις των ${eur(base / 100)} ✓`);
+          ui.toast(`Καταχωρίστηκαν ${nInst} δόσεις των ${eur(base / 100)} ✓`);
         } else { f._txSp = tsp; f._txId = await store.put(tsp, null, rec); }
         if (nInst >= 2) { /* οι δόσεις δεν γίνονται και επαναλαμβανόμενο */ } else if (f.rep && (f.rep === true || f.rep === 'on')) {        // from now on it is a recurring item (starts at the next time)
           const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 }; const [u, e] = [fr.unit, fr.every];
           const next = u === 'd' ? addDays(f.d, e) : addMonths(f.d, e);
           await store.put(tsp, null, { type: 'rec', name: rec.desc || rec.cat, a: rec.a, cat: rec.cat, kind: rec.kind, payer: rec.payer, for: rec.for, unit: u, every: e, start: next, oth: rec.oth || null, both: null });
           await RO.adoptFirst();        // this movement is its first time
-          ui.toast('Καταχωρήθηκε ✓ και μπήκε στα επαναλαμβανόμενα');
-        } else if (nInst < 2) ui.toast('Καταχωρήθηκε ✓');
+          ui.toast('Καταχωρίστηκε ✓ και μπήκε στα επαναλαμβανόμενα');
+        } else if (nInst < 2) ui.toast('Καταχωρίστηκε ✓');
       }
       const rxTodo = await hvSave(f, rec, f._txSp, f._txId).catch(() => null);
-      if (f.id) ui.toast('Καταχωρήθηκε ✓');
+      if (f.id) ui.toast('Καταχωρίστηκε ✓');
       if (rxTodo) setTimeout(() => rxSheet(ui, { who: rxTodo.who, text: rxTodo.text, title: '💊 Φάρμακα από τον γιατρό' }), 350);
       if (again) { const kk = KEY[f.kind]; const d = f.d; f = blank(kk); f.kindKey = kk; f.d = d; ui.render(); }
       else { f = null; ui.go('#/'); }

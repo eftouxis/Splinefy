@@ -58,8 +58,8 @@ export function kmBounds(carId, d, exceptId = null) {
 export function kmProblem(carId, d, km, exceptId = null) {
   if (!km || !carId) return '';
   const b = kmBounds(carId, d, exceptId); const f = (x) => Math.round(x).toLocaleString('el-GR');
-  if (km < b.min) return `Το κοντέρ δεν μπορεί να είναι λιγότερο από την προηγούμενη καταχώρηση (${f(b.min)} km)`;
-  if (km > b.max) return `Το κοντέρ δεν μπορεί να είναι περισσότερο από επόμενη καταχώρηση (${f(b.max)} km)`;
+  if (km < b.min) return `Το κοντέρ δεν μπορεί να είναι λιγότερο από την προηγούμενη καταχώριση (${f(b.min)} km)`;
+  if (km > b.max) return `Το κοντέρ δεν μπορεί να είναι περισσότερο από επόμενη καταχώριση (${f(b.max)} km)`;
   return '';
 }
 /** km driven between two dates (inclusive) */

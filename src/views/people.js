@@ -70,7 +70,7 @@ const detail = {
     const debtsSum = es.filter((e) => !isPay(e)).reduce((s, e) => s + Math.abs(e.a), 0), paysSum = es.filter(isPay).reduce((s, e) => s + Math.abs(e.a), 0);
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${esc(p.name)}</h1><button class="btn sm" data-edit>Επεξεργασία</button></div>
     <div class="card kpi"><div class="label">${Math.abs(b) < 0.005 ? 'Είστε εντάξει' : b > 0 ? 'Σου χρωστάει' : `${g(p, 1)} χρωστάς`}</div><div class="big ${b > 0.005 ? 'pos' : b < -0.005 ? 'neg' : ''}">${eur(Math.abs(b))}</div></div>
-    ${es.length > 1 && !p.bill ? `<div class="grid2"><div class="card kpi"><div class="label">📝 Χρέη συνολικά</div><div class="mid">${eur(debtsSum)}</div><div class="small muted">${es.filter((e) => !isPay(e)).length} καταχωρήσεις</div></div>
+    ${es.length > 1 && !p.bill ? `<div class="grid2"><div class="card kpi"><div class="label">📝 Χρέη συνολικά</div><div class="mid">${eur(debtsSum)}</div><div class="small muted">${es.filter((e) => !isPay(e)).length} καταχωρίσεις</div></div>
       <div class="card kpi"><div class="label">💶 Επιστράφηκαν</div><div class="mid">${eur(paysSum)}</div><div class="small muted">${es.filter(isPay).length} πληρωμές</div></div></div>` : ''}
     ${planHtml(p)}
     <div class="small muted" style="margin:2px 4px 6px">💶 Δόθηκαν λεφτά (ξεχρεώνει):</div>

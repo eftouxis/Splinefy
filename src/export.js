@@ -48,7 +48,7 @@ export function json() {
   const t = today(); let n = 0;
   for (const s of store.visibleSpaces()) {
     const d = store.state.data[s.id]; if (!d) continue;
-    const records = [...d.recs.values()].filter((r) => !r._x).map(({ _t, _u, _m, _x, _sp, ...r }) => r);
+    const records = [...d.recs.values()].filter((r) => !r._x).map(({ _t, _u, _m, _x, _sp, _cu, ...r }) => r);
     n += records.length;
     download(new Blob([JSON.stringify({ format: 1, space: { id: s.id, name: s.name, members: s.members }, created: new Date().toISOString(), records })], { type: 'application/json' }), `Antigrafo_${s.id}_${t}.json`);
   }

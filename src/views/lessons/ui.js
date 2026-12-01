@@ -227,7 +227,7 @@ export function paySheet(ui, stu0 = null, tx = null) {
     <label class="f"><span>Αφορά μήνα (π.χ. εξόφληση Οκτωβρίου)</span><select name="mm"></select></label>
     <label class="f"><span>📌 Για την επόμενη φορά (στην αρχική από την προηγούμενη μέρα)</span><input name="nimp" placeholder="π.χ. γράφει διαγώνισμα την Παρασκευή"></label>
     <label class="f"><span>📝 Σημείωση μαθητή (στην καρτέλα του)</span><input name="nnote" placeholder="π.χ. θέλει επανάληψη στις εξισώσεις"></label>
-    <button class="btn primary" data-ok>${tx ? 'Αποθήκευση' : 'Καταχώρηση'}</button>
+    <button class="btn primary" data-ok>${tx ? 'Αποθήκευση' : 'Καταχώριση'}</button>
     ${tx ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const inp = el.querySelector('[name=a]');
     const showBal = () => {
@@ -258,7 +258,7 @@ export function paySheet(ui, stu0 = null, tx = null) {
       const dd = el.querySelector('[name=d]').value || today(); const imp = el.querySelector('[name=nimp]').value.trim(), nt = el.querySelector('[name=nnote]').value.trim();
       if (imp) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: imp, imp: 1, done: null });
       if (nt) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: nt, imp: null });
-      close(); ui.toast('Πληρωμή καταχωρήθηκε ✓');
+      close(); ui.toast('Πληρωμή καταχωρίστηκε ✓');
     };
   });
 }
@@ -293,7 +293,7 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
   let wd = slot?.wd || 1;
   const ended = slot && slot.to && slot.to < t && !from0;
   const started = slot && !ended && slot.from < (from0 || t);
-  const next = started ? (from0 || L.lessons({ stu, from: t, to: addDays(t, 120), all: true }).find((x) => x.slot === slot.id)?.d || t) : null;
+  const next = started ? (from0 || L.lessons({ stu, from: t, to: addDays(t, 120), all: true }).find((x) => x.slot === slot.id && !L.started(x))?.d || addDays(t, 1)) : null;
   sheet(`<div class="mid">${slot ? (ended ? 'Διόρθωση προγράμματος' : 'Αλλαγή προγράμματος') : 'Νέα ημέρα στο πρόγραμμα'} · ${esc(L.label(st))}</div>
     <label class="f" style="margin-top:10px"><span>Ημέρα</span>${segBtns('wd', DSHORT.map((n, i) => [i + 1, n]), wd)}</label>
     <div class="grid2"><label class="f"><span>Ώρες</span><input name="h" inputmode="decimal" value="${fmtH(slot?.h || st.dur || 1)}"></label>
