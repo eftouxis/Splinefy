@@ -38,7 +38,8 @@ export function doses(m, horizon = Date.now() + 10 * 24 * H) {
       d = addDays(d, 1);
     }
     const now = Date.now(); let lp = -1; out.forEach((x, i) => { if (x.at <= now) lp = i; });
-    out.forEach((x, i) => { x.missed = x.given == null && i < lp; });       // a later dose's time has come: this one was not given
+    const sk = m.skip || {};
+    out.forEach((x, i) => { x.missed = x.given == null && (i < lp || !!sk[local(x.at)]); });       // a later dose's time has come, or «✕ δεν δόθηκε»
     return out;
   }
   const ph = (m.phases || []).filter((p) => Number(p.days) > 0 && Number(p.h) > 0); if (!m.start || !ph.length) return [];
@@ -52,6 +53,7 @@ export function doses(m, horizon = Date.now() + 10 * 24 * H) {
     t = (g ?? t) + h * H;
   }
   for (let k = out.length; k < given.length; k++) out.push({ k, at: given[k], given: given[k], h: 0, phase: -1 });   // extra doses given
+  const sk = m.skip || {}; for (const x of out) if (x.given != null && sk[local(x.given)]) { x.given = null; x.missed = true; }   // «✕ δεν δόθηκε»: μετράει η ώρα του για την επόμενη
   return out;
 }
 export const endOf = (m) => { if (isTimes(m)) { const l = lastDay(m); return l ? ms(`${l}T23:59`) : Infinity; } let e = ms(m.start || 0); for (const p of m.phases || []) e += Number(p.days || 0) * 24 * H; return e; };
@@ -97,6 +99,13 @@ export async function giveDose(m, at, when = Date.now()) {
   if (!isTimes(m)) { await store.put(m._sp, m.id, { given: [...(m.given || []), local(when)].sort() }); return; }
   await store.put(m._sp, m.id, { taken: { ...(m.taken || {}), [local(at)]: local(when) } });
 }
+/** «✕ Δεν δόθηκε» για μία δόση: φεύγει από την αρχική, στο ιστορικό φαίνεται ως χαμένη */
+export async function skipDose(m, at) {
+  const k = local(at);
+  if (isTimes(m)) { await store.put(m._sp, m.id, { skip: { ...(m.skip || {}), [k]: 1 } }); return; }
+  await store.put(m._sp, m.id, { given: [...(m.given || []), k].sort(), skip: { ...(m.skip || {}), [k]: 1 } });     // «κάθε N ώρες»: η επόμενη μετράει από την ώρα της χαμένης
+}
+export async function unskip(m, at) { const sk = { ...(m.skip || {}) }; const k = local(at); delete sk[k]; const f = { skip: sk }; if (!isTimes(m)) f.given = (m.given || []).filter((g) => g !== k); await store.put(m._sp, m.id, f); }
 export async function ungive(m) {
   if (isTimes(m)) { const tk = { ...(m.taken || {}) }; const last = Object.entries(tk).sort((a, b) => (a[1] < b[1] ? 1 : -1))[0]; if (last) delete tk[last[0]]; await store.put(m._sp, m.id, { taken: tk }); return; }
   const g = (m.given || []).slice().sort(); g.pop(); await store.put(m._sp, m.id, { given: g });
