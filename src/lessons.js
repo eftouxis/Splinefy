@@ -206,11 +206,13 @@ export function yearStats(Y) {
     if (tx.cat === 'Ιδιαίτερα') { const i = monthIdx(Y, tx.md || tx.d); if (i >= 0) out[i].recv += tx.a || 0; }
     else if (tx.cat === 'Μισθός') { const i = sIdx(tx.md || tx.d); if (i >= 0) { if (tx.extra) out[i].extra += tx.a || 0; else out[i].salGot += tx.a || 0; } }
   }
-  // expected salaries (for the months that have not ended yet)
+  // expected salaries
   for (const s of records('sal', [LSP])) { const i = sIdx(`${s.m}-01`); if (i >= 0) out[i].salExp += s.a || 0; }
   for (const r of out) {
     const ended = eom(r.m) < t;
-    r.sal = ended ? r.salGot : Math.max(r.salGot, r.salExp); r.salEst = !ended && r.salExp > r.salGot;
+    // ο αναμενόμενος μένει (και μετράει στις προβλέψεις) μέχρι να καταχωρίσεις τον μισθό εκείνου του μήνα — και αφού τελειώσει ο μήνας
+    r.salPend = r.salExp > r.salGot + 0.5;
+    r.sal = Math.max(r.salGot, r.salExp); r.salEst = r.salPend; r.salLate = ended && r.salPend;
   }
   for (const r of out) r.total = r.les + r.sal + r.extra;
   // old years (before the app): the monthly totals of the Excel history are the official ones
