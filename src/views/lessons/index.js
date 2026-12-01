@@ -26,16 +26,34 @@ function monthList(ui, k) {
     rows = [...UNP.entries()].map(([key, u]) => { const [stu, d] = key.split('|'); const l = L.lessons({ stu, from: d, to: d, all: true })[0]; return { ...(l || { stu, d, h: 0 }), u, show: u }; }).sort((a, b) => (a.d < b.d ? 1 : -1));
   }
   const tot = rows.reduce((a, l) => a + (l.show ?? l.v), 0);
-  const by = new Map(); for (const l of rows) { if (!by.has(l.stu)) by.set(l.stu, []); by.get(l.stu).push(l); }
-  const groups = [...by.entries()].map(([stu, ls]) => ({ st: L.student(stu), ls: ls.sort((a, b) => (a.d < b.d ? -1 : 1)), sum: ls.reduce((a, l) => a + (l.show ?? l.v), 0) })).sort((a, b) => b.sum - a.sum);
+  let mode = (() => { try { return localStorage.getItem('ml-mode') || 'day'; } catch (_) { return 'day'; } })();
+  const amt = (l) => `${eur(l.show ?? l.v)}${l.show != null && Math.abs(l.show - l.v) > 0.004 ? ` <span class="muted">(από ${eur(l.v)})</span>` : ''}`;
+  const tm = (l) => (l.time ? esc(String(l.time).slice(0, 5)) : '');
+  const body = () => {
+    if (!rows.length) return '<div class="small muted" style="margin-top:8px">Τίποτα</div>';
+    if (mode === 'day') {
+      const by = new Map(); for (const l of rows) { if (!by.has(l.d)) by.set(l.d, []); by.get(l.d).push(l); }
+      return [...by.entries()].sort((a, b) => (a[0] < b[0] ? (k === 'owed' ? 1 : -1) : (k === 'owed' ? -1 : 1))).map(([d, ls]) => `<div style="margin-top:12px"><div class="row"><b class="grow">${dShort(d)}</b>${ls.length > 1 ? `<b>${eur(ls.reduce((a, l) => a + (l.show ?? l.v), 0))}</b>` : ''}</div>
+        ${ls.sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))).map((l) => `<div class="row small click" data-stu="${esc(l.stu)}" style="padding:3px 0 3px 8px;border-bottom:1px solid var(--line)"><span class="grow">${tm(l)}${tm(l) ? ' · ' : ''}<b>${esc(L.student(l.stu) ? L.label(L.student(l.stu)) : '—')}</b> · ${hoursTxt(l.h)}</span><span>${amt(l)}</span></div>`).join('')}</div>`).join('');
+    }
+    const by = new Map(); for (const l of rows) { if (!by.has(l.stu)) by.set(l.stu, []); by.get(l.stu).push(l); }
+    return [...by.entries()].map(([stu, ls]) => ({ st: L.student(stu), ls: ls.sort((a, b) => (a.d < b.d ? -1 : 1)), sum: ls.reduce((a, l) => a + (l.show ?? l.v), 0) })).sort((a, b) => b.sum - a.sum)
+      .map((g) => `<div style="margin-top:12px"><div class="row click" data-stu="${esc(g.st?.id || '')}"><b class="grow">${esc(g.st ? L.label(g.st) : '—')} ›</b><b>${eur(g.sum)}</b></div>
+      ${g.ls.map((l) => `<div class="row small" style="padding:3px 0 3px 8px;border-bottom:1px solid var(--line)"><span class="grow">${dShort(l.d)}${tm(l) ? ' · ' + tm(l) : ''} · ${hoursTxt(l.h)}</span><span>${amt(l)}</span></div>`).join('')}</div>`).join('');
+  };
   sheet(`<div class="row"><b class="grow">${esc(title)}</b><b>${eur(tot)}</b></div>
-    ${groups.length ? groups.map((g) => `<div style="margin-top:12px"><div class="row click" data-stu="${esc(g.st?.id || '')}"><b class="grow">${esc(g.st ? L.label(g.st) : '—')} ›</b><b>${eur(g.sum)}</b></div>
-      ${g.ls.map((l) => `<div class="row small" style="padding:3px 0 3px 8px;border-bottom:1px solid var(--line)"><span class="grow">${dShort(l.d)}${l.time ? ' · ' + esc(String(l.time).slice(0, 5)) : ''} · ${hoursTxt(l.h)}${l.show != null && Math.abs(l.show - l.v) > 0.004 ? ` <span class="muted">(από ${eur(l.v)})</span>` : ''}</span><span>${eur(l.show ?? l.v)}</span></div>`).join('')}</div>`).join('')
-      : '<div class="small muted" style="margin-top:8px">Τίποτα</div>'}
+    <div class="chips" style="margin-top:8px"><button class="chip" data-mode="day">📅 Ανά ημερομηνία</button><button class="chip" data-mode="stu">👤 Ανά μαθητή</button></div>
+    <div data-body></div>
     ${k === 'paid' ? (() => { const ps = L.payments().filter((p) => (p.md || p.d).startsWith(m)); return ps.length ? `<div class="small muted" style="margin-top:12px">Πληρωμές του μήνα: ${ps.map((p) => `${esc((p.stu && L.student(p.stu) ? L.label(L.student(p.stu)) : p.desc) || '')} ${eur(p.a)} (${dShort(p.d)})`).join(' · ')}<br>Οι πληρωμές ξοφλούν πρώτα τα παλιότερα μαθήματα.</div>` : ''; })() : ''}
     <button class="btn ghost" data-no style="width:100%;margin-top:10px">Κλείσιμο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelectorAll('[data-stu]').forEach((x) => x.addEventListener('click', () => { if (!x.dataset.stu) return; close(); ui.go(`#/lessons/s/${x.dataset.stu}`); }));
+    const draw = () => {
+      el.querySelector('[data-body]').innerHTML = body();
+      el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+      el.querySelectorAll('[data-stu]').forEach((x) => x.addEventListener('click', () => { if (!x.dataset.stu) return; close(); ui.go(`#/lessons/s/${x.dataset.stu}`); }));
+    };
+    el.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; try { localStorage.setItem('ml-mode', mode); } catch (_) { /* */ } draw(); }));
+    draw();
   });
 }
 const home = {
@@ -98,7 +116,7 @@ const home = {
           <div class="row click" data-ml="paid"><span style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block;margin-right:8px"></span><span class="grow">Πήρες</span><b class="pos">${eur(paid)}</b></div>
           ${owe > 0.004 ? `<div class="row click" data-ml="owe"><span style="width:10px;height:10px;border-radius:50%;background:#f08a3c;display:inline-block;margin-right:8px"></span><span class="grow">Χρωστάνε <span class="muted">· από μαθήματα που έγιναν</span></span><b style="color:#f08a3c">${eur(owe)}</b></div>` : ''}
           ${come > 0.004 ? `<div class="row click" data-ml="come"><span style="width:10px;height:10px;border-radius:50%;background:var(--muted);opacity:.6;display:inline-block;margin-right:8px"></span><span class="grow">Έρχονται <span class="muted">· μαθήματα που δεν έγιναν ακόμα</span></span><b>${eur(come)}</b></div>` : ''}
-          ${left > 0.004 ? `<div class="row click" data-ml="left" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : plan > 0 ? '<div class="pos">✓ Πληρώθηκαν όλα</div>' : ''}
+          ${left > 0.004 ? `<div class="row click" data-ml="left" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : ''}
         </div></div>`;
     })()}
     ${owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά${other > 0.004 ? ` <span class="small">(${eur(other)} από άλλους μήνες)</span>` : ''}</span><b class="neg">${eur(owed)}</b></div>
