@@ -68,3 +68,42 @@ export async function lookup(isbn) {
   } catch (_) { /* */ }
   return { isbn: code };
 }
+
+/** αναζήτηση με τίτλο (και συγγραφέα): εκδόσεις με εξώφυλλο, σελίδες, ISBN — Google Books, μετά Open Library */
+export async function find(title, author = '') {
+  const out = [];
+  const gb = (v) => {
+    const ids = v.industryIdentifiers || []; const isbn = (ids.find((i) => i.type === 'ISBN_13') || ids.find((i) => i.type === 'ISBN_10'))?.identifier || null;
+    return { title: [v.title, v.subtitle].filter(Boolean).join(': '), author: (v.authors || []).join(', '), len: v.pageCount || null, isbn, year: (v.publishedDate || '').slice(0, 4) || null,
+      pub: v.publisher || '', lang: v.language || '', cover: (v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '').replace('http:', 'https:').replace('&edge=curl', '') || null };
+  };
+  const qs = [`intitle:${title}${author ? `+inauthor:${author}` : ''}`, `${title} ${author}`.trim()];
+  for (const q of qs) {
+    try {
+      const r = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`)).json();
+      for (const it of r.items || []) out.push(gb(it.volumeInfo || {}));
+    } catch (_) { /* */ }
+    if (out.some((x) => x.cover)) break;
+  }
+  try {
+    const r = await (await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ''}&limit=10&fields=title,author_name,number_of_pages_median,isbn,first_publish_year,cover_i,language`)).json();
+    for (const d of r.docs || []) out.push({ title: d.title, author: (d.author_name || []).join(', '), len: d.number_of_pages_median || null, isbn: (d.isbn || [])[0] || null, year: d.first_publish_year ? String(d.first_publish_year) : null, pub: '', lang: (d.language || []).includes('gre') ? 'el' : '', cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null });
+  } catch (_) { /* */ }
+  // πρώτα ελληνικές εκδόσεις, με εξώφυλλο, και χωρίς διπλά
+  const seen = new Set();
+  return out.filter((x) => { const k = x.isbn || `${x.title}|${x.cover}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => (b.lang === 'el') - (a.lang === 'el') || !!b.cover - !!a.cover).slice(0, 12);
+}
+/** γεμίζει ό,τι λείπει (εξώφυλλο, σελίδες, ISBN, χρονιά) από την καλύτερη έκδοση */
+export async function autofill(id) {
+  const b = get(id); if (!b || !b.title) return false;
+  const l = await find(b.title, b.author || ''); const x = l.find((c) => c.cover) || l[0]; if (!x) return false;
+  const f = {};
+  if (!b.cover && x.cover) f.cover = x.cover;
+  if (!b.len && x.len && !isAudio(b)) f.len = x.len;
+  if (!b.isbn && x.isbn) f.isbn = x.isbn;
+  if (!b.year && x.year) f.year = x.year;
+  if (!b.author && x.author) f.author = x.author;
+  if (Object.keys(f).length) await save(id, f);
+  return Object.keys(f).length > 0;
+}

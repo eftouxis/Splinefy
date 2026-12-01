@@ -6,6 +6,7 @@ import * as CI from '../codeimg.js';
 import { sheet } from './lessons/ui.js';
 
 let tab = 'now', wantF = '', q = '';
+const tried = new Set();     // βιβλία χωρίς εξώφυλλο που ψάξαμε ήδη σε αυτό το άνοιγμα
 const stars5 = (n) => (n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '');
 const cover = (b, big) => (b.cover ? `<img src="${esc(b.cover)}" alt="" style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;object-fit:cover;border-radius:6px;flex:none" loading="lazy" onerror="this.remove()">`
   : `<div style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;border-radius:6px;background:var(--chip);display:grid;place-items:center;font-size:${big ? 30 : 20}px;flex:none">${B.FI[b.fmt] || '📖'}</div>`);
@@ -52,8 +53,8 @@ function bookHtml(b) {
   if (!b) return '<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Δεν βρέθηκε</h1></div>';
   const p = B.progress(b);
   return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow" style="font-size:19px">${esc(b.title)}</h1><button class="btn sm ghost" data-edit>✏️</button></div>
-  <div class="card"><div class="row" style="gap:14px;align-items:flex-start">${cover(b, 1)}<div class="grow">
-    ${b.author ? `<div class="mid">${esc(b.author)}</div>` : ''}<div class="small muted">${B.FI[b.fmt] || ''} ${esc(B.FMT.find(([k]) => k === b.fmt)?.[2] || '')}${b.where ? ' · ' + esc(b.where) : ''}${b.len ? ' · ' + lenTxt(b, b.len) : ''}${b.year ? ' · ' + esc(b.year) : ''}</div>
+  <div class="card"><div class="row" style="gap:14px;align-items:flex-start"><div data-pick style="cursor:pointer" title="Άλλο εξώφυλλο / έκδοση">${cover(b, 1)}<div class="small muted center" style="font-size:10px">🔎 έκδοση</div></div><div class="grow">
+    ${b.author ? `<div class="mid">${esc(b.author)}</div>` : ''}<div class="small muted">${B.FI[b.fmt] || ''} ${esc(B.FMT.find(([k]) => k === b.fmt)?.[2] || '')}${b.where ? ' · ' + esc(b.where) : ''}${b.len ? ' · ' + lenTxt(b, b.len) : ''}${b.year ? ' · ' + esc(b.year) : ''}${b.isbn ? ' · ISBN ' + esc(b.isbn) : ''}</div>
     ${(b.tags || []).length ? `<div class="small" style="margin-top:4px">${b.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join(' ')}</div>` : ''}
     ${b.st === 'done' ? `<div style="font-size:22px;color:#e9a23b;margin-top:4px;letter-spacing:2px">${[1, 2, 3, 4, 5].map((i) => `<span data-rate="${i}" style="cursor:pointer">${i <= (b.rating || 0) ? '★' : '☆'}</span>`).join('')}</div>` : ''}
   </div></div>
@@ -129,9 +130,35 @@ function editSheet(ui, b0 = null) {
         const { id, _t, _u, _m, _x, _sp, _cu, ...rest } = f;
         const nid = await B.save(b0?.id, rest); close();
         if (!b0) ui.go(`#/books/b/${nid}`); else ui.render();
+        if (!rest.cover) B.autofill(nid).then((ok) => { if (ok) ui.toast('Βρέθηκε εξώφυλλο ✓ — αν δεν είναι η δική σου έκδοση, πάτα το εξώφυλλο'); }).catch(() => {});
       };
     };
     bind();
+  });
+}
+
+/** διάλεξε έκδοση (εξώφυλλο, σελίδες, ISBN) από τις βάσεις βιβλίων */
+function pickEdition(ui, b) {
+  let q = b.title || '', a = b.author || '';
+  sheet(`<div class="mid">🔎 Εξώφυλλο και στοιχεία</div><div class="small muted" style="margin:4px 0 8px">Από Google Books και Open Library — διάλεξε την έκδοση που έχεις</div>
+    <div class="grid2"><input name="q" value="${esc(q)}" placeholder="Τίτλος"><input name="a" value="${esc(a)}" placeholder="Συγγραφέας"></div>
+    <button class="btn" data-go style="width:100%;margin-top:6px">Αναζήτηση</button><div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
+    <button class="btn ghost" data-no style="width:100%">Κλείσιμο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    const run = async () => {
+      q = el.querySelector('[name=q]').value.trim(); a = el.querySelector('[name=a]').value.trim();
+      const box = el.querySelector('[data-res]'); box.textContent = 'Ψάχνω…';
+      const l = await B.find(q, a);
+      if (!l.length) { box.innerHTML = 'Δεν βρέθηκε τίποτα (χρειάζεται ίντερνετ) — δοκίμασε μόνο τον τίτλο ή στα αγγλικά'; return; }
+      box.innerHTML = `<div class="list">${l.map((x, i) => `<div class="item click" data-i="${i}" style="gap:10px">${x.cover ? `<img src="${esc(x.cover)}" style="width:44px;height:64px;object-fit:cover;border-radius:4px" loading="lazy">` : '<div style="width:44px;height:64px;background:var(--chip);border-radius:4px"></div>'}
+        <div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}</div><div class="s">${[x.pub, x.year, x.len ? x.len + ' σελ.' : '', x.lang === 'el' ? '🇬🇷' : x.lang ? x.lang : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('')}</div>`;
+      box.querySelectorAll('[data-i]').forEach((r) => r.addEventListener('click', async () => {
+        const x = l[Number(r.dataset.i)];
+        await B.save(b.id, { cover: x.cover || b.cover || null, isbn: x.isbn || b.isbn || null, year: x.year || b.year || null, ...(x.len && !B.isAudio(b) ? { len: x.len } : {}), ...(!b.author && x.author ? { author: x.author } : {}) });
+        close(); ui.toast('Ενημερώθηκε ✓');
+      }));
+    };
+    el.querySelector('[data-go]').onclick = run; run();
   });
 }
 
@@ -167,6 +194,7 @@ export default {
       return;
     }
     const b = B.get(p[1]); if (!b) return;
+    if (!b.cover && !tried.has(b.id)) { tried.add(b.id); B.autofill(b.id).then((ok) => { if (ok) ui.toast('Βρέθηκε εξώφυλλο ✓ — πάτα το για άλλη έκδοση'); }).catch(() => {}); }
     const up = (f) => B.save(b.id, f);
     root.querySelector('[data-edit]')?.addEventListener('click', () => editSheet(ui, b));
     root.querySelectorAll('[data-st]').forEach((x) => x.addEventListener('click', async () => {
@@ -199,6 +227,7 @@ export default {
       if (await ui.confirm(`Να περάσει και ως έξοδο${b.price ? ' ' + eur(b.price) : ''};`)) ui.go(`#/add/exp?desc=${encodeURIComponent('Βιβλίο: ' + b.title)}&cat=${encodeURIComponent('Βιβλία')}${b.price ? `&a=${String(b.price).replace('.', ',')}` : ''}&for=${encodeURIComponent(store.state.user)}`);
     });
     root.querySelector('[data-export]')?.addEventListener('click', () => exportDoc(b));
+    root.querySelector('[data-pick]')?.addEventListener('click', () => pickEdition(ui, b));
     root.querySelector('[data-del]')?.addEventListener('click', async () => { if (await ui.confirm(`Να διαγραφεί το «${b.title}»;`)) { await B.remove(b.id); ui.go('#/books'); } });
   },
 };
