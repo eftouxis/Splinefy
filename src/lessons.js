@@ -168,9 +168,11 @@ export function started(l, now = new Date()) {
   const m = String(l.time || '').match(/(\d{1,2})[:.](\d{2})/); if (!m) return true;
   return Number(m[1]) * 60 + Number(m[2]) <= now.getHours() * 60 + now.getMinutes();
 }
-export function balance(stu, asOf = today()) {
+/** χρέος (+) ή προπληρωμή (−)· all: μετρά και όσα μαθήματα ως εκείνη τη μέρα δεν έχουν γίνει ακόμα («μετά το μάθημα») */
+export function balance(stu, asOf = today(), all = false) {
   const st = student(stu); if (!st) return 0;
-  const done = lessons({ stu, to: asOf }).filter((l) => asOf !== today() || started(l)).reduce((s, l) => s + l.v, 0);
+  const t = today();
+  const done = lessons({ stu, to: asOf }).filter((l) => all || l.d < t || (l.d === t && started(l))).reduce((s, l) => s + l.v, 0);
   const paid = payments(stu).reduce((s, p) => s + (p.a || 0), 0);
   return (st.open || 0) + done - paid;
 }

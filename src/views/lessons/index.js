@@ -93,7 +93,7 @@ const home = {
       days += ls.map((l) => {
         const st = L.student(l.stu); const past = L.started(l);
         const status = !l.h ? (l.mvTo ? `<span class="muted small" style="text-align:right;display:block">μεταφέρθηκε<br>→ ${dShort(l.mvTo)}</span>` : `<span class="neg">${l.d >= t ? '✖ ακυρώθηκε' : 'δεν έγινε'}</span>`) : past ? '<span class="pos">✓ έγινε</span>' : '';
-        const b = l.h ? L.balance(l.stu) : 0; const after = !past && l.h ? L.balance(l.stu, l.d) : null;
+        const b = l.h ? L.balance(l.stu) : 0; const after = !past && l.h ? L.balance(l.stu, l.d, true) : null;
         return `<div class="item" data-lesson="${esc(l.stu)}|${l.d}" style="${l.h ? '' : 'opacity:.6'}">
           <div class="dot" style="font-size:12px;font-weight:700">${esc((l.time || '').split(/[–-]/)[0] || '•')}</div>
           <div class="grow"><div class="t" style="${l.h ? '' : 'text-decoration:line-through'}">${esc(L.label(st))}${L.openNotes(l.stu).length && l.d >= t ? ' 📌' : ''}</div>
