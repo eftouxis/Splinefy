@@ -81,10 +81,22 @@ export function medsCard() {                       // home: the doses due now, t
         <span class="${late ? 'neg' : 'muted'}">· ${M.when(d.at)}${late ? ` (${M.inTxt(d.at)})` : ''}</span></span>
         <button class="btn sm" data-dose="${esc(m.id)}|${d.at}" style="width:auto">✓ ${!who || who === me ? 'Το πήρα' : 'Δόθηκε'}</button></div>`; }).join('')}</div>`;
 }
+/** a dose ticked late: when was it really given? → ms, or null (cancel) */
+function askWhen(m, at) {
+  return new Promise((res) => sheet(`<div class="mid">Πότε δόθηκε;</div><div class="small muted" style="margin-bottom:10px">💊 ${esc(m.name)}${m.who ? ` · ${esc(disp(m.who))}` : ''} · δόση ${M.when(at)}</div>
+    <button class="btn primary" data-t="now">Τώρα (${M.hm(Date.now())})</button>
+    <button class="btn" data-t="plan">Στην ώρα του (${M.when(at)})</button>
+    <label class="f"><span>Άλλη ώρα</span><input type="datetime-local" name="gt" value="${M.local(Date.now())}"></label><button class="btn" data-t="other">Αποθήκευση</button>
+    <button class="btn ghost" data-t="">Άκυρο</button>`, (el, close) => {
+    el.querySelectorAll('[data-t]').forEach((x) => { x.onclick = () => { close(); const k = x.dataset.t; res(k === 'now' ? Date.now() : k === 'plan' ? at : k === 'other' ? M.ms(el.querySelector('[name=gt]').value) : null); }; });
+  }));
+}
 export function bindMeds(root, ui) {
   root.querySelectorAll('[data-dose]').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation(); const [id, at] = b.dataset.dose.split('|'); const m = M.all().find((x) => x.id === id); if (!m) return;
-    await M.giveDose(m, Number(at)); const n = M.status(M.all().find((x) => x.id === id)).next;
+    let when = Date.now();
+    if (when - Number(at) > 30 * 60000) { when = await askWhen(m, Number(at)); if (!when) return; }     // late: given now, or at its time, or another time?
+    await M.giveDose(m, Number(at), when); const n = M.status(M.all().find((x) => x.id === id)).next;
     ui.toast(`✓ ${m.name}${n ? ` — επόμενη ${M.when(n.at)}` : ''}`, 6000, { label: 'Αναίρεση', fn: () => M.ungive(M.all().find((x) => x.id === id)) });
   }));
   root.querySelectorAll('[data-give]').forEach((b) => b.addEventListener('click', async (e) => {
