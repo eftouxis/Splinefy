@@ -1,0 +1,70 @@
+// 📚 Βιβλία — προσωπική λίστα του καθενός (στον δικό του χώρο): τι διαβάζω/ακούω, τι θέλω, τι τελείωσα, σημειώσεις
+import * as store from './store.js';
+import { today, norm } from './util.js';
+
+export const me = () => store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || null;
+export const ST = [['now', 'Τώρα'], ['want', 'Θέλω'], ['done', 'Τελείωσα'], ['drop', 'Το παράτησα']];
+export const STL = Object.fromEntries(ST);
+export const WANT = [['read', 'να το διαβάσω'], ['listen', 'να το ακούσω'], ['buy', 'να το αγοράσω']];
+export const FMT = [['paper', '📖', 'Χαρτί'], ['ebook', '📱', 'E-book'], ['audio', '🎧', 'Ηχητικό']];
+export const FI = Object.fromEntries(FMT.map(([k, i]) => [k, i]));
+
+export const all = () => { const sp = me(); return sp ? store.records('book', [sp]) : []; };
+export const get = (id) => all().find((b) => b.id === id) || null;
+export async function save(id, f) { return store.put(me(), id || null, { type: 'book', ...f }); }
+export async function remove(id) { await store.del(me(), id); }
+
+/** πρόοδος 0..1 (σελίδες ή λεπτά) */
+export function progress(b) {
+  if (b.st === 'done') return 1;
+  const n = (v) => (isAudio(b) ? mins(v) : Number(v)) || 0; const tot = n(b.len), at = n(b.at);
+  return tot > 0 ? Math.max(0, Math.min(1, at / tot)) : null;
+}
+export const isAudio = (b) => b.fmt === 'audio';
+/** «2:15:30» ή «135» → λεπτά */
+export function mins(v) {
+  const s = String(v ?? '').trim(); if (!s) return null;
+  const p = s.split(':').map(Number); if (p.some((x) => Number.isNaN(x))) return null;
+  return p.length === 3 ? p[0] * 60 + p[1] + p[2] / 60 : p.length === 2 ? p[0] * 60 + p[1] : p[0];
+}
+export const hm = (m) => { if (m == null) return ''; const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h}ώ ${r}′` : `${r}′`; };
+
+export function search(q) {
+  const t = norm(q).trim(); if (!t) return [];
+  const out = [];
+  for (const b of all()) {
+    const hay = [b.title, b.author, (b.tags || []).join(' '), b.summary, (b.points || []).join(' ')].map((x) => norm(x || '')).join(' ');
+    const notes = (b.notes || []).filter((n) => norm(n.t || '').includes(t));
+    if (hay.includes(t) || notes.length) out.push({ b, notes });
+  }
+  return out;
+}
+export const stars = () => all().flatMap((b) => (b.notes || []).filter((n) => n.star).map((n) => ({ b, n }))).sort((a, b) => ((a.n.d || '') < (b.n.d || '') ? 1 : -1));
+export const tags = () => [...new Set(all().flatMap((b) => b.tags || []))].sort((a, b) => a.localeCompare(b, 'el'));
+
+export function yearStats(Y = today().slice(0, 4)) {
+  const done = all().filter((b) => b.st === 'done' && (b.end || '').startsWith(Y));
+  const goal = Number(store.records('pref', [me()]).find((r) => r.id === 'bookgoal')?.[Y]) || 0;
+  const audio = done.filter(isAudio).reduce((s, b) => s + (mins(b.len) || 0), 0);
+  const pages = done.filter((b) => !isAudio(b)).reduce((s, b) => s + (Number(b.len) || 0), 0);
+  const byM = Array(12).fill(0); for (const b of done) byM[Number(b.end.slice(5, 7)) - 1]++;
+  const au = {}; for (const b of all().filter((x) => x.st === 'done' && x.author)) au[b.author] = (au[b.author] || 0) + 1;
+  return { Y, done, goal, audio, pages, byM, authors: Object.entries(au).sort((a, b) => b[1] - a[1]).slice(0, 5) };
+}
+export async function setGoal(Y, n) { await store.put(me(), 'bookgoal', { type: 'pref', [Y]: n || null }); }
+
+/** στοιχεία από ISBN (Google Books, μετά Open Library) — χρειάζεται ίντερνετ */
+export async function lookup(isbn) {
+  const code = String(isbn).replace(/[^\dX]/gi, '');
+  try {
+    const r = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${code}`)).json();
+    const v = r.items?.[0]?.volumeInfo;
+    if (v) return { isbn: code, title: [v.title, v.subtitle].filter(Boolean).join(': '), author: (v.authors || []).join(', '), len: v.pageCount || null, cover: (v.imageLinks?.thumbnail || '').replace('http:', 'https:') || null, year: (v.publishedDate || '').slice(0, 4) || null };
+  } catch (_) { /* */ }
+  try {
+    const r = await (await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${code}&format=json&jscmd=data`)).json();
+    const v = r[`ISBN:${code}`];
+    if (v) return { isbn: code, title: v.title, author: (v.authors || []).map((a) => a.name).join(', '), len: v.number_of_pages || null, cover: v.cover?.medium || null, year: String(v.publish_date || '').match(/\d{4}/)?.[0] || null };
+  } catch (_) { /* */ }
+  return { isbn: code };
+}
