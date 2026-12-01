@@ -1,12 +1,12 @@
 // #/lessons… — router of the lessons screens (only Άλκης)
-import { esc, eur, today, addDays, dShort, MONTHS, MONTHS_GEN } from '../../util.js';
+import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN } from '../../util.js';
 import * as L from '../../lessons.js';
 import { syncBadge } from '../../main.js';
 import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, messagesCard, bindMessages } from './ui.js';
 import studentView from './student.js';
 import { editView, schedView, salView, statsView, holView, allView, helpView } from './more.js';
 
-let weekOff = 0;
+let weekOff = 0, monOff = 0;
 const home = {
   html() {
     const t = today();
@@ -19,10 +19,10 @@ const home = {
     }
     const sums = act.map((s) => ({ s, ...L.summary(s.id) }));
     const owed = sums.reduce((a, x) => a + (x.bal > 0.005 ? x.bal : 0), 0);
-    const m = t.slice(0, 7);
+    const m = addMonths(`${t.slice(0, 7)}-01`, monOff).slice(0, 7);
     const mon = L.lessons({ from: `${m}-01`, to: `${m}-31` });
     const done = mon.filter((l) => L.started(l)).reduce((a, l) => a + l.v, 0), plan = mon.reduce((a, l) => a + l.v, 0);
-    const paidM = L.payments().filter((p) => p.d.startsWith(m)).reduce((a, p) => a + (p.a || 0), 0);   // πληρωμές μαθημάτων μέσα στον μήνα
+    const paidM = L.payments().filter((p) => (p.md || p.d).startsWith(m)).reduce((a, p) => a + (p.a || 0), 0);   // πληρωμές μαθημάτων μέσα στον μήνα
     // week
     const ws = addDays(L.isoWeekStart(t), weekOff * 7), we = addDays(ws, 6);
     const wl = [...L.lessons({ from: ws, to: we, all: true }), ...L.cancelledIn(ws, we)].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.time || '').localeCompare(String(b.time || ''))));
@@ -45,13 +45,23 @@ const home = {
     const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
     return `<div class="top"><h1>Μαθήματα</h1>${syncBadge()}</div>${confirmCard()}
     ${messagesCard()}
-    <div class="grid2">
-      <div class="card kpi"><div class="label">Μου χρωστάνε</div><div class="big ${owed > 0.005 ? 'neg' : ''}">${eur(owed)}</div>
-        <div class="small">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join('<br>')}</div></div>
-      <div class="card kpi"><div class="label">${MONTHS[Number(m.slice(5)) - 1]}: μαθήματα που έχουν γίνει ήδη</div><div class="big">${eur(done)}</div>
-        ${plan - done > 0.004 ? `<div class="small muted">με όσα έρχονται: ${eur(plan)}</div>` : ''}
-        <div class="small" style="margin-top:6px">Πληρώθηκα: <b class="pos">${eur(paidM)}</b>${plan - paidM > 0.004 ? `<br>Μένουν να πάρω: <b>${eur(plan - paidM)}</b>` : ''}</div></div>
-    </div>
+    ${(() => {
+      const paid = Math.min(paidM, plan), owe = Math.max(0, done - paid), come = Math.max(0, plan - Math.max(done, paid)), left = owe + come;
+      const pc = (x) => (plan > 0 ? (x / plan) * 100 : 0);
+      return `<div class="card"><div class="row"><button class="btn sm ghost" data-mon="-1">‹</button><b class="grow center">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</b><button class="btn sm ghost" data-mon="1" ${monOff >= 1 ? 'disabled' : ''}>›</button></div>
+        <div style="margin:6px 0 2px"><span class="big" style="font-size:26px;font-weight:700">${eur(plan)}</span> <span class="small muted">αν γίνουν όλα τα μαθήματα του μήνα</span></div>
+        ${done < plan - 0.004 ? `<div class="small muted">ως σήμερα: <b>${eur(done)}</b></div>` : ''}
+        ${plan > 0 ? `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--chip);margin:10px 0 8px">
+          <i style="width:${pc(paid)}%;background:var(--green)"></i><i style="width:${pc(owe)}%;background:#f08a3c"></i><i style="width:${pc(come)}%;background:repeating-linear-gradient(45deg,var(--chip),var(--chip) 4px,var(--line) 4px,var(--line) 8px)"></i></div>` : ''}
+        <div class="small" style="line-height:1.9">
+          <div class="row"><span style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block;margin-right:8px"></span><span class="grow">Πήρες</span><b class="pos">${eur(paid)}</b></div>
+          ${owe > 0.004 ? `<div class="row"><span style="width:10px;height:10px;border-radius:50%;background:#f08a3c;display:inline-block;margin-right:8px"></span><span class="grow">Χρωστάνε <span class="muted">· από μαθήματα που έγιναν</span></span><b style="color:#f08a3c">${eur(owe)}</b></div>` : ''}
+          ${come > 0.004 ? `<div class="row"><span style="width:10px;height:10px;border-radius:50%;background:var(--muted);opacity:.6;display:inline-block;margin-right:8px"></span><span class="grow">Έρχονται <span class="muted">· μαθήματα που δεν έγιναν ακόμα</span></span><b>${eur(come)}</b></div>` : ''}
+          ${left > 0.004 ? `<div class="row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : plan > 0 ? '<div class="pos">✓ Πληρώθηκαν όλα</div>' : ''}
+        </div></div>`;
+    })()}
+    ${owed > 0.005 ? `<div class="card"><div class="row"><span class="grow small muted">Μου χρωστάνε συνολικά</span><b class="neg">${eur(owed)}</b></div>
+      <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : ''}
     ${notesCard()}${gcalCard()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <button class="btn green" data-pay>+ Πληρωμή</button><button class="btn blue" data-addlesson>+ Μάθημα</button><a class="btn" href="#/lessons/edit/new">+ Μαθητής</a>
@@ -70,6 +80,7 @@ const home = {
   mount(root, p, ui) {
     bindNotes(root, ui); bindGcal(root, ui); bindConfirm(root, ui); bindMessages(root, ui);
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
+    root.querySelectorAll('[data-mon]').forEach((b) => b.addEventListener('click', () => { monOff += Number(b.dataset.mon); ui.render(); }));
     root.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { weekOff = b.dataset.w === '0' ? 0 : weekOff + Number(b.dataset.w); ui.render(); }));
     root.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => { const [s, d] = b.dataset.lesson.split('|'); lessonSheet(s, d, ui); }));
     root.querySelector('[data-pay]')?.addEventListener('click', () => paySheet(ui));
