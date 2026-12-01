@@ -127,7 +127,11 @@ const nrm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const DAYW = [[/^δευ/, 1], [/^τριτ|^τρι$/, 2], [/^τεταρ|^τετ$/, 3], [/^πεμπ|^πεμ$/, 4], [/^παρασκ|^παρ$/, 5], [/^σαββ|^σαβ$/, 6], [/^κυρ/, 0]];
 const TIMEW = [[/^πρωι/, '09:00'], [/^μεσημερ/, '13:00'], [/^απογευμ/, '18:00'], [/^βραδ/, '21:00']];
 const FOODW = [[/^φαγωμεν|^χορτατ/, 'με φαγητό'], [/^νηστικ/, 'νηστικός/ή']];
-const STOPW = /^(να|συνεχ\S*|παιρν\S*|παρ(ω|ει|εισ)|και|επισησ|αλλα|το|τη|την|τον|του|τησ|μου|ιδι(ο|α|οσ|εσ)|δοση|δοσεισ|με|μετα|πριν|για|καθε|μερα|ημερα|φορα|φορεσ|τον|υπνο|φαγητο|απο|εωσ|ωρα|στισ|στο|στη|ειπε|θα|πρεπει|ξεκιν\S*|επισ|ή|η|o|ο)$/;
+const STOPW = /^(να|συνεχ\S*|παιρν\S*|παρ(ω|ει|εισ)|και|επισησ|αλλα|το|τη|την|τον|του|τησ|μου|ιδι(ο|α|οσ|εσ)|δοση|δοσεισ|με|μετα|πριν|για|καθε|μερα|ημερα|φορα|φορεσ|τον|υπνο|φαγητο|απο|εωσ|ωρα|στισ|στο|στη|ειπε|θα|πρεπει|ξεκιν\S*|επισ|ή|η|o|ο|συστηματικ\S*|γενικ\S*|περιπου|μονο|αν|οσο|εχει|συμπτωματ\S*|καθολου|σημερα|αυριο|ακομα|τουλαχιστον|βαλτε|δωστε|κανετε|δωστου|κανε|δωσε|του|μια|ενα)$/;
+const DOSE_RE = /(\d+(?:[.,]\d+)?)\s*(?:ml|mg|gr|σταγον\S*|σταγόν\S*|πατημ\S*|πατήμ\S*|εισπνο\S*|ψεκασμ\S*|καψ\S*|κάψ\S*|δισκ\S*|scoop\S*|puffs?)(?![\/\w])/i;                  // «2 πατήματα», «20 σταγόνες», «1,5 ml»
+const UNIT_W = /^(ml|mg|gr|σταγον\S*|σταγόν\S*|πατημ\S*|πατήμ\S*|εισπνο\S*|ψεκασμ\S*|καψ\S*|κάψ\S*|δισκ\S*|scoop\S*|puffs?)$/i;
+/** «Γενικά … έως 50 σταγόνες το 24ωρο», «μόνο αν έχει φαγούρα», «αν πονάει»: advice, not a schedule */
+const ADVICE = (s) => /24\s*ωρο|^\s*γενικ|(^|[\s:,])(μονο\s+)?αν\s/.test(nrm(s));
 /** what a line says about days, times of day, food and «keeps on» — and the words left for the name */
 function readWords(s) {
   const wd = new Set(), times = new Set(), notes = []; let cont = /συνεχ|ιδια δοση|ιδιο /.test(nrm(s)); const left = [];
@@ -138,20 +142,23 @@ function readWords(s) {
     const d = DAYW.find(([re]) => re.test(n)); if (d && n.length >= 3) { wd.add(d[1]); continue; }
     const t = TIMEW.find(([re]) => re.test(n)); if (t) { times.add(t[1]); continue; }
     const f = FOODW.find(([re]) => re.test(n)); if (f) { if (!notes.includes(f[1])) notes.push(f[1]); continue; }
-    if (STOPW.test(n)) continue;
+    if (STOPW.test(n) || UNIT_W.test(n)) continue;
     left.push(w.replace(/[,.;:!]+$/, ''));
   }
+  for (const [re, t] of TIMEW) { const w = re.source.slice(1); if (new RegExp(`(καθολου|οχι)\\s+(το\\s+|τη\\s+)?${w}|${w}\\S*\\s+(καθολου|οχι)`).test(nrm(s))) times.delete(t); }
   if (times.has('22:30')) times.delete('21:00');                                     // «βράδυ πριν τον ύπνο» = one dose
   return { wd: [...wd], times: [...times].sort(), notes, cont, left };
 }
 /** a line with no «N φορές / x N / για N ημέρες»: still a medicine if it names days, a time of day or «συνεχίζει» */
 function parseFree(s, rx) {
-  const w = readWords(s); if (!w.wd.length && !w.times.length && !w.cont) return null;
+  if (ADVICE(s)) return null;
+  const ev = nrm(s).match(/καθε\s*(\d+(?:[.,]\d+)?)\s*ωρ/);                       // «κάθε 4 ώρες» → every N hours
+  const w = readWords(s.replace(/κάθε\s*\d+(?:[.,]\d+)?\s*ώρ\S*/i, '')); if (!w.wd.length && !w.times.length && !w.cont && !ev) return null;
   if (/^\s*(οχι|σταματ|διακοπ)/.test(nrm(s))) return null;                          // «Όχι B12 προς το παρόν»
-  const nameW = w.left.filter((x) => /[A-Za-zΑ-Ωα-ωά-ώ]/.test(x)); const nums = w.left.filter((x) => !/[A-Za-zΑ-Ωα-ωά-ώ]/.test(x) && /\d/.test(x));
+  const nameW = w.left.filter((x) => /[A-Za-zΑ-Ωα-ωά-ώ]/.test(x)); const nums = w.left.filter((x) => !/[A-Za-zΑ-Ωα-ωά-ώ]/.test(x) && /\d/.test(x)); const du = s.match(DOSE_RE);
   if (!nameW.length) return null;
   const name = nameW.slice(0, 3).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(' ');
-  return { name, form: null, dose: nums.join(' + ') || null, perDay: Math.max(1, w.times.length), times: w.times.length ? w.times : null, wd: w.wd, durN: null, durU: 'd', notes: w.notes.join(', ') || null, rx, cont: w.cont };
+  return { name, form: null, dose: du ? du[0].replace('.', ',') : nums.join(' + ') || null, perDay: Math.max(1, w.times.length), times: w.times.length ? w.times : null, wd: w.wd, durN: null, durU: 'd', notes: w.notes.join(', ') || null, rx, cont: w.cont, every: ev ? Number(ev[1].replace(',', '.')) : null };
 }
 /** days / times of day / food words inside a «N φορές…» line too: out of the name, into the schedule */
 function enrich(it, s) {
@@ -174,16 +181,18 @@ export function parseRx(text) {
     else { f = s.match(/(?:^|\s)[xχΧ×]\s*(\d+)(?![\d.,]|\s*(?:ημέρ|μέρ|εβδ|μήν|μην))/i); if (f) { perDay = Number(f[1]); cut = f.index; } }
     const du = s.match(/(?:(?:^|\s)[xχΧ×]|για)\s*(\d+)\s*(ημέρ\S*|μέρ\S*|εβδομ\S*|μήν\S*|μην\S*)/i);
     if (du) { durN = Number(du[1]); durU = UNIT(du[2].toLowerCase()); notes = s.slice(du.index + du[0].length).replace(/^[\s,.;:-]+/, '').trim(); if (cut < 0 || du.index < cut) cut = du.index; }
+    if (ADVICE(s)) { prevTxt = ''; continue; }
     if (!perDay && !durN) { const fr = parseFree(s, rx); if (fr) { out.push(fr); prevTxt = ''; } else prevTxt = s; continue; }                                    // not a medicine line (maybe the name for the next one)
     let head = (cut >= 0 ? s.slice(0, cut) : s).trim();
     if (!/[A-Za-zΑ-Ωα-ωά-ώ]{3,}/.test(head) && prevTxt) head = prevTxt.replace(/^(μια|μία|ένα|ενα|μιά|βάλτε|βαλτε|δώστε|δωστε|να\s+του\s+δώσετε)\s+/i, '').replace(/[.!;]+$/, '').trim();
     prevTxt = '';
     const dm = head.match(/(\d+(?:[.,]\d+)?\s*(?:ml|mg|gr|g|σταγόνες|ψεκασμ\S*|εισπνο\S*|δισκ\S*|κάψ\S*|scoop\S*))\s*$/i);
-    const dose = dm ? dm[1].replace('.', ',') : null; const h2 = dm ? head.slice(0, dm.index).trim() : head;
+    const da = dm ? null : s.match(DOSE_RE); const dose = dm ? dm[1].replace('.', ',') : da ? da[0].replace('.', ',') : null; const h2 = (dm ? head.slice(0, dm.index) : da ? head.replace(da[0], ' ') : head).trim();
     const words = h2.split(/\s+/); let i = 0; const nm = [];
     for (; i < words.length; i++) { if (i > 0 && /[\d.\/]/.test(words[i])) break; nm.push(words[i]); }
     const nm2 = nm.map((w) => (/^(ή|και|η)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)));
-    out.push(enrich({ name: cap(nm2.join(' ')) || h2, form: words.slice(i).join(' ') || null, dose, perDay: perDay || 1, durN, durU, notes: notes || null, rx }, s));
+    const ev = !perDay && nrm(s).match(/καθε\s*(\d+(?:[.,]\d+)?)\s*ωρ/);
+    out.push(enrich({ name: cap(nm2.join(' ')) || h2, form: words.slice(i).join(' ') || null, dose, perDay: perDay || 1, durN, durU, notes: notes || null, rx, every: ev ? Number(ev[1].replace(',', '.')) : null }, s));
   }
   return out;
 }
@@ -194,5 +203,7 @@ export function existing(p, who) {
 }
 /** a «times» medicine starting at `from` (first dose the first set time from then on) */
 export function fromRx(p, who, from = Date.now()) {
+  if (p.every) { const days = p.durN ? (p.durU === 'm' ? 30 : p.durU === 'w' ? 7 : 1) * p.durN : 3;   // no duration said: 3 days, change it after
+    return { name: p.name, form: p.form, who, dose: p.dose, mode: 'every', start: local(from), phases: [{ days, h: p.every }], notes: p.notes, rx: p.rx, track: true }; }
   return { name: p.name, form: p.form, who, dose: p.dose, mode: 'times', times: p.times || DEF_TIMES[Math.min(6, p.perDay)] || DEF_TIMES[1], wd: p.wd || [], start: local(from), durN: p.durN, durU: p.durU, until: null, notes: p.notes, rx: p.rx, track: true };
 }
