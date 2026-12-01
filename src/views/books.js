@@ -101,7 +101,7 @@ function bookHtml(b) {
 function editSheet(ui, b0 = null) {
   let f = b0 ? { ...b0 } : { st: tab === 'want' || tab === 'star' || tab === 'all' ? 'want' : tab === 'done' ? 'done' : 'now', fmt: 'paper', want: wantF ? [wantF] : [] };
   const html = () => `<div class="mid">${b0 ? 'Στοιχεία βιβλίου' : 'Νέο βιβλίο'}</div>
-    ${b0 ? '' : `<div class="row" style="gap:6px;margin:8px 0 4px"><input name="fq" placeholder="🔎 Βρες το: τίτλος ή συγγραφέας" class="grow" enterkeyhint="search"><button type="button" class="btn sm primary" data-fq>🔎</button></div><div data-fres></div>
+    ${b0 ? '' : `<div style="display:flex;gap:6px;align-items:center;margin:8px 0 4px"><input name="fq" placeholder="🔎 Βρες το: τίτλος ή συγγραφέας" style="flex:1;min-width:0" enterkeyhint="search"><button type="button" class="btn sm primary" data-fq style="flex:none;width:auto;margin:0">🔎</button></div><div data-fres></div>
       <label class="btn" style="text-align:center;margin:4px 0 8px">📷 Από το barcode (ISBN) — φωτογραφία<input type="file" accept="image/*" data-isbn hidden></label>`}
     ${b0 ? '' : photoBtn.replace('margin-top:6px', 'margin:0 0 8px')}
     ${f.cover ? `<div class="center"><img src="${esc(f.cover)}" style="height:90px;border-radius:6px"></div>` : ''}
@@ -127,7 +127,7 @@ function editSheet(ui, b0 = null) {
         const t = el.querySelector('[name=fq]').value.trim(); if (!t) return; const box = el.querySelector('[data-fres]'); box.innerHTML = '<div class="small muted">Ψάχνω…</div>';
         const l = await B.find(t);
         if (!l.length) { box.innerHTML = '<div class="small muted">Δεν βρέθηκε — γράψε τα στοιχεία παρακάτω</div>'; return; }
-        box.innerHTML = `<div class="list" style="max-height:300px;overflow:auto">${l.map((x, i) => `<div class="item click" data-fi="${i}" style="gap:10px">${x.cover ? `<img src="${esc(x.cover)}" style="width:36px;height:52px;object-fit:cover;border-radius:4px" loading="lazy">` : '<div style="width:36px;height:52px;background:var(--chip);border-radius:4px"></div>'}<div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}${x.year ? ' · ' + esc(x.year) : ''}${x.len ? ' · ' + x.len + ' σελ.' : ''}</div></div></div>`).join('')}</div>`;
+        box.innerHTML = `<div class="list" style="max-height:300px;overflow:auto">${l.map((x, i) => `<div class="item click" data-fi="${i}" style="gap:10px">${x.cover ? `<img src="${esc(x.cover)}" style="width:36px;height:52px;object-fit:cover;border-radius:4px" loading="lazy">` : '<div style="width:36px;height:52px;background:var(--chip);border-radius:4px"></div>'}<div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}${x.year ? ' · έκδ. ' + esc(x.year) : ''}${x.len ? ' · ' + x.len + ' σελ.' : ''}${x.lang === 'el' ? ' · 🇬🇷' : ''}</div></div></div>`).join('')}</div>`;
         box.querySelectorAll('[data-fi]').forEach((r) => r.addEventListener('click', () => { const x = l[Number(r.dataset.fi)]; read(); f = { ...f, title: x.title, author: x.author || f.author, cover: x.cover || f.cover, isbn: x.isbn || f.isbn, year: x.year || f.year, ...(x.len && f.fmt !== 'audio' ? { len: x.len } : {}) }; re(); }));
       };
       el.querySelector('[data-fq]')?.addEventListener('click', fsearch);
@@ -161,7 +161,7 @@ function editSheet(ui, b0 = null) {
 function pickEdition(ui, b) {
   let q = [b.title, b.author].filter(Boolean).join(' ');
   sheet(`<div class="mid">🔎 Εξώφυλλο και στοιχεία</div><div class="small muted" style="margin:4px 0 8px">Γράψε τίτλο ή συγγραφέα — ψάχνει ελληνικές και ξένες εκδόσεις</div>
-    <div class="row" style="gap:6px"><input name="q" value="${esc(q)}" placeholder="π.χ. Ο λύκος της στέπας" class="grow" enterkeyhint="search"><button class="btn sm primary" data-go>🔎</button></div>
+    <div style="display:flex;gap:6px;align-items:center"><input name="q" value="${esc(q)}" placeholder="π.χ. Ο λύκος της στέπας" style="flex:1;min-width:0" enterkeyhint="search"><button class="btn sm primary" data-go style="flex:none;width:auto;margin:0">🔎</button></div>
     ${photoBtn}<div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
     <button class="btn ghost" data-no style="width:100%">Κλείσιμο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -171,9 +171,9 @@ function pickEdition(ui, b) {
       q = el.querySelector('[name=q]').value.trim();
       const box = el.querySelector('[data-res]'); box.textContent = 'Ψάχνω…';
       const l = await B.find(q);
-      if (!l.length) { box.innerHTML = 'Δεν βρέθηκε τίποτα (χρειάζεται ίντερνετ) — δοκίμασε λιγότερες λέξεις ή τον αγγλικό τίτλο'; return; }
+      if (!l.length) { box.innerHTML = 'Δεν βρέθηκε τίποτα — δοκίμασε τον συγγραφέα ή τον αγγλικό τίτλο, ή βάλε δική σου φωτογραφία'; return; }
       box.innerHTML = `<div class="list">${l.map((x, i) => `<div class="item click" data-i="${i}" style="gap:10px">${x.cover ? `<img src="${esc(x.cover)}" style="width:44px;height:64px;object-fit:cover;border-radius:4px" loading="lazy">` : '<div style="width:44px;height:64px;background:var(--chip);border-radius:4px"></div>'}
-        <div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}</div><div class="s">${[x.pub, x.year, x.len ? x.len + ' σελ.' : '', x.lang === 'el' ? '🇬🇷' : x.lang ? x.lang : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('')}</div>`;
+        <div class="grow"><div class="t" style="font-size:14px">${esc(x.title)}</div><div class="s">${esc(x.author)}</div><div class="s">${[x.pub, x.year ? 'έκδ. ' + x.year : '', x.len ? x.len + ' σελ.' : '', x.lang === 'el' ? '🇬🇷' : x.lang ? x.lang : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join('')}</div>`;
       box.querySelectorAll('[data-i]').forEach((r) => r.addEventListener('click', async () => {
         const x = l[Number(r.dataset.i)];
         await B.save(b.id, { cover: x.cover || b.cover || null, isbn: x.isbn || b.isbn || null, year: x.year || b.year || null, ...(x.len && !B.isAudio(b) ? { len: x.len } : {}), ...(!b.author && x.author ? { author: x.author } : {}) });

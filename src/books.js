@@ -79,14 +79,16 @@ export async function find(term) {
       pub: v.publisher || '', lang: v.language || '', cover: (v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '').replace('http:', 'https:').replace('&edge=curl', '') || null };
   };
   const greek = /[α-ωάέήίόύώ]/i.test(t);
+  const plain = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');     // χωρίς τόνους: οι βάσεις συχνά τα γράφουν αλλιώς
   const urls = [
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(t)}&maxResults=20&printType=books&langRestrict=el`,
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(t)}&maxResults=20&printType=books`,
+    ...(greek ? [`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(plain)}&maxResults=20&printType=books`, `https://www.googleapis.com/books/v1/volumes?q=intitle:${encodeURIComponent(plain)}&maxResults=20`] : []),
   ];
   const ol = `https://openlibrary.org/search.json?q=${encodeURIComponent(t)}&limit=15&fields=title,author_name,number_of_pages_median,isbn,first_publish_year,cover_i,language`;
   const res = await Promise.allSettled([...urls.map((u) => fetch(u).then((r) => r.json())), fetch(ol).then((r) => r.json())]);
-  res.slice(0, 2).forEach((r) => { if (r.status === 'fulfilled') for (const it of r.value.items || []) out.push(gb(it.volumeInfo || {})); });
-  if (res[2].status === 'fulfilled') for (const d of res[2].value.docs || []) out.push({ title: d.title, author: (d.author_name || []).join(', '), len: d.number_of_pages_median || null, isbn: (d.isbn || []).find((x) => x.startsWith('978960') || x.startsWith('960')) || (d.isbn || [])[0] || null, year: d.first_publish_year ? String(d.first_publish_year) : null, pub: '', lang: (d.language || []).includes('gre') ? 'el' : '', cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null });
+  res.slice(0, urls.length).forEach((r) => { if (r.status === 'fulfilled') for (const it of r.value.items || []) out.push(gb(it.volumeInfo || {})); });
+  const o = res[urls.length]; if (o.status === 'fulfilled') for (const d of o.value.docs || []) out.push({ title: d.title, author: (d.author_name || []).join(', '), len: d.number_of_pages_median || null, isbn: (d.isbn || []).find((x) => x.startsWith('978960') || x.startsWith('960')) || (d.isbn || [])[0] || null, year: d.first_publish_year ? String(d.first_publish_year) : null, pub: '', lang: (d.language || []).includes('gre') ? 'el' : '', cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null });
   // ελληνικές εκδόσεις πρώτα (γλώσσα el ή ISBN 960…/978960…), μετά όσες έχουν εξώφυλλο, χωρίς διπλά
   const gr = (x) => x.lang === 'el' || /^(978)?960/.test(x.isbn || '') ? 1 : 0;
   const seen = new Set();
