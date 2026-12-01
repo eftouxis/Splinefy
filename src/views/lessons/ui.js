@@ -382,11 +382,13 @@ export function noteSheet(ui, stu, n = null) {
 
 // ---- Google Calendar suggestions (Μαθήματα home)
 import * as GC from '../../gcal.js';
+/** εικονίδιο ημερολογίου με τη σημερινή ημερομηνία */
+export const calIcon = () => { const d = new Date(); return `<span style="display:inline-flex;flex-direction:column;width:22px;flex:none;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)"><i style="background:#e05a4f;color:#fff;font:700 6px/8px system-ui;font-style:normal;text-align:center;letter-spacing:.3px">${['ΙΑΝ', 'ΦΕΒ', 'ΜΑΡ', 'ΑΠΡ', 'ΜΑΪ', 'ΙΟΥΝ', 'ΙΟΥΛ', 'ΑΥΓ', 'ΣΕΠ', 'ΟΚΤ', 'ΝΟΕ', 'ΔΕΚ'][d.getMonth()]}</i><i style="color:#222;font:700 12px/14px system-ui;font-style:normal;text-align:center">${d.getDate()}</i></span>`; };
 let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false;
 const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημα που δεν υπάρχει στην εφαρμογή', gone: 'δεν είναι στο ημερολόγιο — να διαγραφεί;', move: 'μεταφορά' };
 export function gcalCard() {
   if (!GC.connected()) return '';
-  const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📅 Συγχρονισμός από ημερολόγιο</b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
+  const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="display:flex;align-items:center;gap:8px;min-width:0">${calIcon()}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Συγχρονισμός από ημερολόγιο</span></b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
   if (gcErr) return `<div class="card">${head}<div class="small neg" style="margin-top:6px">${esc(gcErr)}</div></div>`;
   if (!gcRes) return `<div class="card">${head}</div>`;
   if (!gcRes.length) return `<div class="card">${head}<div class="small pos" style="margin-top:4px">✓ Όλα ίδια με το ημερολόγιο</div></div>`;
