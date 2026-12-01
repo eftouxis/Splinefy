@@ -79,7 +79,8 @@ export function medsCard() {                       // home: the doses due now, t
     ${l.slice(0, 8).map(({ m, d }) => { const late = d.at < Date.now() - 60000; const who = disp(m.who);
       return `<div class="row small" style="margin-top:6px" data-med="${esc(m.id)}"><span class="grow">${esc(m.name)}${who && who !== me ? ` · ${esc(who)}` : ''}${m.dose ? ` <span class="muted">(${esc(m.dose)})</span>` : ''}
         <span class="${late ? 'neg' : 'muted'}">· ${M.when(d.at)}${late ? ` (${M.inTxt(d.at)})` : ''}</span></span>
-        <button class="btn sm" data-dose="${esc(m.id)}|${d.at}" style="width:auto">✓ ${!who || who === me ? 'Το πήρα' : 'Δόθηκε'}</button></div>`; }).join('')}</div>`;
+        <button class="btn sm" data-dose="${esc(m.id)}|${d.at}" style="width:auto">✓ ${!who || who === me ? 'Το πήρα' : 'Δόθηκε'}</button>
+        <button class="btn sm ghost" data-nodose="${esc(m.id)}|${d.at}" style="width:auto;padding:6px 10px" title="Δεν δόθηκε / σταμάτησε">✕</button></div>`; }).join('')}</div>`;
 }
 /** a dose ticked late: when was it really given? → ms, or null (cancel) */
 function askWhen(m, at) {
@@ -92,6 +93,19 @@ function askWhen(m, at) {
   }));
 }
 export function bindMeds(root, ui) {
+  root.querySelectorAll('[data-nodose]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation(); const [id, at] = b.dataset.nodose.split('|'); const m = M.all().find((x) => x.id === id); if (!m) return;
+    sheet(`<div class="mid">💊 ${esc(m.name)}${m.who ? ` · ${esc(disp(m.who))}` : ''}</div><div class="small muted" style="margin-bottom:10px">δόση ${M.when(Number(at))}</div>
+      <button class="btn" data-x="skip">✕ Δεν ${!m.who || disp(m.who) === store.state.user ? 'το πήρα' : 'δόθηκε'} αυτή τη φορά</button>
+      <button class="btn" data-x="stop" style="color:var(--red)">■ Σταμάτησε το φάρμακο</button>
+      <button class="btn ghost" data-x="">Άκυρο</button>`, (el, close) => {
+      el.querySelectorAll('[data-x]').forEach((x) => { x.onclick = async () => {
+        close(); const k = x.dataset.x;
+        if (k === 'skip') { await M.skipDose(m, Number(at)); ui.toast(`${m.name}: παραλείφθηκε η δόση`, 6000, { label: 'Αναίρεση', fn: () => M.unskip(M.all().find((y) => y.id === id), Number(at)) }); }
+        if (k === 'stop') { await store.put(m._sp, m.id, { stopped: M.local(Date.now()) }); ui.toast(`${m.name}: σταμάτησε — δεν θα εμφανίζεται άλλο`, 6000, { label: 'Αναίρεση', fn: () => store.put(m._sp, m.id, { stopped: null }) }); }
+      }; });
+    });
+  }));
   root.querySelectorAll('[data-dose]').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation(); const [id, at] = b.dataset.dose.split('|'); const m = M.all().find((x) => x.id === id); if (!m) return;
     let when = Date.now();
