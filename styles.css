@@ -82,7 +82,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14px; } table.t td,
   nav.bottom { top: 0; right: auto; width: 210px; height: 100vh; border-top: 0; border-right: 1px solid var(--line); padding: 20px 10px; }
   nav.bottom .in { grid-template-columns: 1fr !important; grid-auto-rows: 52px; align-content: start; }
   nav.bottom a { flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 15px; padding: 0 12px; border-radius: 12px; }
-  nav.bottom a.on { background: var(--chip); } nav.bottom a.plus .i { width: 30px; height: 30px; font-size: 20px; border-radius: 9px; margin: 0; }
+  nav.bottom a.on { background: var(--brand); color: #fff; } :root[data-theme="dark"] nav.bottom a.on { color: #10161c; } nav.bottom a.plus .i { width: 30px; height: 30px; font-size: 20px; border-radius: 9px; margin: 0; }
   .toast { bottom: 24px; }
 }
 
@@ -172,8 +172,10 @@ mark { background: #ffe58a; color: inherit; border-radius: 3px; } :root[data-the
 .sw.go .sw-bg span { transform: scale(1.12); }
 /* the active section is always visible: a grey pill behind its icon; Αρχική is dark only when it is the active one */
 nav.bottom a.plus:not(.on) .i { background: var(--chip); color: var(--muted); }
-nav.bottom a.on:not(.plus) .i { background: var(--chip); border-radius: 10px; padding: 3px 14px; }
-@media (min-width: 900px) { nav.bottom a.on:not(.plus) .i { background: none; padding: 0; } }
+nav.bottom a.on:not(.plus) .i { background: var(--brand); color: #fff; border-radius: 10px; padding: 3px 14px; }
+:root[data-theme="dark"] nav.bottom a.on:not(.plus) .i, :root[data-theme="dark"] nav.bottom a.plus.on .i { color: #10161c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav.bottom a.on:not(.plus) .i, :root:not([data-theme="light"]) nav.bottom a.plus.on .i { color: #10161c; } }
+@media (min-width: 900px) { nav.bottom a.on:not(.plus) .i { background: none; padding: 0; color: inherit; } }
 /* Κινήσεις ανά κατηγορία */
 details.catgrp > summary { list-style: none; cursor: pointer; }
 details.catgrp > summary::-webkit-details-marker { display: none; }
@@ -191,3 +193,5 @@ details.catgrp[open] > summary .t::after { content: ' ▴'; }
 .dfix > input:focus { color: transparent; }
 .dfix-l { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--ink); white-space: nowrap; }
 .dfix-l.empty { color: var(--muted); }
+
+@media (min-width: 900px) and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav.bottom a.on { color: #10161c; } }
