@@ -1,7 +1,7 @@
 // #/lessons/s/<id> — the student's card (like the Excel sheet of each student)
 import { esc, eur, today, addDays, dShort, dFull, MONTHS, MSHORT, pad, parseISO } from '../../util.js';
 import * as L from '../../lessons.js';
-import { lessonSheet, addLessonSheet, paySheet, slotSheet, fmtH, hoursTxt, DSHORT, noteSheet, msgSheet } from './ui.js';
+import { lessonSheet, addLessonSheet, paySheet, slotSheet, fmtH, hoursTxt, DSHORT, noteSheet, msgSheet, debtLessons } from './ui.js';
 
 let month = null, cur = null;
 function archHead(id, st) {
@@ -70,7 +70,18 @@ export default {
       <div class="row"><button class="btn sm ghost" data-m="-1">◀</button><div class="grow center mid">${MONTHS[m - 1]} ${y}</div><button class="btn sm ghost" data-m="1">▶</button></div>
       <div class="cal">${DSHORT.map((d) => `<div class="cal-h">${d}</div>`).join('')}${cells}</div>
       <div class="row small muted" style="margin-top:8px"><span class="grow">${hoursTxt(mh)} · ${eur(mv)}</span><span>πληρωμές μήνα: ${eur(mp)}</span></div>
-      <div class="small muted" style="margin-top:4px">€✓ = ήδη πληρωμένο (προπληρωμή) · Πάτα μια μέρα για να αλλάξεις ώρες, να το διαγράψεις (αν δεν έγινε) ή να προσθέσεις μάθημα.</div>
+      ${(() => {             // η λίστα του μήνα: πότε, πόση ώρα, πόσο, και αν πληρώθηκε (οι πληρωμές ξοφλούν πρώτα τα παλιότερα)
+        const unp = new Map(); for (const l of debtLessons(id).ls) unp.set(l.d, l.v); const dl = debtLessons(id); if (dl.ls.length) { const over = dl.ls.reduce((a, l) => a + l.v, 0) - dl.bal; if (over > 0.004) unp.set(dl.ls[0].d, dl.ls[0].v - over); }
+        const rows = [...ls.values()].sort((a, b) => (a.d < b.d ? -1 : 1)).map((l) => {
+          const started = l.h && L.started(l); const u = unp.get(l.d) || 0;
+          const stt = !l.h ? (l.mvTo ? `<span class="muted">μεταφέρθηκε → ${dShort(l.mvTo)}</span>` : '<span class="muted">✗ δεν έγινε</span>')
+            : !started ? (ppd.has(l.d) ? '<span class="pos">€✓ προπληρωμένο</span>' : '<span class="muted">έρχεται</span>')
+            : u > 0.004 ? `<span class="neg">χρωστάει${Math.abs(u - l.v) > 0.004 ? ' ' + eur(u) : ''}</span>` : '<span class="pos">✓ πληρώθηκε</span>';
+          return `<div class="row small click" data-day="${l.d}" style="padding:5px 0;border-bottom:1px solid var(--line);gap:8px;${l.h ? '' : 'opacity:.6'}"><span style="min-width:74px">${dShort(l.d)}</span><span class="grow muted">${l.time ? esc(String(l.time).slice(0, 5)) + ' · ' : ''}${hoursTxt(l.h || l.sched || 0)}</span><span style="min-width:62px;text-align:right">${l.h ? eur(l.v) : ''}</span><span style="min-width:96px;text-align:right">${stt}</span></div>`;
+        }).join('');
+        return rows ? `<div style="margin-top:10px">${rows}</div>` : '';
+      })()}
+      <div class="small muted" style="margin-top:6px">Πάτα μια μέρα για να αλλάξεις ώρες, να το διαγράψεις (αν δεν έγινε) ή να προσθέσεις μάθημα.</div>
     </div>
     <div class="row" style="margin:16px 2px 6px"><h2 class="grow" style="margin:0">Σημειώσεις</h2><button class="btn sm" data-newnote>+ Σημείωση</button></div>
     <div class="list">${L.notes(id).slice(0, 30).map((n) => `<div class="item" data-note="${esc(n.id)}"><div class="dot">${n.imp ? (n.done ? '✓' : '📌') : '📝'}</div><div class="grow"><div class="t" style="${n.done ? 'opacity:.6' : ''}">${esc(n.text)}</div><div class="s">${dFull(n.d)}${n.imp && !n.done ? ' · θα σου το θυμίσει' : ''}</div></div></div>`).join('') || '<div class="item muted">Καμία ακόμα — γράφεις και από κάθε μάθημα</div>'}</div>
