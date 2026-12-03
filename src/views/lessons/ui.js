@@ -430,9 +430,13 @@ export function confirmCard() {
     const nm = esc(L.label(x.st)); const bal = L.balance(x.st.id);
     const when = x.mode === 'lesson' ? `${dShort(x.d)}${x.l.time ? ' · ' + esc(String(x.l.time).slice(0, 5)) : ''} · ${hoursTxt(x.l.h)}` : `${MONTHS[Number(x.m.slice(5)) - 1]} · ${x.n} ${x.n === 1 ? 'μάθημα' : 'μαθήματα'}`;
     const all = bal > x.a + 0.5 ? `<button class="btn sm green" data-pall="${i}" style="width:auto">✓ Όλο ${eur(bal)}</button>` : '';
-    return `<div class="item" style="display:block"><div class="row"><b class="grow">${nm}</b><span class="small muted">${when}</span></div>
+    const dl = debtLessons(x.st.id).ls;
+    const det = dl.length ? `<details class="small" style="margin:2px 0 6px" ${dl.length <= 4 ? 'open' : ''}><summary class="muted" style="cursor:pointer">${dl.length} ${dl.length === 1 ? 'μάθημα' : 'μαθήματα'} απλήρωτα · ${eur(bal)}</summary>
+      ${dl.map((l, j) => { const over = j === 0 ? dl.reduce((a, q) => a + q.v, 0) - bal : 0; const u = l.v - (over > 0.004 ? over : 0);
+        return `<div class="row" style="padding:2px 0 2px 8px;border-bottom:1px solid var(--line)"><span class="grow">${dShort(l.d)}${tm(l) ? ' · ' + tm(l) : ''} · ${hoursTxt(l.h)}</span><span>${eur(u)}${Math.abs(u - l.v) > 0.004 ? ` <span class="muted">(από ${eur(l.v)})</span>` : ''}</span></div>`; }).join('')}</details>` : '';
+    return `<div class="item" style="display:block"><div class="row"><b class="grow click" data-gostu="${esc(x.st.id)}" style="text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px">${nm} ›</b><span class="small muted">${when}</span></div>
       <div class="small" style="margin:4px 0 6px">${x.mode === 'lesson' ? 'Πλήρωσε το μάθημα;' : `Πλήρωσε τα μαθήματα του ${MONTHS_GEN[Number(x.m.slice(5)) - 1]};`}${x.full && x.full - x.a > 0.005 ? ` <span class="muted">(υπόλοιπο από ${eur(x.full)} — έχει δώσει ήδη ${eur(x.full - x.a)})</span>` : ''}${bal > x.a + 0.5 ? ` <span class="muted">(χρωστάει συνολικά ${eur(bal)})</span>` : ''}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm green" data-pyes="${i}" style="width:auto">✓ Ναι, ${eur(x.a)}</button>${all}
+      ${det}<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm green" data-pyes="${i}" style="width:auto">✓ Ναι, ${eur(x.a)}</button>${all}
         <button class="btn sm" data-pother="${i}" style="width:auto">Άλλο ποσό</button><button class="btn sm ghost" data-plater="${i}" style="width:auto">Όχι ακόμα</button>
         ${x.mode === 'lesson' ? `<button class="btn sm ghost" data-pnot="${i}" style="width:auto">Δεν έγινε</button>` : ''}</div></div>`;
   };
@@ -440,6 +444,7 @@ export function confirmCard() {
     ${list.length > 6 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 6}…</div>` : ''}</div>${setup}`;
 }
 export function bindConfirm(root, ui) {
+  root.querySelectorAll('[data-gostu]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ui.go(`#/lessons/s/${b.dataset.gostu}`); }));
   if (!root.querySelector('[data-pyes],[data-pmode],[data-pnudge]')) return;
   const list = L.toConfirm(); const t = today();
   const ack = (x, ans, a = null) => store.put(L.LSP, `la:${x.k}`, { type: 'lack', k: x.k, ans, a, at: t });
