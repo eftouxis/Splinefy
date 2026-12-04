@@ -132,13 +132,15 @@ function otherCard() {
       const f = fx(r, '9999-12-31'); const mine = me === 'Άλκης' ? f.Q : f.S;
       if (Math.abs(mine || 0) < 0.005 && Math.abs((f.P || 0) - (f.Q || 0)) < 0.005) continue;
     }
-    l.push({ r, isNew: tsOf(r._t?.type) > seen, del: !!r._x });
+    l.push({ r, sp: sp.id, isNew: tsOf(r._t?.type) > seen, del: !!r._x });
   }
   if (!l.length) return '';
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
   const who = me === 'Άλκης' ? 'τη Χαρά' : 'τον Άλκη';
+  // each line: ✏️ = open it to fix something (the change then shows up as news on the other's device)
+  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow">${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span></span>${del ? '' : `<button class="btn sm ghost" data-go="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}" style="width:auto;padding:4px 10px;flex:none">Επεξεργασία</button>`}</div>`;
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length})</b><button class="btn sm" data-seeno>OK</button></div>
-    <div class="small" style="margin-top:6px">${l.slice(0, 10).map(({ r, isNew, del }) => `${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span>`).join('<br>')}${l.length > 10 ? `<br>… και ${l.length - 10} ακόμα` : ''}</div></div>`;
+    <div class="small" style="margin-top:6px">${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;
 }
 function tidyCard() {
   const m = TD.misplaced(); const n = m.tx.length + m.rec.length; if (!n) return '';
