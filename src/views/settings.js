@@ -99,6 +99,7 @@ export default {
     ${RM.available() ? (() => { const r = RM.pref(); return `<h2>Υπενθυμίσεις με email</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Οι ✅ Εργασίες (το πρωί που λήγουν), τα 💊 Φάρμακα (στην ώρα κάθε δόσης)${hasLessons() ? ' και οι σημειώσεις 📌 των μαθητών' : ''} σου έρχονται με email — ή, όπου διάλεξες «🔔 Στο κινητό», σαν ειδοποίηση από το Google Ημερολόγιο «Splinefy». Μέσα από το δικό σου Google (Apps Script) — φεύγουν μόνο το κείμενο και η μέρα, τίποτα οικονομικό.</div>
       <label class="f"><span>Διεύθυνση του script (…/exec)</span><input name="rmurl" value="${esc(r.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="f"><span>Κλειδί (σου ήρθε με email όταν έτρεξες το «setup»)</span><input name="rmkey" value="${esc(r.key || '')}" autocomplete="off" placeholder="π.χ. 3f9a…"></label>
       <label class="f"><span>Email ${store.state.user === 'Άλκης' ? 'της Χαράς' : 'του Άλκη'} (για τα 💊 Φάρμακα που τσεκάρετε «και οι δύο»)</span><input name="rmcc" type="email" value="${esc(r.cc || '')}" placeholder="προαιρετικά"></label>
       <button class="btn sm primary" data-rmsave>Αποθήκευση & δοκιμή</button>${r.url ? ' <span class="small pos">✓ ενεργό</span> <button class="btn sm" data-rmoff>Σταμάτημα</button>' : ''}
       <button type="button" class="btn sm" data-rmcopy style="width:auto;margin-left:6px">📋 Κώδικας script</button></div>`; })() : ''}
@@ -136,7 +137,7 @@ export default {
       if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) { ui.toast('Η διεύθυνση πρέπει να είναι του script και να τελειώνει σε /exec', 5000); return; }
       const cc = root.querySelector('[name=rmcc]').value.trim();
       if (cc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cc)) { ui.toast('Το email δεν είναι σωστό'); return; }
-      await RM.setPref({ url, cc: cc || null });
+      await RM.setPref({ url, cc: cc || null, key: root.querySelector('[name=rmkey]').value.trim() || null });
       try { await RM.test(url); ui.toast('✓ Στάλθηκε — κοίτα το email σου σε λίγο', 5000); } catch (e) { ui.toast('Δεν στάλθηκε: ' + e.message, 5000); }
       ui.render();
     });
