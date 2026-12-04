@@ -1,5 +1,5 @@
 import { esc, eur, today, monthLabel, dShort, norm } from '../util.js';
-import { movements, fx, othSum, SAVE } from '../ledger.js';
+import { movements, fx, othSum, SAVE, billType } from '../ledger.js';
 import { state } from '../store.js';
 import * as store from '../store.js';
 // αρχικό υπόλοιπο (Ρυθμίσεις): σημείο αναφοράς για το «Όλα» στα δικά μου
@@ -94,6 +94,8 @@ export default {
       <div><div class="small muted">Διαφορά</div><b class="${inc - exp < 0 ? 'neg' : 'pos'}">${eur(inc - exp)}</b></div></div>
       ${per === 'all' && !q && !rng && !catF && pr[0] > '0000' ? (() => { const sb = startBal(); return `<div class="small muted" style="text-align:center;margin-top:8px">Αρχικό υπόλοιπο ${fd(sb.d)}/${sb.d.slice(0, 4)}: <b>${eur(sb.a)}</b> → σήμερα <b class="${sb.a + inc - exp < 0 ? 'neg' : 'pos'}">${eur(sb.a + inc - exp)}</b></div>`; })() : ''}
     ${q ? `<div class="small muted" style="margin:0 2px 6px">${list.length} κινήσεις με «${esc(q)}»</div>` : ''}
+    ${q ? (() => { const B = new Map(); for (const r of list) { const k = r.kind === 'Έξοδο' && !r.trip && (r.bill || billType(r.desc)); if (k) B.set(k, (B.get(k) || 0) + 1); }
+      return B.size ? `<div class="chips" style="margin-bottom:8px">${[...B].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="chip" data-billk="${esc(k)}">📄 Καρτέλα: ${esc(k)} <span class="cnt">${n}</span> ›</button>`).join('')}</div>` : ''; })() : ''}
     ${q && rng && rng[0] > '2000' && days > 6 && (exp || inc) ? `<div class="small" style="margin:-2px 2px 8px">≈ <b>${eur(((exp || inc) / days) * 30.44)}</b> τον μήνα (${days} μέρες)</div>` : ''}
     <div class="chips" style="margin-bottom:8px"><button class="chip ${group === 'day' ? 'on' : ''}" data-group="day">📅 Ανά ημέρα</button><button class="chip ${group === 'cat' ? 'on' : ''}" data-group="cat">🏷 Ανά κατηγορία</button></div>
     <div class="list">${(group === 'cat' ? catHtml : html) || '<div class="item muted">Καμία κίνηση</div>'}</div>
@@ -122,6 +124,7 @@ export default {
     root.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; ui.render(); }));
     root.querySelectorAll('details[data-ck]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) openCats.add(d.dataset.ck); else openCats.delete(d.dataset.ck); }));
     root.querySelector('[data-more]')?.addEventListener('click', () => { shown += 300; ui.render(); });
+    root.querySelectorAll('[data-billk]').forEach((b) => b.addEventListener('click', () => ui.go(`#/bills/${encodeURIComponent(b.dataset.billk)}?all`)));
     bindEdit(root, ui);
   },
 };

@@ -1,5 +1,5 @@
 // #/bills — Λογαριασμοί σπιτιού: ανά είδος (ρεύμα, νερό, κοινόχρηστα…), ανά χρονιά ή δικό σου διάστημα, με καταναλώσεις
-import { esc, eur, today, dFull, MSHORT, addMonths } from '../util.js';
+import { esc, eur, today, dFull, MSHORT, addMonths, norm } from '../util.js';
 import * as ST from '../stats.js';
 import { bars } from './stats.js';
 
@@ -46,9 +46,12 @@ function home() {
     <div style="text-align:right"><div class="amt">${eur(s.a)}</div>${rg.k !== 'all' && p.a ? `<div class="small ${s.a > p.a ? 'neg' : 'pos'}">${s.a > p.a ? '▲' : '▼'} ${Math.round(Math.abs(s.a - p.a) / p.a * 100)}%</div>` : ''}</div></div>`).join('') || '<div class="item muted">Κανένας λογαριασμός ακόμα</div>'}</div>`;
 }
 
+let bq = '';                                  // search inside the card (amount, date, period, consumption, description)
+const bqm = (b, u) => { if (!bq) return true; const t = norm(`${b.desc} ${dFull(b.d)} ${b.d.slice(5, 7)}/${b.d.slice(0, 4)} ${b.period} ${eur(b.a)} ${b.a} ${b.cons ?? ''} ${u || ''}`);
+  return norm(bq).split(/\s+/).filter(Boolean).every((w) => t.includes(w) || t.replace(/\./g, '').includes(w.replace(/\./g, ''))); };
 function kind(k) {
   const all = ST.cube().bills.filter((b) => b.kind === k).sort((a, b) => (a.d < b.d ? 1 : -1));
-  const [f, t] = rangeOf(); const l = all.filter((b) => inR(b, f, t)); const s = sum(l), p = sum(all.filter((b) => inR(b, minusYear(f), minusYear(t))));
+  const [f, t] = rangeOf(); const l = all.filter((b) => inR(b, f, t)); const lq = l.filter((b) => bqm(b, UNIT[k])); const s = sum(l), p = sum(all.filter((b) => inR(b, minusYear(f), minusYear(t))));
   const yrs = [...new Set(all.map((b) => b.d.slice(0, 4)))].sort().reverse().map((y) => ({ y, ...sum(all.filter((b) => b.d.startsWith(y))) }));
   const u = UNIT[k]; const chartL = l.slice(0, 24).reverse();
   const hasCons = all.some((b) => b.cons > 0); const hasHeat = all.some((b) => b.heat > 0 || b.fix > 0);
@@ -64,13 +67,17 @@ function kind(k) {
   <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Έτος</th><th class="r">€</th>${hasCons && u ? `<th class="r">${u}</th><th class="r">€/${u}</th>` : ''}${hasHeat ? '<th class="r">🔥 €</th>' : ''}<th class="r">Λογ.</th></tr>
     ${yrs.map((r) => `<tr class="click" data-y="${r.y}"><td><b>${r.y}</b></td><td class="r">${eur(r.a)}</td>${hasCons && u ? `<td class="r">${r.c ? num(r.c) : ''}</td><td class="r">${r.c ? num(r.per, 3) : ''}</td>` : ''}${hasHeat ? `<td class="r">${r.h + r.f ? eur(r.h + r.f) : ''}</td>` : ''}<td class="r">${r.n}</td></tr>`).join('')}</table></div>
   <h2>Λογαριασμοί</h2>
-  <div class="list">${l.map((b) => `<div class="item click" data-edit="${esc(b.sp)}/${esc(b.id)}"><div class="grow"><div class="t">${dFull(b.d)}${b.period ? ` <span class="small muted">· ${esc(b.period)}</span>` : ''}</div>
-    <div class="s">${esc(b.desc)}${b.cons ? ` · ${num(b.cons, 2).replace(/,00$/, '')} ${u || ''}` : ''}${b.heat || b.fix ? ` · 🔥 ${eur((b.heat || 0) + (b.fix || 0))}` : ''}</div></div><div class="amt">${eur(b.a)}</div></div>`).join('') || '<div class="item muted">Κανένας σε αυτό το διάστημα</div>'}</div>`;
+  <input type="search" name="bq" placeholder="🔍 ποσό, μήνας, περίοδος…" value="${esc(bq)}" style="margin-bottom:8px">
+  <div class="list">${lq.map((b) => `<div class="item click" data-edit="${esc(b.sp)}/${esc(b.id)}"><div class="grow"><div class="t">${dFull(b.d)}${b.period ? ` <span class="small muted">· ${esc(b.period)}</span>` : ''}</div>
+    <div class="s">${esc(b.desc)}${b.cons ? ` · ${num(b.cons, 2).replace(/,00$/, '')} ${u || ''}` : ''}${b.heat || b.fix ? ` · 🔥 ${eur((b.heat || 0) + (b.fix || 0))}` : ''}</div></div><div class="amt">${eur(b.a)}</div></div>`).join('') || `<div class="item muted">${bq ? 'Κανένας με αυτό' : 'Κανένας σε αυτό το διάστημα'}</div>`}</div>`;
 }
 
 export default {
   live: true,
-  html([k]) { return k ? kind(decodeURIComponent(k)) : home(); },
+  html([k]) {
+    if (k && k.endsWith('?all')) { k = k.slice(0, -4); if (rg.k !== 'all') rg = { k: 'all' }; bq = ''; history.replaceState(null, '', `#/bills/${k}`); }   // from the search: all the history (only for now — the saved choice stays)
+    return k ? kind(decodeURIComponent(k)) : home();
+  },
   mount(root, [k], ui) {
     const save = () => { try { localStorage.setItem('bills-rg', JSON.stringify(rg)); } catch { /* */ } ui.render(); };
     root.querySelectorAll('[data-rg]').forEach((b) => b.addEventListener('click', () => { const [f, t] = rangeOf(); rg = b.dataset.rg === 'c' ? { k: 'c', from: f < '2001' ? `${today().slice(0, 4)}-01-01` : f, to: t } : { k: b.dataset.rg }; save(); }));
@@ -80,6 +87,8 @@ export default {
     root.querySelectorAll('tr[data-y]').forEach((b) => b.addEventListener('click', () => { const y = b.dataset.y; rg = { k: 'c', from: `${y}-01-01`, to: `${y}-12-31` }; save(); }));
     root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => ui.go(`#/edit/${b.dataset.edit}`)));
     root.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => { const v = b.dataset.k; if (v.startsWith('e:')) ui.go(`#/edit/${v.slice(2)}`); }));
-    root.querySelector('[data-back]')?.addEventListener('click', () => ui.go('#/bills'));
+    root.querySelector('[data-back]')?.addEventListener('click', () => { bq = ''; ui.go('#/bills'); });
+    const qi = root.querySelector('[name=bq]');
+    qi?.addEventListener('input', () => { bq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { ui.render(); const n = document.querySelector('[name=bq]'); n?.focus(); n?.setSelectionRange(n.value.length, n.value.length); }, 250); });
   },
 };
