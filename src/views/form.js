@@ -282,7 +282,7 @@ export default {
             <label class="f"><span>${ftOf(f) === 'Αέριο' ? 'Κιλά' : 'Λίτρα'} (προαιρετικά)</span><input name="q" inputmode="decimal" value="${esc(f.q ?? '')}"></label></div>` : ''}
           ${service ? `<label class="f" style="margin:0"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2" placeholder="π.χ. λάδια, φίλτρα, τακάκια">${esc(f.note || '')}</textarea></label>` : ''}</div>`;
       })() : ''}
-      ${k === 'Έξοδο' && (f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="small" style="font-weight:600;margin-bottom:6px">📄 Λογαριασμός (προαιρετικά)</div>
+      ${k === 'Έξοδο' && (f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="row small" style="font-weight:600;margin-bottom:6px"><span class="grow">📄 Λογαριασμός (προαιρετικά)</span>${f.id ? `<a href="#/bills/${encodeURIComponent(f.bill || billType(f.desc))}?all" style="color:var(--brand);text-decoration:none;font-weight:600">Καρτέλα ›</a>` : ''}</div>
         <div class="grid3"><label class="f"><span>Είδος</span><input name="bill" value="${esc(f.bill || billType(f.desc))}"></label>
         ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? (() => {
           const ms = [-3, -2, -1, 0, 1].map((k) => monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, k).slice(0, 7)));
