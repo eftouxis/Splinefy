@@ -52,16 +52,27 @@ function bindNotify(el) {
 // ---- medicine card ----
 /** the doses already due, newest first: ✓ given / ✕ not given */
 const pastDoses = (s) => s.ds.filter((d) => d.given != null || d.missed).sort((a, b) => (b.given || b.at) - (a.given || a.at));
+/** with the ones whose time has come and are not ticked yet («εκκρεμεί») */
+const histDoses = (s) => s.ds.filter((d) => d.given != null || d.missed || d.at <= Date.now()).sort((a, b) => (b.given || b.at) - (a.given || a.at));
 const doseTxt = (d) => (d.given != null ? `✓ ${M.when(d.given)}${Math.abs(d.given - d.at) > 15 * 60000 && d.h === 0 && d.phase === 0 ? ` <span class="muted">(πρόγρ. ${M.hm(d.at)})</span>` : ''}` : `<span class="neg">✕ ${M.when(d.at)}</span>`);
 const recentHtml = (m, s) => { const l = pastDoses(s); if (!l.length) return '';
   return `<div class="small" style="margin-top:4px;white-space:normal">${l.slice(0, 3).map(doseTxt).join(' · ')}${true ? ` · <a href="#" data-hist="${esc(m.id)}" style="color:var(--brand);text-decoration:none;font-weight:600">ιστορικό ›</a>` : ''}</div>`; };
-function histSheet(m) {
-  const s = M.status(m); const l = pastDoses(s); const byDay = new Map();
+function histSheet(m, ui) {
+  const s = M.status(m); const l = histDoses(s); const byDay = new Map();
   for (const d of l) { const k = M.local(d.given || d.at).slice(0, 10); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(d); }
+  const pend = l.filter((d) => d.given == null && !d.missed).length;
+  const one = (d) => (d.given != null ? `✓ ${M.hm(d.given)}${Math.abs(d.given - d.at) > 15 * 60000 && d.h === 0 && d.phase === 0 ? ` <span class="muted">(πρόγρ. ${M.hm(d.at)})</span>` : ''}`
+    : `<a href="#" data-late="${d.at}" style="text-decoration:none" class="${d.missed ? 'neg' : ''}">${d.missed ? `✕ ${M.hm(d.at)} δεν δόθηκε` : `⏳ ${M.hm(d.at)} εκκρεμεί`}</a>`);
   sheet(`<div class="mid">💊 ${esc(m.name)}${m.who ? ` · ${esc(disp(m.who))}` : ''}</div>
-    <div class="small muted" style="margin:4px 0 10px">${s.done} δόθηκαν${s.missed ? ` · ${s.missed} δεν δόθηκαν` : ''}${m.takenOld ? ` · οι ${m.takenOld} παλιότερες κρατιούνται μόνο ως αριθμός` : ''}</div>
-    <div class="list" style="max-height:60vh;overflow:auto">${[...byDay].map(([k, ds]) => `<div class="item"><div class="grow"><div class="t">${esc(k.split('-').reverse().join('/'))}</div><div class="s" style="white-space:normal">${ds.map((d) => (d.given != null ? `✓ ${M.hm(d.given)}${Math.abs(d.given - d.at) > 15 * 60000 && d.h === 0 && d.phase === 0 ? ` <span class="muted">(πρόγρ. ${M.hm(d.at)})</span>` : ''}` : `<span class="neg">✕ ${M.hm(d.at)} δεν δόθηκε</span>`)).join(' · ')}</div></div></div>`).join('') || '<div class="item muted small">Καμία δόση ακόμα</div>'}</div>
-    <button class="btn ghost" data-no style="margin-top:10px">Κλείσιμο</button>`, (el, close) => { el.querySelector('[data-no]').onclick = close; });
+    <div class="small muted" style="margin:4px 0 10px">${s.done} δόθηκαν${s.missed ? ` · ${s.missed} δεν δόθηκαν` : ''}${pend ? ` · ${pend} εκκρεμούν` : ''}${m.takenOld ? ` · οι ${m.takenOld} παλιότερες κρατιούνται μόνο ως αριθμός` : ''}${s.missed || pend ? '<br>Πάτα μια ✕ / ⏳ αν τελικά δόθηκε' : ''}</div>
+    <div class="list" style="max-height:60vh;overflow:auto">${[...byDay].map(([k, ds]) => `<div class="item"><div class="grow"><div class="t">${esc(k.split('-').reverse().join('/'))}</div><div class="s" style="white-space:normal">${ds.map(one).join(' · ')}</div></div></div>`).join('') || '<div class="item muted small">Καμία δόση ακόμα</div>'}</div>
+    <button class="btn ghost" data-no style="margin-top:10px">Κλείσιμο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelectorAll('[data-late]').forEach((a) => { a.onclick = async (e) => {
+      e.preventDefault(); close(); const at = Number(a.dataset.late); const when = await askWhen(m, at); if (!when) return;
+      await M.giveLate(m, at, when); ui?.toast(`✓ ${m.name}: δόθηκε ${M.when(when)}`);
+    }; });
+  });
 }
 const card = (m, home = false) => {
   const s = M.status(m); const nx = s.next; const late = nx && M.tracked(m) && nx.at < Date.now() - 60000;
@@ -115,7 +126,7 @@ export function bindMeds(root, ui) {
   }));
   root.querySelectorAll('[data-give]').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation(); const m = M.all().find((x) => x.id === b.dataset.give); if (!m) return;
-    const nx = M.status(m).next; let at = Date.now();
+    const nx = M.current(m); let at = Date.now();
     if (nx && m.mode === 'times' && nx.at - Date.now() > 12 * 36e5) {   // the next dose is days away: which one is this ✓?
       const sd = M.startDaySlot(m);
       const pick = await new Promise((res) => sheet(`<div class="mid">Ποια δόση δόθηκε;</div><div class="small muted" style="margin-bottom:10px">💊 ${esc(m.name)} · η επόμενη στο πρόγραμμα είναι ${M.when(nx.at)}</div>
@@ -141,7 +152,7 @@ export function bindMeds(root, ui) {
     await M.give(m, at); const n = M.status(M.all().find((x) => x.id === m.id)).next;
     ui.toast(n ? `✓ Επόμενη: ${M.when(n.at)}` : '✓ Ήταν η τελευταία δόση', 6000, { label: 'Αναίρεση', fn: () => M.ungive(M.all().find((x) => x.id === m.id)) });
   }));
-  root.querySelectorAll('[data-hist]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); histSheet(M.all().find((x) => x.id === a.dataset.hist)); }));
+  root.querySelectorAll('[data-hist]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); histSheet(M.all().find((x) => x.id === a.dataset.hist), ui); }));
   root.querySelectorAll('[data-med]').forEach((r) => r.addEventListener('click', () => medSheet(ui, M.all().find((x) => x.id === r.dataset.med))));
 }
 

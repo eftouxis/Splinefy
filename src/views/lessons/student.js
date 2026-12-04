@@ -12,6 +12,16 @@ function archHead(id, st) {
 }
 const GL = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'y', φ: 'f', χ: 'ch', ψ: 'ps', ω: 'o' };
 const greeklish = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/./g, (c) => GL[c] ?? c).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// «Σύσταση από»: who sent this student (a student → link to their card) · and whom this student/parent sent
+const nk = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const byName = (v) => L.students().find((x) => nk(x.full || x.name) === nk(v));
+function refHtml(st) {
+  const by = st.ref ? byName(st.ref) : null; const mine = [nk(st.full), nk(st.name)].filter(Boolean);
+  const sent = L.students().filter((x) => x.id !== st.id && x.ref && mine.includes(nk(x.ref)));
+  if (!st.ref && !sent.length) return '';
+  const link = (x) => `<a href="#/lessons/s/${esc(x.id)}" style="color:var(--brand);text-decoration:none;font-weight:600">${esc(x.full || L.label(x))}</a>`;
+  return `<div class="small muted" style="margin:-6px 4px 10px">${st.ref ? `🤝 Σύσταση: ${by ? link(by) : esc(st.ref)}` : ''}${st.ref && sent.length ? ' · ' : ''}${sent.length ? `Έφερε: ${sent.map(link).join(', ')}` : ''}</div>`;
+}
 export default {
   html([id]) {
     const st = L.student(id);
@@ -54,7 +64,7 @@ export default {
     const payRow = (p) => `<div class="item" ${p.type === 'tx' ? `data-paytx="${esc(p.id)}"` : ''}><div class="dot">💶</div>
       <div class="grow"><div class="t">${dFull(p.d)}</div><div class="s">${p.md && p.md.slice(0, 7) !== p.d.slice(0, 7) ? `για ${MONTHS[Number(p.md.slice(5, 7)) - 1]}${p.note ? ' · ' : ''}` : ''}${esc(p.note || '')}</div></div><div class="amt pos">+${eur(p.a)}</div></div>`;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${esc(st.full || L.label(st))}</h1><a class="btn sm" href="#/lessons/edit/${esc(id)}">Επεξεργασία</a></div>
-    ${st.note ? `<div class="small muted" style="margin:-6px 4px 10px">${esc(st.note)}</div>` : ''}
+    ${st.note ? `<div class="small muted" style="margin:-6px 4px 10px">${esc(st.note)}</div>` : ''}${refHtml(st)}
     ${st.archived ? archHead(id, st) : `    <div class="grid2">
       <div class="card kpi"><div class="label">${Math.abs(bal) < 0.005 ? 'Εξοφλημένος' : bal > 0 ? 'Χρωστάει' : 'Προπληρωμένα'}</div>
         <div class="big ${bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : ''}">${Math.abs(bal) < 0.005 ? '✓' : eur(Math.abs(bal))}</div>

@@ -38,8 +38,10 @@ export function doses(m, horizon = Date.now() + 10 * 24 * H) {
       d = addDays(d, 1);
     }
     const now = Date.now(); let lp = -1; out.forEach((x, i) => { if (x.at <= now) lp = i; });
-    const sk = m.skip || {};
-    out.forEach((x, i) => { x.missed = x.given == null && (i < lp || !!sk[local(x.at)]); });       // a later dose's time has come, or «✕ δεν δόθηκε»
+    // a dose not ticked stays «εκκρεμεί» when the next one's time comes (it can still be ticked late);
+    // it counts as missed only with «✕ δεν δόθηκε», when a later dose was given, or when two more doses have come since
+    const sk = m.skip || {}; let lg = -1; out.forEach((x, i) => { if (x.given != null) lg = i; });
+    out.forEach((x, i) => { x.missed = x.given == null && (i < lp - 1 || i < lg || !!sk[local(x.at)]); });
     return out;
   }
   const ph = (m.phases || []).filter((p) => Number(p.days) > 0 && Number(p.h) > 0); if (!m.start || !ph.length) return [];
@@ -68,9 +70,14 @@ export function status(m, now = Date.now()) {
   return { ds, next, done: ds.filter((d) => d.given != null).length + (m.takenOld || 0), missed: ds.filter((d) => d.missed).length, total: open ? null : ds.length, over, open };
 }
 export const active = () => all().filter((m) => !status(m).over);
+/** the dose a plain «✓ Δόθηκε» means: the latest one whose time has come (an older one still pending then counts as missed), else the next */
+export function current(m, now = Date.now()) {
+  const st = status(m, now); if (!isTimes(m)) return st.next;
+  const due = st.ds.filter((d) => d.given == null && !d.missed && d.at <= now + 30 * 60000); return due.length ? due[due.length - 1] : st.next;
+}
 export async function give(m, when = Date.now()) {
   if (isTimes(m)) {
-    const nx = status(m).next; if (!nx) return;
+    const nx = current(m); if (!nx) return;
     const tk = { ...(m.taken || {}), [local(nx.at)]: local(when) }; let old = m.takenOld || 0;
     const cut = local(Date.now() - 45 * 24 * H);                                     // keep the record small: older ones only as a count
     for (const k of Object.keys(tk)) if (k < cut) { delete tk[k]; old++; }
@@ -98,6 +105,13 @@ export async function giveStartDay(m, slot, when = Date.now()) {
 export async function giveDose(m, at, when = Date.now()) {
   if (!isTimes(m)) { await store.put(m._sp, m.id, { given: [...(m.given || []), local(when)].sort() }); return; }
   await store.put(m._sp, m.id, { taken: { ...(m.taken || {}), [local(at)]: local(when) } });
+}
+/** a dose marked missed that was in fact given: «✓ Δόθηκε τελικά» from the history */
+export async function giveLate(m, at, when) {
+  const k = local(at); const sk = { ...(m.skip || {}) }; delete sk[k];
+  if (isTimes(m)) { await store.put(m._sp, m.id, { taken: { ...(m.taken || {}), [k]: local(when) }, skip: sk }); return; }
+  if ((m.skip || {})[k]) { await store.put(m._sp, m.id, { skip: sk }); return; }    // «κάθε N ώρες»: a ✕ dose — its time is already in the list, only the ✕ goes
+  await store.put(m._sp, m.id, { given: [...(m.given || []), local(when)].sort() }); // the pending one: given now / at that time
 }
 /** «✕ Δεν δόθηκε» για μία δόση: φεύγει από την αρχική, στο ιστορικό φαίνεται ως χαμένη */
 export async function skipDose(m, at) {
