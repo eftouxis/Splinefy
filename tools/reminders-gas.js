@@ -6,7 +6,11 @@
 //    Φτιάχνει το καθημερινό ξυπνητήρι (κάθε πρωί 7–8) και σου στέλνει ένα δοκιμαστικό email.
 // 3. Ανάπτυξη (Deploy) → Νέα ανάπτυξη → τύπος «Εφαρμογή ιστού» (Web app)
 //    Εκτέλεση ως: «Εγώ» · Ποιος έχει πρόσβαση: «Οποιοσδήποτε» → Ανάπτυξη → αντέγραψε τη διεύθυνση (…/exec).
-// 4. Splinefy → Ρυθμίσεις → «Υπενθυμίσεις με email» → επικόλλησε τη διεύθυνση → Αποθήκευση & δοκιμή.
+// 4. Splinefy → Ρυθμίσεις → «Υπενθυμίσεις με email» → επικόλλησε τη διεύθυνση και το «Κλειδί» (ήρθε με το email του setup) → Αποθήκευση & δοκιμή.
+//
+// Κλειδί: το «setup» φτιάχνει ένα τυχαίο μυστικό κλειδί (μία φορά, μένει ίδιο) και σου το στέλνει με email.
+// Το script δέχεται μόνο ό,τι έρχεται με αυτό το κλειδί — όποιος μάθει τη διεύθυνση /exec δεν μπορεί να κάνει τίποτα.
+// Το ξαναβλέπεις τρέχοντας «showKey». Νέο κλειδί: «newKey» (μετά βάλε το νέο στην εφαρμογή).
 //
 // Η εφαρμογή στέλνει εδώ μόνο τις υπενθυμίσεις (σημειώσεις μαθητών, Εργασίες, Φάρμακα: κείμενο και ώρα) — τίποτα οικονομικό.
 // Τα email πάνε μόνο στον λογαριασμό που έτρεξε το script.
@@ -51,6 +55,7 @@ function doGet() { return out('Splinefy υπενθυμίσεις: εντάξει
 /** the app sends the whole list of open reminders: [{id, show:'yyyy-mm-dd', at?:'yyyy-mm-ddTHH:mm', icon, who, text, next}] */
 function doPost(e) {
   let body; try { body = JSON.parse(e.postData.contents); } catch (_) { return out('bad'); }
+  const K = P.getProperty('KEY'); if (!K || body.k !== K) return out('forbidden');       // no key yet → run «setup» first
   if (body.test) MailApp.sendEmail({ to: me(), subject: '✓ Splinefy: οι υπενθυμίσεις με email δουλεύουν', htmlBody: 'Από εδώ και πέρα θα σου έρχονται εδώ οι υπενθυμίσεις: Εργασίες και σημειώσεις το πρωί (ή όποτε όρισες), Φάρμακα στην ώρα της δόσης (ή λίγο πριν).' });
   if (Array.isArray(body.items)) locked(() => {
     putBig('items', body.items.slice(0, 400));
@@ -114,10 +119,13 @@ function syncCal() {
 }
 
 /** run once (and again after updating the code): the alarms + a test email */
+const key = () => { let k = P.getProperty('KEY'); if (!k) { k = Utilities.getUuid().replace(/-/g, ''); P.setProperty('KEY', k); } return k; };
+function showKey() { Logger.log('Κλειδί: ' + key()); MailApp.sendEmail({ to: me(), subject: 'Splinefy: το κλειδί του script', htmlBody: `Κλειδί: <b>${key()}</b><br>Splinefy → Ρυθμίσεις → Υπενθυμίσεις με email → «Κλειδί».` }); }
+function newKey() { P.deleteProperty('KEY'); showKey(); }
 function setup() {
   ScriptApp.getProjectTriggers().forEach((x) => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('daily').timeBased().everyDays(1).atHour(7).inTimezone(TZ).create();
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
   calendar();                                                // asks for calendar permission now and makes «Splinefy»
-  MailApp.sendEmail({ to: me(), subject: 'Splinefy: το script στήθηκε', htmlBody: 'Τώρα κάνε «Ανάπτυξη → Εφαρμογή ιστού» και βάλε τη διεύθυνση στις Ρυθμίσεις της εφαρμογής.' });
+  MailApp.sendEmail({ to: me(), subject: 'Splinefy: το script στήθηκε', htmlBody: `Κλειδί: <b>${key()}</b><br><br>Αν δεν το έχεις κάνει: «Ανάπτυξη → Εφαρμογή ιστού». Μετά, στις Ρυθμίσεις της εφαρμογής βάλε τη διεύθυνση (…/exec) και το κλειδί.` });
 }

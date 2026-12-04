@@ -40,8 +40,9 @@ function items() {
     return { id: n.id, show: L.noteShow(n), who: st ? L.label(st) : '', text: n.text, next: nx ? `μάθημα ${dShort(nx.d)}${nx.time ? ' ' + nx.time : ''}` : '' };
   })].sort((a, b) => (a.show < b.show ? -1 : 1));
 }
+// the script's secret key (Ρυθμίσεις → «Κλειδί»): without it the script ignores the request, so knowing the /exec address is not enough
 async function post(url, body) {
-  await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+  await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...body, k: pref().key || '' }) });
 }
 let timer = null;
 /** send the list when it changed (called after every change; quiet and cheap) */
