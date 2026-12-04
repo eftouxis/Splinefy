@@ -157,7 +157,7 @@ function newsCard(t) {
   const l = movements().filter((r) => r.rec && !r.skipped && r.d > seen && r.d <= t).sort((a, b) => (a.d < b.d ? -1 : 1));
   if (!l.length) { try { localStorage.setItem(SEEN, t); } catch (_) { /* */ } return ''; }
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Καταχωρίστηκαν μόνα τους (${l.length})</b><button class="btn sm" data-seen>OK</button></div>
-    <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b>`).join('<br>')}${l.length > 8 ? `<br>… και ${l.length - 8} ακόμα` : ''}</div></div>`;
+    <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `<div class="row" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b></span><button class="btn sm ghost" data-edit="${esc(r._sp)}/${esc(r.id)}" style="width:auto;padding:4px 10px;flex:none">Επεξεργασία</button></div>`).join('')}${l.length > 8 ? `<div style="margin-top:4px">… και ${l.length - 8} ακόμα</div>` : ''}</div></div>`;
 }
 function roomCard() {
   const R = PL.room(); if (!R || R.level === 'ok') return '';           // on the home page only as a warning; the rest is in «Οφειλές»
