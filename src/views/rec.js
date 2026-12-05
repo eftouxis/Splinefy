@@ -93,7 +93,8 @@ const formView = {
         <div class="chips" style="margin-top:6px">${upcoming.filter((m) => !m.skipped).map((m) => `<a class="chip" href="#/edit/${esc(m._sp)}/${esc(m.id)}">${dShort(m.d)}${m.a !== cur.a ? ' · ' + eur(m.a) : ''}</a>`).join('')}</div>` : ''}
     </div>
     <button class="btn primary" style="width:100%" data-save>${cur ? 'Αποθήκευση' : 'Προσθήκη'}</button>
-    ${cur ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>` : ''}`;
+    ${cur ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>` : ''}
+    <button class="btn ghost" style="width:100%;margin-top:4px" data-cancel>Άκυρο</button>`;
   },
   mount(root, [sp, id], ui) {
     const read = () => {
@@ -114,6 +115,7 @@ const formView = {
     root.querySelector('[name=fqu]')?.addEventListener('change', (e) => { read(); f.cu = e.target.value; ui.render(); });
     if (!id) setTimeout(() => root.querySelector('[name=name]')?.focus(), 50);
     const cur = id ? store.state.data[sp].recs.get(id) : null;
+    root.querySelector('[data-cancel]')?.addEventListener('click', () => ui.back());
     root.querySelector('[data-save]')?.addEventListener('click', async () => {
       read();
       const a = parseAmount(f.a); if (!f.name.trim() || a == null) { ui.toast('Όνομα και ποσό'); return; }

@@ -1,6 +1,6 @@
 import { esc, eur, dShort, norm } from '../util.js';
 import { fx, othSum } from '../ledger.js';
-import { spaceById, state } from '../store.js';
+import { spaceById, state, records } from '../store.js';
 
 export const ICON = {
   'Σούπερ μάρκετ': '🛒', 'Φαγητό έτοιμο': '🍽️', 'Σπίτι': '🏠', 'Πάγια έξοδα': '📄', 'Αγορές': '🛍️', 'Ευζωία': '💆', 'Ιατρικά': '💊',
@@ -17,7 +17,9 @@ export function who(r) {
   const f = { O };
   // για ποιον είναι (Άλκης / Άλκης & Χαρά / Φίλιππος…)· ποιος πλήρωσε γράφεται μόνο όταν δεν είσαι εσύ
   const fo = r.kind === 'Έσοδο' ? (r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for === 'Φίλιππος' ? 'Φίλιππος' : r.payer) : (f.O === 'Κοινό' ? 'Άλκης & Χαρά' : f.O);
-  return r.payer && r.payer !== state.user ? `${esc(fo)} · ${r.kind === 'Έσοδο' ? 'πήρε' : 'πλήρωσε'} ${esc(r.payer)}` : esc(fo);
+  const others = (r.oth || []).map((o) => (String(o.p).startsWith('in:') ? o.p.slice(3) : records('person').find((x) => x.id === o.p)?.name)).filter(Boolean);
+  const fw = others.length ? `${fo} + ${others.join(', ')}` : fo;          // μοιράζεται και με άλλους: φαίνεται αμέσως
+  return r.payer && r.payer !== state.user ? `${esc(fw)} · ${r.kind === 'Έσοδο' ? 'πήρε' : 'πλήρωσε'} ${esc(r.payer)}` : esc(fw);
 }
 
 const BU = { 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'μον.', 'Φυσικό αέριο': 'kWh', 'Αέριο': 'kWh' };

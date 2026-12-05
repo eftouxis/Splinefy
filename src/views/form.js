@@ -218,17 +218,17 @@ export default {
     const lesPay = k === 'Έσοδο' && f.cat === 'Ιδιαίτερα' && LS.hasLessons() && LS.students().length > 0;     // a lesson payment: only what matters
     if (f.occ) {
       return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${esc(f.desc)} <span class="small muted">↻ επαναλαμβανόμενο</span></h1></div>
-      <div class="card"><div class="muted small">Αυτή η φορά: ${esc(f.d.split('-').reverse().join('/'))}${f.oth && f.oth.length ? ` · μοιράζεται και με ${esc(f.oth.map((o) => `${P.people().find((x) => x.id === o.p)?.name || ';'} ${shareTxt(o)}`).join(', '))}` : ''}</div>
+      <div class="card"><div class="muted small" style="margin-bottom:6px">Αυτή η φορά: ${esc(f.d.split('-').reverse().join('/'))}</div>
         <label class="f"><span>Ποσό</span><input class="amount" name="a" inputmode="decimal" value="${esc(f.a)}">${calcHtml()}</label>
         <div class="grid2"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(f.d)}"></label>
         <label class="f"><span>Σημείωση</span><input name="note" value="${esc(f.note || '')}"></label></div>
         <label class="f"><span>${k === 'Έσοδο' ? 'Πήρε' : 'Πλήρωσε'}</span>${seg('payer', people.map((p) => [p, p]), f.payer)}</label>
-        <label class="f"><span>Για ποιον</span>${k === 'Έσοδο' ? seg('for', [['', f.payer || me], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')
-          : seg('for', [['Κοινό', 'Άλκης & Χαρά'], ['Άλκης', 'Άλκης'], ['Χαρά', 'Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || 'Κοινό', 'fit')}</label>
-        <div class=\"small muted\"><a href="#/rec/${esc(f.sp)}/${esc(f.rec)}">Κατηγορία, συχνότητα και άλλα ›</a></div></div>
+        ${k === 'Έσοδο' ? `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || me], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')}</label>` : forHtml(f, seg)}
+        <a class="btn ghost sm" href="#/rec/${esc(f.sp)}/${esc(f.rec)}" style="width:100%;margin-top:4px;color:var(--brand);text-decoration:none">⚙️ Κατηγορία, συχνότητα και άλλα ›</a></div>
       <button class="btn primary" style="width:100%" data-save>Αποθήκευση</button>
       ${f.skipped ? '<button class="btn" style="width:100%;margin-top:8px" data-skip>Επαναφορά (έγινε κανονικά)</button>' : ''}
-      <button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-odel>Διαγραφή</button>`;
+      <button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-odel>Διαγραφή</button>
+      <button class="btn ghost" style="width:100%;margin-top:4px" data-cancel>Άκυρο</button>`;
     }
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow">${f.id ? 'Επεξεργασία' : { Έξοδο: '− Νέο έξοδο', Έσοδο: '+ Νέο έσοδο', Μεταφορά: '⇄ Νέα μεταφορά' }[k] || 'Νέα κίνηση'}</h1>${f.id || f.showKind ? '' : '<button class="btn sm ghost" data-showkind>αλλαγή είδους</button>'}</div>
     ${f.id || !f.showKind ? '' : seg('kind', [['Έξοδο', 'Έξοδο'], ['Έσοδο', 'Έσοδο'], ['Μεταφορά', 'Μεταφορά']], k, kk)}
@@ -453,13 +453,15 @@ export default {
       if (f.occ) {
         const [rid, d] = f.id.split('@'); const nd = f.d || d;
         const def = store.state.data[f.sp].recs.get(rid); const ovr = store.state.data[f.sp].recs.get(f.id);
-        const was = { a: ovr?.a ?? def.a, payer: ovr?.payer || def.payer, d: ovr?.d || d, note: ovr?.note || '', for: ovr?.for ?? def.for ?? '' };
-        if (Math.abs((was.a || 0) - amt) < 0.001 && was.payer === f.payer && was.d === nd && (was.note || '') === (f.note || '').trim() && (was.for || '') === (f.for || '')) { f = null; ui.back(); return; }
-        const onlyThis = async () => { await store.put(f.sp, f.id, { type: 'recx', a: amt, payer: f.payer, for: (f.for || '') !== (def.for || '') ? f.for : null, d: nd !== d ? nd : null, note: f.note?.trim() || null, skip: f.skipped || null }); f = null; ui.toast('Άλλαξε μόνο αυτή τη φορά ✓'); ui.back(); };
+        const was = { a: ovr?.a ?? def.a, payer: ovr?.payer || def.payer, d: ovr?.d || d, note: ovr?.note || '', for: ovr?.for ?? def.for ?? '', oth: ovr?.oth ?? def.oth ?? null };
+        const nOth = f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null; const othJ = (x) => JSON.stringify(x && x.length ? x : null);
+        const othCh = f.kind === 'Έξοδο' && othJ(nOth) !== othJ(was.oth);
+        if (Math.abs((was.a || 0) - amt) < 0.001 && was.payer === f.payer && was.d === nd && (was.note || '') === (f.note || '').trim() && (was.for || '') === (f.for || '') && !othCh) { f = null; ui.back(); return; }
+        const onlyThis = async () => { await store.put(f.sp, f.id, { type: 'recx', a: amt, payer: f.payer, for: (f.for || '') !== (def.for || '') ? f.for : null, d: nd !== d ? nd : null, note: f.note?.trim() || null, skip: f.skipped || null, ...(othCh ? { oth: othJ(nOth) === othJ(def.oth) ? null : (nOth || []) } : {}) }); f = null; ui.toast('Άλλαξε μόνο αυτή τη φορά ✓'); ui.back(); };
         const ans = await askScope('Αποθήκευση αλλαγής', `${esc(def.name)} · ${dFull(d)}`);
         if (!ans) return;
         if (ans === 'one') return onlyThis();
-        const set = { a: amt, payer: f.payer, for: f.for || '' };
+        const set = { a: amt, payer: f.payer, for: f.for || '', ...(othCh ? { oth: nOth } : {}) };
         if (ans === 'fwd') await RO.fromHere(def, d, { ...set, start: nd });
         else await RO.all(def, nd !== d && def.start ? { ...set, start: addDays(def.start, Math.round((new Date(nd) - new Date(d)) / 864e5)) } : set);
         if (ovr) await store.del(f.sp, f.id, { quiet: true });
