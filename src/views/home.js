@@ -107,9 +107,10 @@ export default {
     root.querySelector('[data-plist]')?.addEventListener('click', (e) => { const [a, b] = e.target.dataset.plist.split('|'); window.__listSet?.({ from: a, to: b, q: '', view: lview() }); ui.go('#/list'); });
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
     root.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { viewSel = b.dataset.v; ui.render(); }));
-    root.querySelector('[data-seeno]')?.addEventListener('click', async () => { await setSeen(SEEN_O, String(Date.now())); ui.render(); });
+    root.querySelector('[data-seeno]')?.addEventListener('click', async () => { await setSeen(SEEN_O, String(Date.now())); await setSeen(`${SEEN_O}_x`, ''); ui.render(); });
+    root.querySelectorAll('[data-dis]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const v = b.dataset.dis, i = v.indexOf('|'); await disAdd(v.slice(0, i), v.slice(i + 1)); ui.render(); }));
     root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.toast(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
-    root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); ui.render(); });
+    root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
     bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui);
     root.querySelectorAll('[data-stu]').forEach((el) => el.addEventListener('click', () => ui.go(`#/lessons/s/${el.dataset.stu}`)));   // πληρωμή μαθήματος → η καρτέλα του μαθητή
@@ -121,6 +122,10 @@ const SEEN_O = 'seenOther';
 const seenRec = () => store.records('pref', [PL.goalSpace()]).find((r) => r.id === 'seen') || {};
 function getSeen(k) { let loc = null; try { loc = localStorage.getItem(k); } catch (_) { /* */ } const sy = seenRec()[k] || null; if (!loc) return sy; if (!sy) return loc; return (k === SEEN_O ? Number(sy) > Number(loc) : sy > loc) ? sy : loc; }
 async function setSeen(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* */ } try { await store.put(PL.goalSpace(), 'seen', { type: 'pref', [k]: v }); } catch (_) { /* */ } }
+/** κρυμμένα μία-μία (✓ σε μία γραμμή) — μέχρι το επόμενο «OK για όλα» */
+const disIds = (k) => new Set(String(getSeen(`${k}_x`) || '').split(',').filter(Boolean));
+const disAdd = (k, id) => setSeen(`${k}_x`, [...disIds(k), id].join(','));
+const icoBtns = (k, id, edit) => `<span class="row" style="gap:4px;flex:none">${edit ? `<button class="btn sm ghost" data-go="${edit}" title="Επεξεργασία" style="width:auto;padding:4px 9px;font-size:15px">✏️</button>` : ''}<button class="btn sm ghost" data-dis="${k}|${esc(id)}" title="Εντάξει" style="width:auto;padding:4px 9px;font-size:15px">✓</button></span>`;
 /** what the other one added or changed since I last looked (after sync) */
 function otherCard() {
   const me = state.user; let seen = 0;
@@ -134,12 +139,13 @@ function otherCard() {
     }
     l.push({ r, sp: sp.id, isNew: tsOf(r._t?.type) > seen, del: !!r._x });
   }
+  const dx = disIds(SEEN_O); for (let i = l.length - 1; i >= 0; i--) if (dx.has(`${l[i].r.id}~${l[i].r._m}`)) l.splice(i, 1);
   if (!l.length) return '';
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
   const who = me === 'Άλκης' ? 'τη Χαρά' : 'τον Άλκη';
   // each line: ✏️ = open it to fix something (the change then shows up as news on the other's device)
-  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow">${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span></span>${del ? '' : `<button class="btn sm ghost" data-go="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}" style="width:auto;padding:4px 10px;flex:none">Επεξεργασία</button>`}</div>`;
-  return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length})</b><button class="btn sm" data-seeno>OK</button></div>
+  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow">${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
+  return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length})</b><button class="btn sm" data-seeno title="Εντάξει για όλα">OK για όλα</button></div>
     <div class="small" style="margin-top:6px">${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;
 }
 function tidyCard() {
@@ -154,10 +160,10 @@ const SEEN = 'seenUntil';
 function newsCard(t) {
   const seen = getSeen(SEEN); if (!seen) { setSeen(SEEN, t); return ''; }
   if (!seen || seen >= t) return '';
-  const l = movements().filter((r) => r.rec && !r.skipped && r.d > seen && r.d <= t).sort((a, b) => (a.d < b.d ? -1 : 1));
+  const dx = disIds(SEEN); const l = movements().filter((r) => r.rec && !r.skipped && r.d > seen && r.d <= t && !dx.has(r.id)).sort((a, b) => (a.d < b.d ? -1 : 1));
   if (!l.length) { try { localStorage.setItem(SEEN, t); } catch (_) { /* */ } return ''; }
-  return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Καταχωρίστηκαν μόνα τους (${l.length})</b><button class="btn sm" data-seen>OK</button></div>
-    <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `<div class="row" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b></span><button class="btn sm ghost" data-edit="${esc(r._sp)}/${esc(r.id)}" style="width:auto;padding:4px 10px;flex:none">Επεξεργασία</button></div>`).join('')}${l.length > 8 ? `<div style="margin-top:4px">… και ${l.length - 8} ακόμα</div>` : ''}</div></div>`;
+  return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Καταχωρίστηκαν μόνα τους (${l.length})</b><button class="btn sm" data-seen title="Εντάξει για όλα">OK για όλα</button></div>
+    <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `<div class="row" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b></span>${icoBtns(SEEN, r.id, `#/edit/${esc(r._sp)}/${esc(r.id)}`)}</div>`).join('')}${l.length > 8 ? `<div style="margin-top:4px">… και ${l.length - 8} ακόμα</div>` : ''}</div></div>`;
 }
 function roomCard() {
   const R = PL.room(); if (!R || R.level === 'ok') return '';           // on the home page only as a warning; the rest is in «Οφειλές»
