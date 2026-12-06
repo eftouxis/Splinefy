@@ -90,7 +90,7 @@ export function medsCard() {                       // home: the doses due now, t
     ${l.slice(0, 8).map(({ m, d }) => { const late = d.at < Date.now() - 60000; const who = disp(m.who);
       return `<div class="row small" style="margin-top:6px" data-med="${esc(m.id)}"><span class="grow">${esc(m.name)}${who && who !== me ? ` · ${esc(who)}` : ''}${m.dose ? ` <span class="muted">(${esc(m.dose)})</span>` : ''}
         <span class="${late ? 'neg' : 'muted'}">· ${M.when(d.at)}${late ? ` (${M.inTxt(d.at)})` : ''}</span></span>
-        <button class="btn sm" data-dose="${esc(m.id)}|${d.at}" style="width:auto">✓ ${!who || who === me ? 'Το πήρα' : 'Δόθηκε'}</button>
+        <button class="btn sm" data-dose="${esc(m.id)}|${d.at}" style="width:auto;padding:6px 14px;font-size:16px" title="${!who || who === me ? 'Το πήρα' : 'Δόθηκε'}">✓</button>
         <button class="btn sm ghost" data-nodose="${esc(m.id)}|${d.at}" style="width:auto;padding:6px 10px" title="Δεν δόθηκε / σταμάτησε">✕</button></div>`; }).join('')}</div>`;
 }
 /** a dose ticked late: when was it really given? → ms, or null (cancel) */
