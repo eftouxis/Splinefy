@@ -65,7 +65,7 @@ export default {
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${tidyCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === 'Άλκης' && LS.hasLessons() ? confirmCard() + notesCard() : ''}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${tidyCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === 'Άλκης' && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
@@ -154,6 +154,12 @@ function tidyCard() {
   return `<div class="card" style="border-left:4px solid #e0a030"><b>🔒 ${n} προσωπικές σου κινήσεις φαίνονται και στ${other.slice(1)}</b>
     <div class="small muted" style="margin:4px 0 8px">Είναι παλιές ή επαναλαμβανόμενες κινήσεις που αφορούν μόνο εσένα (${m.rec.length ? `π.χ. ${esc(m.rec[0].name)}` : 'πλήρωσες εσύ, για σένα'}) αλλά είναι στο Κοινό. Μετακινούνται στα Προσωπικά — τα ποσά και τα «ποιος χρωστάει» δεν αλλάζουν.</div>
     <button class="btn sm primary" data-tidy>Μεταφορά στα Προσωπικά</button></div>`;
+}
+/** Χαρά: πάγια γραφείου που ήρθαν και περιμένουν ✓ (η επιβεβαίωση γίνεται στο Γραφείο) */
+function ofcRecCard() {
+  if (!O2.hasOffice()) return ''; const d = O2.recDue(); if (!d.length) return '';
+  return `<div class="card" data-go="#/office" style="cursor:pointer;border-left:4px solid var(--teal)"><div class="row"><b class="grow">↻ Πάγια γραφείου για ✓ (${d.length})</b><span class="muted">›</span></div>
+    <div class="small muted" style="margin-top:4px">${d.slice(0, 4).map((r) => `${esc(r.desc)} ${eur(r.a)}`).join(' · ')}${d.length > 4 ? ' …' : ''}</div></div>`;
 }
 const SEEN = 'seenUntil';
 /** recurring items that went in by themselves since the last visit (on this device) */

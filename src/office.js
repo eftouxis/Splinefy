@@ -6,6 +6,10 @@ import { recurringMovements } from './ledger.js';
 import { today, norm } from './util.js';
 
 export const OSP = 'chara';
+/** επαναλαμβανόμενα έξοδα γραφείου από αυτή την ημέρα και μετά μετράνε μόνο όταν η Χαρά πατήσει ✓ (τα παλιότερα μετρούσαν ήδη μόνα τους) */
+export const REC_OK_FROM = '2026-12-08';
+/** πάγια γραφείου που ήρθε η ημέρα τους και περιμένουν ✓ (πληρώθηκε) */
+export const recDue = () => { const t = today(); return recurringMovements(t, true).filter((r) => !r.skipped && !r.ok && r.d >= REC_OK_FROM && r.d <= t).sort((a, b) => (a.d < b.d ? -1 : 1)); };
 export const hasOffice = () => state.user === 'Χαρά' && !!state.data[OSP];
 export const PAYS = ['Μετρητά', 'POS', 'IRIS', 'Εθνική', 'Revolut', 'IBAN'];
 export const ECATS = ['Πάγια έξοδα', 'Marketing', 'Αμοιβή συνεργασίας', 'Πληρωμή Συνεργάτη', 'Εξοπλισμός γραφείου', 'ΕΦΚΑ / Φόροι', 'Λογιστής', 'Αγορές', 'Άλλο'];
@@ -99,7 +103,7 @@ function build() {
   const pById = new Map(parts.map((p) => [p.id, p]));
   const inc = records('oin', sp).map((r) => ({ ...r, fee: r.fee != null ? r.fee : (r.part && pById.get(r.part) ? (r.a || 0) * (pById.get(r.part).pct || 0) : 0) }));
   const t = today();
-  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, _sp: r._sp, part: null, asrc: r.asrc || null }));
+  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && (r.ok || r.d < REC_OK_FROM || r.d > t)).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, _sp: r._sp, part: null, asrc: r.asrc || null }));
   const salary = recurringMovements('2100-01-01', false).filter((r) => r.salary && !r.skipped && r._sp === OSP).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: 'Μισθός Χαράς', cat: SALARY_CAT, a: r.a, rec: r.rec, _sp: r._sp, sal: true }));
   // expenses marked «🏢 για το γραφείο» in the shared/personal money (e.g. a phone bill paid by Άλκης for Χαρά)
   const viaShared = viaSharedList();
