@@ -33,6 +33,10 @@ export function fx(r, t = today()) {
 }
 export const VIEWS = [['Άλκης', 'U'], ['Χαρά', 'V'], ['Κοινά', 'W'], ['Φίλιππος', 'X']];
 
+/** «🧾 Πληρώνω εγώ» (vs «🔁 Αυτόματα»): the item waits for ✓ and counts on the day it was paid.
+ *  Office expenses default to it (since REC_OK_FROM); household ones from the day they were switched (payFrom). */
+export const REC_OK_FROM = '2026-12-08';
+export const isManual = (def) => def.kind === 'Έξοδο' && (def.pay ? def.pay === 'manual' : !!def.biz);
 /** recurring definitions expanded into dated movements (with one-off overrides) */
 /** biz: false = personal/household items, true = only office (Γραφείο) items, 'all' = both */
 export function recurringMovements(until = addDays(today(), 60), biz = false) {
@@ -42,6 +46,7 @@ export function recurringMovements(until = addDays(today(), 60), biz = false) {
     if (biz !== 'all' && !!def.biz !== !!biz) continue;
     if (!def.start || !def.a && def.a !== 0) continue;
     const every = def.every || 1, unit = def.unit || 'm';
+    const man = isManual(def), mFrom = def.payFrom || REC_OK_FROM, t = today();
     for (let n = 0; n < 1000; n++) {
       const d = unit === 'd' ? addDays(def.start, n * every) : addMonths(def.start, n * every);
       if (d > until || (def.end && d > def.end)) break;
@@ -50,7 +55,8 @@ export function recurringMovements(until = addDays(today(), 60), biz = false) {
       // income taxed later at the tax return (e.g. rent): only the net counts; the tax waits in Οφειλές → Εφορία
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
       out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round(gross * (1 - tx) * 100) / 100 : gross, ...(tx ? { gross, taxA: Math.round(gross * tx * 100) / 100 } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
-                 for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null });
+                 for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null,
+                 man: man || null, pend: man && !ov.ok && d >= mFrom && (ov.d || d) <= t ? 1 : null });
     }
   }
   return out;
@@ -58,8 +64,10 @@ export function recurringMovements(until = addDays(today(), 60), biz = false) {
 
 /** all movements visible to the current user (records + recurring) */
 export function movements() {
-  return records('tx').concat(recurringMovements());
+  return records('tx').concat(recurringMovements().filter((r) => !r.pend));   // «Πληρώνω εγώ» items count only after ✓
 }
+/** «🧾 Για πληρωμή»: manual recurring items whose day came and wait for ✓ (biz: false household, true office) */
+export const dueList = (biz = false) => recurringMovements(today(), biz).filter((r) => r.pend && !r.skipped).sort((a, b) => (a.d < b.d ? -1 : 1));
 
 export function debt(list = movements()) {
   let ak = 0, ph = 0;

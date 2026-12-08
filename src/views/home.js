@@ -1,7 +1,8 @@
 import { esc, eur, today, addDays, monthLabel, dShort, MONTHS_GEN, parseAmount } from '../util.js';
 import { choresCard, bindTicks } from './chores.js';
 import { medsCard, bindMeds } from './meds.js';
-import { movements, debt, totals, fx } from '../ledger.js';
+import { movements, debt, totals, fx, dueList } from '../ledger.js';
+import { dueCard, bindDue } from './paydue.js';
 import { state } from '../store.js';
 import * as store from '../store.js';
 import { sheet, notesCard, bindNotes, confirmCard, bindConfirm } from './lessons/ui.js';
@@ -65,7 +66,7 @@ export default {
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${tidyCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === 'Άλκης' && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${tidyCard()}${dueCard(dueList(false))}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === 'Άλκης' && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
@@ -121,7 +122,7 @@ export default {
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
     bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui);
     root.querySelectorAll('[data-stu]').forEach((el) => el.addEventListener('click', () => ui.go(`#/lessons/s/${el.dataset.stu}`)));   // πληρωμή μαθήματος → η καρτέλα του μαθητή
-    bindEdit(root, ui);
+    bindEdit(root, ui); bindDue(root, ui, () => dueList(false));
   },
 };
 const SEEN_O = 'seenOther';
@@ -173,7 +174,7 @@ const SEEN = 'seenUntil';
 function newsCard(t) {
   const seen = getSeen(SEEN); if (!seen) { setSeen(SEEN, t); return ''; }
   if (!seen || seen >= t) return '';
-  const dx = disIds(SEEN); const l = movements().filter((r) => r.rec && !r.skipped && r.d > seen && r.d <= t && !dx.has(r.id)).sort((a, b) => (a.d < b.d ? -1 : 1));
+  const dx = disIds(SEEN); const l = movements().filter((r) => r.rec && !r.man && !r.skipped && r.d > seen && r.d <= t && !dx.has(r.id)).sort((a, b) => (a.d < b.d ? -1 : 1));
   if (!l.length) { try { localStorage.setItem(SEEN, t); } catch (_) { /* */ } return ''; }
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Καταχωρίστηκαν μόνα τους (${l.length})</b><button class="btn sm" data-seen title="Εντάξει για όλα">OK για όλα</button></div>
     <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `<div class="row" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b></span>${icoBtns(SEEN, r.id, `#/edit/${esc(r._sp)}/${esc(r.id)}`)}</div>`).join('')}${l.length > 8 ? `<div style="margin-top:4px">… και ${l.length - 8} ακόμα</div>` : ''}</div></div>`;

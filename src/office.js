@@ -2,14 +2,14 @@
 // the salary she pays herself (an office expense that is her personal income), fixed-cost budget, office cushion.
 // Everything lives in Χαρά's personal space, so only she sees it.
 import { records, state } from './store.js';
-import { recurringMovements } from './ledger.js';
+import { recurringMovements, dueList, REC_OK_FROM } from './ledger.js';
 import { today, norm } from './util.js';
 
 export const OSP = 'chara';
 /** επαναλαμβανόμενα έξοδα γραφείου από αυτή την ημέρα και μετά μετράνε μόνο όταν η Χαρά πατήσει ✓ (τα παλιότερα μετρούσαν ήδη μόνα τους) */
-export const REC_OK_FROM = '2026-12-08';
-/** πάγια γραφείου που ήρθε η ημέρα τους και περιμένουν ✓ (πληρώθηκε) */
-export const recDue = () => { const t = today(); return recurringMovements(t, true).filter((r) => !r.skipped && !r.ok && r.d >= REC_OK_FROM && r.d <= t).sort((a, b) => (a.d < b.d ? -1 : 1)); };
+export { REC_OK_FROM };
+/** πάγια γραφείου «Πληρώνω εγώ» που ήρθε η ημέρα τους και περιμένουν ✓ (πληρώθηκε) */
+export const recDue = () => dueList(true);
 export const hasOffice = () => state.user === 'Χαρά' && !!state.data[OSP];
 export const PAYS = ['Μετρητά', 'POS', 'IRIS', 'Εθνική', 'Revolut', 'IBAN'];
 export const ECATS = ['Πάγια έξοδα', 'Marketing', 'Αμοιβή συνεργασίας', 'Πληρωμή Συνεργάτη', 'Εξοπλισμός γραφείου', 'ΕΦΚΑ / Φόροι', 'Λογιστής', 'Αγορές', 'Άλλο'];
@@ -84,7 +84,7 @@ const ym = (d) => d.slice(0, 7);
 function viaSharedList() {
   const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== 'Χαρά' ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== 'Χαρά' ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, _sp: r._sp, ext: true });
   return records('tx').filter((r) => r.ofc && r.kind === 'Έξοδο').map((r) => m(r, undefined))
-    .concat(recurringMovements('2100-01-01', false).filter((r) => r.ofc && !r.skipped && r.kind === 'Έξοδο').map((r) => m(r, r.rec)));
+    .concat(recurringMovements('2100-01-01', false).filter((r) => r.ofc && !r.skipped && !r.pend && r.kind === 'Έξοδο').map((r) => m(r, r.rec)));
 }
 /** VAT inside an invoice: what was written, else computed from the total */
 export const invVat = (r) => (r.ivat != null ? r.ivat : (r.a || 0) - (r.a || 0) / (1 + vatRate()));
@@ -103,7 +103,7 @@ function build() {
   const pById = new Map(parts.map((p) => [p.id, p]));
   const inc = records('oin', sp).map((r) => ({ ...r, fee: r.fee != null ? r.fee : (r.part && pById.get(r.part) ? (r.a || 0) * (pById.get(r.part).pct || 0) : 0) }));
   const t = today();
-  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && (r.ok || r.d < REC_OK_FROM || r.d > t)).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, _sp: r._sp, part: null, asrc: r.asrc || null }));
+  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && !r.pend).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, _sp: r._sp, part: null, asrc: r.asrc || null }));
   const salary = recurringMovements('2100-01-01', false).filter((r) => r.salary && !r.skipped && r._sp === OSP).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: 'Μισθός Χαράς', cat: SALARY_CAT, a: r.a, rec: r.rec, _sp: r._sp, sal: true }));
   // expenses marked «🏢 για το γραφείο» in the shared/personal money (e.g. a phone bill paid by Άλκης for Χαρά)
   const viaShared = viaSharedList();
