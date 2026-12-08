@@ -125,7 +125,7 @@ async function setSeen(k, v) { try { localStorage.setItem(k, v); } catch (_) { /
 /** κρυμμένα μία-μία (✓ σε μία γραμμή) — μέχρι το επόμενο «OK για όλα» */
 const disIds = (k) => new Set(String(getSeen(`${k}_x`) || '').split(',').filter(Boolean));
 const disAdd = (k, id) => setSeen(`${k}_x`, [...disIds(k), id].join(','));
-const icoBtns = (k, id, edit) => `<span class="row" style="gap:4px;flex:none">${edit ? `<button class="btn sm ghost" data-go="${edit}" title="Επεξεργασία" style="width:auto;padding:4px 9px;font-size:15px">✏️</button>` : ''}<button class="btn sm ghost" data-dis="${k}|${esc(id)}" title="Εντάξει" style="width:auto;padding:4px 9px;font-size:15px">✓</button></span>`;
+const icoBtns = (k, id, edit) => `<span class="row" style="gap:4px;flex:none">${edit ? `<button class="btn sm ghost" data-go="${edit}" title="Επεξεργασία" style="width:auto;padding:5px 9px;color:var(--ink);display:inline-flex"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}<button class="btn sm ghost" data-dis="${k}|${esc(id)}" title="Εντάξει" style="width:auto;padding:4px 9px;font-size:15px">✓</button></span>`;
 /** what the other one added or changed since I last looked (after sync) */
 function otherCard() {
   const me = state.user; let seen = 0;

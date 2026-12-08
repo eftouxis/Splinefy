@@ -87,7 +87,8 @@ export function entryView(k) {
       const top = `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${f.id ? 'Επεξεργασία' : k === 'in' ? 'Έσοδο γραφείου' : 'Έξοδο γραφείου'}</h1></div>`;
       const amount = `<input class="amount" name="a" inputmode="decimal" placeholder="0,00 €" value="${esc(f.a)}" autocomplete="off">${calcHtml()}`;
       if (k === 'in') {
-        const svcs = O.services().slice(0, 7);
+        const svcs = [...new Map([...O.priceList().map((x) => [O.svcGroup(x.name), { name: x.name }]), ...O.services().map((x) => [x.name, x])]).values()].slice(0, 9);
+        const pf = O.priceFor(f.cl, f.svc), amt0 = parseAmount(f.a);
         const prevDue = f.cl ? (O.clientPays(f.cl).find((r) => r.id !== f.id && (!f.id || r.d <= f.d))?.due || 0) : 0;
         return `${top}<div class="card">
           <label class="f"><span>Πελάτης</span><span class="ac"><input name="cl" value="${esc(f.cl)}" autocomplete="off" placeholder="Όνομα πελάτη"><span class="ac-list" data-ac hidden></span></span></label>
@@ -96,9 +97,11 @@ export function entryView(k) {
             <label class="f" data-clpart style="margin:0 0 8px;${f.clSrc === 'Συνεργαζόμενος χώρος' ? '' : 'display:none'}"><span>Ποιος χώρος / επιχείρηση σε σύστησε</span>${partPickHtml('clSrcPart', f.clSrcPart || f.part)}</label>
             ${srcWhoHtml(f.clSrc, f.clSrcWho, 'clSrcWho')}
             <div class="grid2"><label class="f" style="margin:0"><span>Κινητό</span><input name="clPhone" inputmode="tel" value="${esc(f.clPhone || '')}"></label><label class="f" style="margin:0"><span>E-mail</span><input name="clEmail" inputmode="email" value="${esc(f.clEmail || '')}"></label></div></div>`}
-          <label class="f"><span>Υπηρεσία</span>${chips('svc', svcs.map((s) => [s.name, s.name]), O.svcGroup(f.svc) === f.svc ? f.svc : '')}
+          <label class="f"><span class="row"><span class="grow">Υπηρεσία</span><button type="button" class="btn sm ghost" data-prices style="padding:2px 8px;width:auto">💶 Τιμές</button></span>${chips('svc', svcs.map((s) => [s.name, s.name]), svcs.some((x) => x.name === f.svc) ? f.svc : '')}
             <input name="svc" value="${esc(f.svc)}" placeholder="ή γράψε (π.χ. πακέτο 4 φορές)" style="margin-top:6px"></label>
           ${amount}
+          ${f.svc && pf ? `<div class="small muted" style="margin:4px 2px 0">${pf.src === 'client' ? `📌 Ειδική τιμή για ${esc(f.cl.trim())}: ${eur(pf.price)}${pf.list != null ? ` · τιμοκατάλογος ${eur(pf.list)}` : ''}` : pf.src === 'list' ? `Τιμή από τον τιμοκατάλογο: ${eur(pf.price)}` : `Συνηθισμένη τιμή: ${eur(pf.price)}`}</div>` : ''}
+          ${f.svc && f.cl.trim() && amt0 && (pf?.src === 'client' || (pf && Math.abs(amt0 - pf.price) > 0.004)) ? `<label class="row small" style="margin:6px 2px 0;gap:8px"><input type="checkbox" data-cpk style="width:auto" ${(f.cpk ?? pf?.src === 'client') ? 'checked' : ''}> 📌 Ειδική τιμή ${eur(amt0)} για ${esc(f.cl.trim())} σε «${esc(O.svcGroup(f.svc))}» (να προτείνεται κάθε φορά)</label>` : ''}
           <label class="f" style="margin-top:10px"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(f.d)}"></label>
           <label class="f"><span>Τρόπος πληρωμής</span>${chips('pay', O.PAYS.map((p) => [p, p]), f.pay)}</label>
           <label class="row" style="margin:0 2px 6px"><input type="checkbox" name="rcpt" style="width:auto" ${f.rcpt ? 'checked' : ''}> 🧾 Με απόδειξη</label>
@@ -137,14 +140,20 @@ export function entryView(k) {
     mount(root, p, ui) {
       const f = st[k]; if (!f) return;
       const read = () => root.querySelectorAll('input[name],select[name]').forEach((el) => { f[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
+      // η τιμή μπαίνει μόνη της από την υπηρεσία (ή την ειδική του πελάτη) — αν δεν έχεις γράψει εσύ άλλο ποσό
+      const autoPrice = () => { const p = O.priceFor(f.cl, f.svc); if (p && (!parseAmount(f.a) || f.aAuto)) { f.a = cm(p.price); f.aAuto = 1; } f.cpk = undefined; };
       root.querySelector('[data-back]').addEventListener('click', () => { st[k] = null; ui.back(); });
       root.querySelectorAll('[data-ch]').forEach((c) => c.addEventListener('click', (e) => {
         const b = e.target.closest('[data-v]'); if (!b) return; read(); const n = c.dataset.ch;
         f[n] = f[n] === b.dataset.v && n !== 'cat' && n !== 'pay' && n !== 'dueK' ? '' : b.dataset.v;
-        if (n === 'svc') { const s = O.services().find((x) => x.name === f.svc); if (s?.price && !parseAmount(f.a)) f.a = cm(s.price); }
+        if (n === 'svc') autoPrice();
         ui.render();
       }));
       const aI = root.querySelector('[name=a]'); bindCalc(root, aI, () => {});
+      aI.addEventListener('input', () => { f.aAuto = 0; });
+      root.querySelector('[name=svc]')?.addEventListener('change', () => { read(); autoPrice(); ui.render(); });
+      root.querySelector('[data-prices]')?.addEventListener('click', () => { read(); pricesSheet(ui); });
+      root.querySelector('[data-cpk]')?.addEventListener('change', (e) => { f.cpk = e.target.checked; });
       const fee = root.querySelector('[data-fee]');
       // the amount typed is the normal price; with the partner discount ticked the client pays less (that is what is saved)
       const pD = O.partner(f.part)?.disc || 0, dC = root.querySelector('[name=dsc]');
@@ -166,7 +175,7 @@ export function entryView(k) {
         const clI = root.querySelector('[name=cl]');
         ac(root, clI, () => O.clients().sort((a, b) => (a.last < b.last ? 1 : -1)).map((c) => ({ v: c.name, s: `${c.n}× · ${c.lastSvc || ''}` })), (v) => {
           read(); const c = O.clients().find((x) => x.name === v);
-          if (c && !f.svc) f.svc = c.lastSvc; if (c && !parseAmount(f.a)) f.a = cm(O.clientPays(v)[0]?.list || c.lastA);
+          if (c && !f.svc) f.svc = c.lastSvc; if (f.svc) autoPrice(); if (c && !parseAmount(f.a)) f.a = cm(O.clientPays(v)[0]?.list || c.lastA);
           const lastP = O.clientPays(v)[0], src = O.clientSource(v); if (!f.part) f.part = lastP?.part || (src?.src === 'Συνεργαζόμενος χώρος' ? src.part : '') || '';
           ui.render();
         });
@@ -208,6 +217,10 @@ export function entryView(k) {
           }
         }
         await store.put(O.OSP, f.id || null, rec);
+        if (k === 'in' && rec.svc && f.cpk !== undefined) {           // 📌 ειδική τιμή πελάτη: κρατιέται (ή σβήνεται) μόνο όταν άλλαξες το κουτάκι
+          const had = O.clientPrice(rec.cl, rec.svc); const want = f.cpk ? (rec.list || rec.a) : null;
+          if (want !== had) await store.put(O.OSP, 'office', { type: 'opref', ...O.cpUpdate(rec.cl, rec.svc, want) });
+        }
         if (k === 'in' && !f.id && (f.clPhone?.trim() || f.clEmail?.trim() || f.clSrc) && !O.clientCard(rec.cl)) await store.put(O.OSP, null, { type: 'ocl', name: rec.cl, phone: f.clPhone?.trim() || null, email: f.clEmail?.trim() || null, src: f.clSrc || null, srcWho: f.clSrc && f.clSrc !== 'Συνεργαζόμενος χώρος' ? f.clSrcWho?.trim() || null : null, srcPart: f.clSrc === 'Συνεργαζόμενος χώρος' ? (await resolvePart(f.clSrcPart, f.clSrcPartN)) || f.part || null : null });
         ui.toast('Καταχωρίστηκε ✓');
         if (again) { const d = f.d; st[k] = { ...blank(k), d, ...(k === 'in' ? { pay: f.pay } : {}) }; ui.render(); } else { st[k] = null; ui.go('#/office'); }
@@ -219,6 +232,25 @@ export function entryView(k) {
   };
 }
 
+/** 💶 τιμοκατάλογος: υπηρεσία → τιμή (η τιμή μπαίνει μόνη της όταν διαλέγεις την υπηρεσία· αλλάζει χειροκίνητα όποτε θες) */
+function pricesSheet(ui) {
+  let list = O.priceList().map((x) => ({ ...x }));
+  if (!list.length) list = O.services().slice(0, 8).map((x) => ({ name: x.name, price: x.price || null }));      // πρώτη φορά: από όσα έχεις ήδη γράψει
+  import('../lessons/ui.js').then(({ sheet: sh }) => sh(`<div class="mid">💶 Τιμές υπηρεσιών</div><div class="small muted">Μπαίνουν μόνες τους όταν διαλέγεις υπηρεσία. Για κάποιον πελάτη με άλλη τιμή, γράψε το ποσό του και τσέκαρε «📌 Ειδική τιμή».</div>
+    <div data-pl style="margin:10px 0"></div>
+    <button class="btn sm" data-add style="width:auto">+ Υπηρεσία</button>
+    <button class="btn primary" data-ok style="margin-top:10px">Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    const grab = () => el.querySelectorAll('[data-row]').forEach((r) => { const i = Number(r.dataset.row); list[i].name = r.querySelector('[name=pn]').value.trim(); list[i].price = parseAmount(r.querySelector('[name=pp]').value); });
+    const draw = () => {
+      el.querySelector('[data-pl]').innerHTML = list.map((x, i) => `<div class="row" data-row="${i}" style="gap:6px;margin:5px 0"><input name="pn" value="${esc(x.name || '')}" placeholder="Υπηρεσία" style="flex:1;min-width:0"><input name="pp" inputmode="decimal" value="${x.price != null ? cm(x.price) : ''}" placeholder="€" style="width:80px;flex:none"><button class="btn sm ghost" data-rm="${i}" style="width:auto;flex:none">✕</button></div>`).join('');
+      el.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { grab(); list.splice(Number(b.dataset.rm), 1); draw(); }; });
+    };
+    draw();
+    el.querySelector('[data-add]').onclick = () => { grab(); list.push({ name: '', price: null }); draw(); el.querySelector('[data-row]:last-child [name=pn]')?.focus(); };
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-ok]').onclick = async () => { grab(); await store.put(O.OSP, 'office', { type: 'opref', prices: list.filter((x) => x.name) }); close(); ui.toast('Οι τιμές αποθηκεύτηκαν ✓'); ui.render(); };
+  }));
+}
 /** add / remove office expense categories (old expenses keep theirs) */
 function ecatsSheet(ui) {
   let list = [...O.ecats()];
