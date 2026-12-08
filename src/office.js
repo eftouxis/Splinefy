@@ -192,6 +192,20 @@ export function clients() {
 /** a client's card by name (also with first/last name the other way round) */
 export function clientCard(name) { const k = norm(name).trim(), rev = k.split(/\s+/).reverse().join(' '); return records('ocl', [OSP]).find((c) => { const n = norm(c.name).trim(); return n === k || n === rev; }) || null; }
 export const clientPays = (name) => { const k = norm(name).trim(); return incomes(true).filter((r) => norm(r.cl || '').trim() === k); };
+/** τιμοκατάλογος: οι υπηρεσίες με την τιμή τους (Χαρά τις ορίζει στο «💶 Τιμές») */
+export const priceList = () => (Array.isArray(pref().prices) ? pref().prices : []);
+const cpKey = (cl, svc) => `${norm(cl || '').trim()}|${svcGroup(svc || '')}`;
+/** ειδική τιμή ενός πελάτη για μια υπηρεσία (αν έχει οριστεί) */
+export const clientPrice = (cl, svc) => (pref().cprices || {})[cpKey(cl, svc)] ?? null;
+export const cpUpdate = (cl, svc, price) => { const m = { ...(pref().cprices || {}) }; const k = cpKey(cl, svc); if (price == null) delete m[k]; else m[k] = price; return { cprices: m }; };
+/** η τιμή που προτείνεται: του πελάτη → του τιμοκαταλόγου → η συνηθισμένη από το ιστορικό */
+export function priceFor(cl, svc) {
+  if (!svc) return null;
+  const c = cl ? clientPrice(cl, svc) : null; const l = priceList().find((x) => svcGroup(x.name) === svcGroup(svc))?.price ?? null;
+  if (c != null) return { price: c, src: 'client', list: l };
+  if (l != null) return { price: l, src: 'list', list: l };
+  const u = services().find((x) => x.name === svcGroup(svc))?.price; return u ? { price: u, src: 'usual', list: null } : null;
+}
 /** most used services (as written) and the usual price of each */
 export function services() {
   const m = new Map();

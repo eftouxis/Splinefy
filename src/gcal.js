@@ -1,6 +1,6 @@
 // Google Calendar (read only): the private lessons in the calendar («Όνομα», «Όνομα - Γ΄ Λυκείου» …) are compared with the
 // lessons of the app; differences (other time, other duration, moved / extra lesson, not in the calendar) become suggestions
-// that Άλκης accepts or ignores. Nothing changes by itself and nothing before «sync from» is touched.
+// — other time / day / duration are applied by themselves; a new lesson or one missing from the calendar is asked. Nothing before «sync from» is touched.
 import * as store from './store.js';
 import * as L from './lessons.js';
 import { today, addDays, norm } from './util.js';

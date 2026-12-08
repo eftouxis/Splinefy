@@ -384,24 +384,34 @@ export function noteSheet(ui, stu, n = null) {
 import * as GC from '../../gcal.js';
 /** εικονίδιο ημερολογίου με τη σημερινή ημερομηνία */
 export const calIcon = () => { const d = new Date(); return `<span style="display:inline-flex;flex-direction:column;width:22px;flex:none;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)"><i style="background:#e05a4f;color:#fff;font:700 6px/8px system-ui;font-style:normal;text-align:center;letter-spacing:.3px">${['ΙΑΝ', 'ΦΕΒ', 'ΜΑΡ', 'ΑΠΡ', 'ΜΑΪ', 'ΙΟΥΝ', 'ΙΟΥΛ', 'ΑΥΓ', 'ΣΕΠ', 'ΟΚΤ', 'ΝΟΕ', 'ΔΕΚ'][d.getMonth()]}</i><i style="color:#222;font:700 12px/14px system-ui;font-style:normal;text-align:center">${d.getDate()}</i></span>`; };
-let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false;
+let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false, gcAuto = [];     // gcAuto: όσα πέρασαν μόνα τους (ώρα, ημέρα, διάρκεια)
 const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημα που δεν υπάρχει στην εφαρμογή', gone: 'δεν είναι στο ημερολόγιο — να διαγραφεί;', move: 'μεταφορά' };
 export function gcalCard() {
   if (!GC.connected()) return '';
   const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="display:flex;align-items:center;gap:8px;min-width:0">${calIcon()}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Συγχρονισμός από ημερολόγιο</span></b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
   if (gcErr) return `<div class="card">${head}<div class="small neg" style="margin-top:6px">${esc(gcErr)}</div></div>`;
-  if (!gcRes) return `<div class="card">${head}</div>`;
-  if (!gcRes.length) return `<div class="card">${head}<div class="small pos" style="margin-top:4px">✓ Όλα ίδια με το ημερολόγιο</div></div>`;
+  const autoTxt = gcAuto.length ? `<details class="small" style="margin-top:6px"><summary class="pos" style="cursor:pointer">✓ ${gcAuto.length} ${gcAuto.length === 1 ? 'αλλαγή πέρασε' : 'αλλαγές πέρασαν'} από το ημερολόγιο</summary>
+    ${gcAuto.map((x) => `<div class="muted" style="padding:2px 0 2px 8px">${esc(L.label(L.student(x.stu)))} · ${x.kind === 'move' ? `${dShort(x.from)} → ${dShort(x.d)} ${esc(x.time)}` : `${dShort(x.d)} · ${x.was && Math.abs(x.was.h - x.h) > 0.01 ? `${hoursTxt(x.was.h)} → <b>${hoursTxt(x.h)}</b> · ` : ''}${esc(x.time)}`}</div>`).join('')}</details>` : '';
+  if (!gcRes) return `<div class="card">${head}${autoTxt}</div>`;
+  if (!gcRes.length) return `<div class="card">${head}${autoTxt || '<div class="small pos" style="margin-top:4px">✓ Όλα ίδια με το ημερολόγιο</div>'}</div>`;
   return `<div class="card" style="border-left:4px solid #4285f4">${head}
     ${gcRes.map((x, i) => `<div class="row small" style="margin-top:8px;gap:6px"><span class="grow"><b>${esc(L.label(L.student(x.stu)))}</b>${x.kind === 'move' ? '' : ' · ' + dShort(x.d)}<br><span class="muted">${KIND_TXT[x.kind]}:</span> ${x.kind === 'move' ? `↔ από ${dShort(x.from)} → <b>${dShort(x.d)} ${esc(x.time)}</b>` : x.kind === 'gone' ? `ήταν ${hoursTxt(x.was.h)}${x.was.time ? ' ' + esc(x.was.time) : ''} → ${x.d >= today() ? 'ακυρώνεται' : 'δεν έγινε'}` : `${x.was ? `${hoursTxt(x.was.h)}${x.was.time ? ' ' + esc(x.was.time) : ''} → ` : ''}<b>${hoursTxt(x.h)} ${esc(x.time)}</b>`}</span>
       <button class="btn sm primary" data-gok="${i}" style="width:auto">✓</button><button class="btn sm ghost" data-gno="${i}" style="width:auto">✕</button></div>`).join('')}
-    ${gcRes.length > 1 ? '<button class="btn sm" data-gall style="margin-top:10px">✓ Όλα</button>' : ''}
+    ${gcRes.length > 1 ? '<button class="btn sm" data-gall style="margin-top:10px">✓ Όλα</button>' : ''}${autoTxt}
 </div>`;
 }
 export function bindGcal(root, ui) {
   const run = async (interactive) => {
     gcBusy = true; gcErr = ''; ui.render();
-    try { if (!GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); } gcRes = await GC.check(); gcAt = Date.now(); }
+    try {
+      if (!GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
+      const all = await GC.check(); gcAt = Date.now();
+      // αλλαγή ώρας, ημέρας ή διάρκειας: περνάει μόνη της (η χρέωση ακολουθεί τη διάρκεια) — ερωτήσεις μόνο για νέο ή χαμένο μάθημα
+      const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move');
+      for (const x of auto) await GC.apply(x);
+      if (auto.length) gcAuto = [...auto, ...gcAuto].slice(0, 20);
+      gcRes = all.filter((x) => !auto.includes(x));
+    }
     catch (e) { gcErr = e.message; }
     gcBusy = false; ui.render();
   };
