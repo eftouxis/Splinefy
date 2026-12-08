@@ -108,7 +108,14 @@ export default {
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
     root.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { viewSel = b.dataset.v; ui.render(); }));
     root.querySelector('[data-seeno]')?.addEventListener('click', async () => { await setSeen(SEEN_O, String(Date.now())); await setSeen(`${SEEN_O}_x`, ''); ui.render(); });
-    root.querySelectorAll('[data-dis]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const v = b.dataset.dis, i = v.indexOf('|'); await disAdd(v.slice(0, i), v.slice(i + 1)); ui.render(); }));
+    root.querySelectorAll('[data-dis]').forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation(); const v = b.dataset.dis, i = v.indexOf('|'); const k = v.slice(0, i), id = v.slice(i + 1);
+      if (k === SEEN) {                // επαναλαμβανόμενο: ✓ = πληρώθηκε σήμερα → η κίνηση παίρνει τη σημερινή ημερομηνία
+        const r = movements().find((x) => x.id === id);
+        if (r && r.rec && r.d < today()) { await store.put(r._sp, id, { type: 'recx', d: today() }); ui.toast(`${r.desc || r.cat}: μπήκε με σημερινή ημερομηνία ✓`); }
+      }
+      await disAdd(k, id); ui.render();
+    }));
     root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.toast(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
