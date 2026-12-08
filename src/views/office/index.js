@@ -3,9 +3,9 @@ import { esc, eur, today, dShort, dFull, MONTHS, MSHORT, parseAmount, norm, addM
 import { officeTasks } from '../chores.js';
 import * as store from '../../store.js';
 import * as O from '../../office.js';
-import * as RO from '../../recops.js';
 import { syncBadge } from '../../main.js';
 import { sheet } from '../lessons/ui.js';
+import { dueCard, bindDue } from '../paydue.js';
 import { entryView, srcWhoHtml, bindSrcWho, srcOptions, partPickHtml, bindPartPick, resolvePart } from './entry.js';
 
 const k0 = (x) => `${Math.round(x || 0).toLocaleString('el-GR')} €`;
@@ -93,13 +93,7 @@ const home = {
           <div class="row"><span class="grow">Μένουν στο γραφείο (κέρδος − μισθός)</span><b class="${z.res < 0 ? 'neg' : 'pos'}">${eur(z.res)}</b></div>
           <div class="row muted"><span class="grow">Ίδιος μήνας πέρσι</span><span>έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}</span></div>
         </div></details></div>
-    ${(() => { const due = O.recDue(); if (!due.length) return '';
-      return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">↻ Πάγια που ήρθαν (${due.length})</b>${due.length > 1 ? '<button class="btn sm" data-rok-all style="width:auto">✓ Όλα</button>' : ''}</div>
-      <div class="small muted" style="margin:2px 0 6px">Μετράνε στα έξοδα του γραφείου όταν πατήσεις ✓ (πληρώθηκε). Το ✓ το περνάει με τη σημερινή ημερομηνία· με το μολύβι αλλάζεις ποσό ή ημερομηνία (μόνο αυτή τη φορά ή και για τα επόμενα).</div>
-      ${due.map((r) => `<div class="row" style="gap:6px;border-top:1px solid var(--line);padding:6px 0"><span class="grow">${esc(r.desc)} <b>${eur(r.a)}</b> <span class="small muted">· ${dShort(r.d)}${r.cat ? ' · ' + esc(r.cat) : ''}</span></span>
-        <button class="btn sm ghost" data-redit="${esc(r.id)}" title="Αλλαγή ποσού / ημερομηνίας" style="width:auto;padding:5px 9px;color:var(--ink);display:inline-flex"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-        <button class="btn sm" data-rok="${esc(r.id)}" title="Πληρώθηκε" style="width:auto;padding:5px 12px">✓</button>
-        <button class="btn sm ghost" data-rskip="${esc(r.id)}" title="Όχι αυτή τη φορά" style="width:auto;padding:5px 9px">✕</button></div>`).join('')}</div>`; })()}
+    ${dueCard(O.recDue(), '🧾 Πάγια για πληρωμή')}
     ${pend.length ? (() => { const tot = pend.reduce((s, r) => s + (r.a || 0), 0);
       return `<div class="card"><div class="row"><b class="grow">🧾 Αποδείξεις για έκδοση (${pend.length})</b><b>${eur(tot)}</b></div>
       <div class="small muted" style="margin:2px 0 6px">Πάτα OK όταν κόψεις την απόδειξη· πάτα τη γραμμή για την πληρωμή.</div>
@@ -116,32 +110,7 @@ const home = {
   mount(root, p, ui) {
     bindCommon(root, ui);
     root.querySelectorAll('[data-rok]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); await store.put(O.OSP, b.dataset.rok, { rpend: null, rdone: today() }); ui.toast('Η απόδειξη βγήκε από την αναμονή ✓'); }));
-    const recPut = (id, f) => { const r = O.recDue().find((x) => x.id === id); return store.put(r?._sp || O.OSP, id, { type: 'recx', ...f }); };
-    // ✓ = πληρώθηκε σήμερα: μπαίνει στα έξοδα με τη σημερινή ημερομηνία (όχι της προγραμματισμένης)
-    const okToday = (r) => recPut(r.id, { ok: 1, ...(r.d < today() ? { d: today() } : {}) });
-    root.querySelectorAll('[data-rok]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const r = O.recDue().find((x) => x.id === b.dataset.rok); if (r) await okToday(r); ui.toast('Μπήκε στα έξοδα σήμερα ✓'); }));
-    root.querySelector('[data-rok-all]')?.addEventListener('click', async () => { for (const r of O.recDue()) await okToday(r); ui.toast('Μπήκαν στα έξοδα ✓'); });
-    root.querySelectorAll('[data-rskip]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); if (!(await ui.confirm('Να μη μετρήσει αυτή τη φορά;', 'Όχι αυτή τη φορά'))) return; await recPut(b.dataset.rskip, { skip: 1 }); }));
-    root.querySelectorAll('[data-redit]').forEach((b) => b.addEventListener('click', (e) => {
-      e.stopPropagation(); const r = O.recDue().find((x) => x.id === b.dataset.redit); if (!r) return;
-      import('../lessons/ui.js').then(({ sheet }) => sheet(`<div class="mid">${esc(r.desc)}</div><div class="small muted" style="margin-bottom:8px">αυτή τη φορά</div>
-        <div class="grid2"><label class="f"><span>Ποσό €</span><input name="ra" inputmode="decimal" value="${String(r.a).replace('.', ',')}"></label><label class="f"><span>Πληρώθηκε στις</span><input type="date" name="rd" value="${r.d < today() ? today() : r.d}"></label></div>
-        <button class="btn primary" data-ok="one" style="width:100%">✓ Μόνο αυτή τη φορά</button>
-        <button class="btn" data-ok="fwd" style="width:100%;margin-top:6px">✓ Και για τα επόμενα (νέο ποσό)</button>
-        <button class="btn ghost" data-no style="width:100%">Άκυρο</button>`, (el, close) => {
-        el.querySelector('[data-no]').onclick = close;
-        el.querySelectorAll('[data-ok]').forEach((btn) => { btn.onclick = async () => {
-          const a = parseAmount(el.querySelector('[name=ra]').value); if (a == null) { ui.toast('Γράψε ποσό'); return; } const d = el.querySelector('[name=rd]').value;
-          const od = r.id.split('@')[1];
-          await recPut(r.id, { a, ok: 1, ...(d && d !== od ? { d } : {}) });
-          if (btn.dataset.ok === 'fwd') {           // τα επόμενα με το νέο ποσό (οι προηγούμενες φορές μένουν όπως ήταν)
-            const def = store.records('rec').find((x) => x.id === r.rec);
-            if (def) { const nx = def.unit === 'd' ? addDays(od, def.every || 1) : addMonths(od, def.every || 1); await RO.fromHere(def, nx, { a, start: nx }); }
-          }
-          close(); ui.toast(btn.dataset.ok === 'fwd' ? 'Μπήκε στα έξοδα · νέο ποσό και για τα επόμενα ✓' : 'Μπήκε στα έξοδα ✓');
-        }; });
-      }));
-    }));
+    bindDue(root, ui, O.recDue);
     root.querySelector('[data-rall]')?.addEventListener('click', async () => { const ids = O.pendingReceipts().map((r) => r.id); if (!(await ui.confirm(`Κόπηκαν και οι ${ids.length} αποδείξεις;`, 'Ναι, όλες'))) return; for (const id of ids) await store.put(O.OSP, id, { rpend: null, rdone: today() }); ui.toast('Έγινε ✓'); });
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
     const fi = root.querySelector('[name=find]'), box = root.querySelector('[data-ac]');
