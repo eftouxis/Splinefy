@@ -195,3 +195,6 @@ details.catgrp[open] > summary .t::after { content: ' ▴'; }
 .dfix-l.empty { color: var(--muted); }
 
 @media (min-width: 900px) and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav.bottom a.on { color: #10161c; } }
+
+svg.chart .s-prev { fill: var(--muted); opacity: .45; } .legend i.s-prev { background: var(--muted); opacity: .45; }
+.cmpt td, .cmpt th { padding: 6px 4px; } .cmpt td.r, .cmpt th.r { text-align: right; white-space: nowrap; } .cmpt .sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
