@@ -44,6 +44,11 @@ function sugCard(act) {
     <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary sm grow" data-sug-ok>✓ Εντάξει</button><button class="btn ghost sm" data-sug-no style="width:auto">Όλα αυτόματα</button></div></div>`;
 }
 
+/** νέα ημέρα του μήνα: ίδιος μήνας με την επόμενη φορά (αν έχει περάσει, ο επόμενος κύκλος) */
+function domStart(nx, dom, every) {
+  const at = (ym) => { const [y, m] = ym.split('-').map(Number); const dim = new Date(y, m, 0).getDate(); return `${ym}-${String(Math.min(dom, dim)).padStart(2, '0')}`; };
+  let d = at(nx.slice(0, 7)); if (d < today()) d = at(addMonths(`${nx.slice(0, 7)}-01`, every).slice(0, 7)); return d;
+}
 /** «Τελειώνει μετά από N φορές»: μετράνε από την πρώτη φορά (και των παλιότερων κομματιών του ίδιου επαναλαμβανόμενου) */
 const firstOf = (cur, f) => (cur ? chain(cur).reduce((m, p) => (p.start && p.start < m ? p.start : m), cur.start || f.start) : f.start) || today();
 function endOf(cur, f, n) {
@@ -104,12 +109,17 @@ const formView = {
     const past = cur && cur.start && cur.start < t;
     const upcoming = cur ? recurringMovements(addMonths(t, 13), 'all').filter((m) => m.rec === cur.id && m.d >= t).slice(0, 4) : [];
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${cur ? esc(cur.name) : 'Νέο επαναλαμβανόμενο'}</h1></div>
-    ${seg('kind', [['Έξοδο', 'Έξοδο'], ['Έσοδο', 'Έσοδο']], f.kind)}
-    <div class="card" style="margin-top:10px">
+    ${cur ? '' : seg('kind', [['Έξοδο', 'Έξοδο'], ['Έσοδο', 'Έσοδο']], f.kind)}
+    <div class="card" style="margin-top:${cur ? 0 : 10}px">
       <label class="f"><span>Όνομα</span><input name="name" value="${esc(f.name)}" placeholder="π.χ. Netflix, Ενοίκιο"></label>
       <div class="grid2"><label class="f"><span>Ποσό</span><input name="a" inputmode="decimal" value="${esc(f.a)}"></label>
       <label class="f"><span>Κατηγορία</span><select name="cat">${categories(f.kind).map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
-      <label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>
+      ${(() => { const mon = cur && (FQ.toRec({ fq: f.fq, cn: f.cn ?? f.fqn, cu: f.cu ?? f.fqu }) || {}).unit === 'm'; const nx = cur ? nextDate(cur) : null;
+        if (!mon || !nx) return `<label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>`;
+        const dom = Number(f.dom || nx.slice(8));
+        return `<div class="grid2"><label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>
+          <label class="f"><span>Ημέρα του μήνα</span><select name="dom">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === dom ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
+          ${dom !== Number(nx.slice(8)) ? `<div class="small muted" style="margin:-6px 2px 10px">Από την επόμενη φορά: <b>${dFull(domStart(nx, dom, cur.every || 1))}</b> και μετά κάθε ${dom} του μήνα (οι προηγούμενες μένουν ίδιες).</div>` : ''}`; })()}
       <label class="f"><span>Τελειώνει</span>${seg('endMode', [['never', 'Ποτέ'], ['n', 'Μετά από … φορές'], ['d', 'Σε ημερομηνία']], f.endMode || 'never', 'fit')}</label>
       ${f.endMode === 'n' ? `<div class="row" style="gap:8px;margin:-4px 0 10px"><input name="endN" inputmode="numeric" value="${esc(f.endN || '')}" placeholder="π.χ. 12" style="width:90px"><span class="small muted grow">${(() => { const n = parseInt(f.endN, 10); const e = n > 0 ? endOf(cur, f, n) : null; return e ? `φορές συνολικά (από ${dFull(firstOf(cur, f))}) · τελευταία <b>${dFull(e)}</b>${e < t ? ' — έχει ήδη τελειώσει' : ''}` : 'φορές συνολικά, μαζί με όσες έγιναν'; })()}</span></div>`
         : f.endMode === 'd' ? `<label class="f" style="margin-top:-4px"><span>Τελευταία φορά έως</span><input type="date" name="end" value="${esc(f.end || '')}"></label>` : ''}
@@ -144,6 +154,7 @@ const formView = {
       if (sg.dataset.seg === 'kind') { f.cat = categories(v)[0] || ''; f.for = v === 'Έσοδο' ? '' : 'Κοινό'; }
       ui.render();
     }));
+    root.querySelector('[name=dom]')?.addEventListener('change', () => { read(); ui.render(); });
     root.querySelector('[name=endN]')?.addEventListener('change', () => { read(); ui.render(); });
     root.querySelector('[data-freq]')?.addEventListener('change', () => { read(); f.cn = f.fqn; f.cu = f.fqu; ui.render(); });
     root.querySelector('[name=fqn]')?.addEventListener('input', (e) => { f.cn = e.target.value; });
@@ -173,6 +184,15 @@ const formView = {
       const money = ['a', 'payer', 'for', 'unit', 'every', 'kind', 'ofc', 'ooff', 'tax'].some((k) => String(cur[k] ?? '') !== String(rec[k] ?? '')) || JSON.stringify(cur.oth || null) !== JSON.stringify(rec.oth || null);
       const freqCh = unit !== (cur.unit || 'm') || Number(every) !== Number(cur.every || 1);
       const nx = nextDate(cur, today());
+      // άλλαξε η ημέρα του μήνα: από την επόμενη φορά και μετά, οι προηγούμενες μένουν (όλες οι άλλες αλλαγές μαζί)
+      if (nx && unit === 'm' && f.dom && Number(f.dom) !== Number(nx.slice(8))) {
+        const ns = domStart(nx, Number(f.dom), every);
+        if (rec.endN && rec.end) { const [y, m] = rec.end.split('-').map(Number); rec.end = `${rec.end.slice(0, 7)}-${String(Math.min(Number(f.dom), new Date(y, m, 0).getDate())).padStart(2, '0')}`; }   // η Ν-οστή φορά στη νέα ημέρα
+        if (cur.start < nx) { await store.put(sp, cur.id, { end: addDays(nx, -1) }); await store.put(target, null, { ...rec, start: ns, end: rec.end && rec.end >= ns ? rec.end : null }); }
+        else if (target !== sp) await store.move(sp, target, { ...cur, ...rec, start: ns }); else await store.put(sp, cur.id, { ...rec, start: ns });
+        if (cur.cat !== rec.cat || cur.name !== rec.name || (cur.pay || null) !== rec.pay) for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { cat: rec.cat, name: rec.name, pay: rec.pay, payFrom: rec.payFrom });
+        f = null; ui.toast(`Από ${dShort(ns)} κάθε ${ns.slice(8).replace(/^0/, '')} του μήνα ✓`); ui.go('#/rec'); return;
+      }
       // the same question as everywhere: «this time» = the next time
       const ans = !money ? 'all' : !nx ? 'all' : await askScope('Αποθήκευση αλλαγής', esc(cur.name), { one: '', fwd: `Από την επόμενη (${dShort(nx)}) και πέρα` });
       if (!ans) return;
