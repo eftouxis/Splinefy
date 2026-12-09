@@ -56,7 +56,8 @@ export function recurringMovements(until = addDays(today(), 60), biz = false) {
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
       out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round(gross * (1 - tx) * 100) / 100 : gross, ...(tx ? { gross, taxA: Math.round(gross * tx * 100) / 100 } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
                  for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null,
-                 man: man || null, pend: man && !ov.ok && d >= mFrom && (ov.d || d) <= t ? 1 : null });
+                 man: man || null, ...(ov.ok && ov._t?.ok ? { _t: { type: ov._t.ok } } : {}),   // ✓: ταξινομείται σαν να γράφτηκε τη στιγμή του ✓
+                 pend: man && !ov.ok && d >= mFrom && (ov.d || d) <= t ? 1 : null });
     }
   }
   return out;
