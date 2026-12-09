@@ -44,6 +44,13 @@ function sugCard(act) {
     <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary sm grow" data-sug-ok>✓ Εντάξει</button><button class="btn ghost sm" data-sug-no style="width:auto">Όλα αυτόματα</button></div></div>`;
 }
 
+/** «Τελειώνει μετά από N φορές»: μετράνε από την πρώτη φορά (και των παλιότερων κομματιών του ίδιου επαναλαμβανόμενου) */
+const firstOf = (cur, f) => (cur ? chain(cur).reduce((m, p) => (p.start && p.start < m ? p.start : m), cur.start || f.start) : f.start) || today();
+function endOf(cur, f, n) {
+  const fr = FQ.toRec({ fq: f.fq, cn: f.cn ?? f.fqn, cu: f.cu ?? f.fqu }) || { unit: 'm', every: 1 }; const { unit, every } = fr; const s = firstOf(cur, f);
+  return unit === 'd' ? addDays(s, (n - 1) * (every || 1)) : addMonths(s, (n - 1) * (every || 1));
+}
+
 const listView = {
   live: true,
   html() {
@@ -91,6 +98,7 @@ const formView = {
     if (!f || f.key !== key) {
       f = cur ? { ...cur, withOth: cur.oth && cur.oth.length ? 1 : 0, key, sp, a: String(cur.a ?? '').replace('.', ','), ...FQ.fromRec(cur.unit, cur.every), from: t }
         : { key, kind: 'Έξοδο', name: '', a: '', cat: 'Πάγια έξοδα', payer: me, for: 'Κοινό', fq: 'm1', start: t, end: '' };
+      f.endMode = cur?.end ? (cur.endN ? 'n' : 'd') : 'never'; f.endN = cur?.endN ? String(cur.endN) : '';
     }
     if (id && !cur) return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Δεν βρέθηκε</h1></div>`;
     const past = cur && cur.start && cur.start < t;
@@ -102,6 +110,9 @@ const formView = {
       <div class="grid2"><label class="f"><span>Ποσό</span><input name="a" inputmode="decimal" value="${esc(f.a)}"></label>
       <label class="f"><span>Κατηγορία</span><select name="cat">${categories(f.kind).map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
       <label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>
+      <label class="f"><span>Τελειώνει</span>${seg('endMode', [['never', 'Ποτέ'], ['n', 'Μετά από … φορές'], ['d', 'Σε ημερομηνία']], f.endMode || 'never', 'fit')}</label>
+      ${f.endMode === 'n' ? `<div class="row" style="gap:8px;margin:-4px 0 10px"><input name="endN" inputmode="numeric" value="${esc(f.endN || '')}" placeholder="π.χ. 12" style="width:90px"><span class="small muted grow">${(() => { const n = parseInt(f.endN, 10); const e = n > 0 ? endOf(cur, f, n) : null; return e ? `φορές συνολικά (από ${dFull(firstOf(cur, f))}) · τελευταία <b>${dFull(e)}</b>${e < t ? ' — έχει ήδη τελειώσει' : ''}` : 'φορές συνολικά, μαζί με όσες έγιναν'; })()}</span></div>`
+        : f.endMode === 'd' ? `<label class="f" style="margin-top:-4px"><span>Τελευταία φορά έως</span><input type="date" name="end" value="${esc(f.end || '')}"></label>` : ''}
       <label class="f"><span>${f.kind === 'Έσοδο' ? 'Τα παίρνει' : 'Πληρώνει'}</span>${seg('payer', [['Άλκης', 'Άλκης'], ['Χαρά', 'Χαρά']], f.payer)}</label>
       ${f.kind === 'Έξοδο' ? forHtml(f, seg)
         : `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || 'Άλκης'], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')}</label>`}
@@ -133,6 +144,7 @@ const formView = {
       if (sg.dataset.seg === 'kind') { f.cat = categories(v)[0] || ''; f.for = v === 'Έσοδο' ? '' : 'Κοινό'; }
       ui.render();
     }));
+    root.querySelector('[name=endN]')?.addEventListener('change', () => { read(); ui.render(); });
     root.querySelector('[data-freq]')?.addEventListener('change', () => { read(); f.cn = f.fqn; f.cu = f.fqu; ui.render(); });
     root.querySelector('[name=fqn]')?.addEventListener('input', (e) => { f.cn = e.target.value; });
     root.querySelector('[name=fqn]')?.addEventListener('change', () => { read(); f.cn = f.fqn; ui.render(); });
@@ -146,6 +158,9 @@ const formView = {
       const fr = FQ.toRec({ fq: f.fq, cn: f.fqn, cu: f.fqu }); if (!fr) { ui.toast('Γράψε κάθε πόσο'); return; }
       const { unit, every } = fr;
       const rec = { type: 'rec', name: f.name.trim(), a, cat: f.cat, kind: f.kind, payer: f.payer, for: f.kind === 'Έσοδο' ? f.for || '' : f.for, unit, every, start: f.start || cur?.start || null, end: f.end || null, oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null, biz: cur?.biz || null, salary: cur?.salary || null, ofc: f.kind === 'Έξοδο' && f.for === 'Χαρά' && f.ofc && f.ofc !== 'false' ? 1 : null };
+      { const n = parseInt(f.endN, 10);
+        if (f.endMode === 'n') { if (!(n > 0)) { ui.toast('Γράψε πόσες φορές'); return; } rec.end = endOf(cur, { ...f, fq: f.fq, cn: f.fqn, cu: f.fqu, start: rec.start }, n); rec.endN = n; }
+        else { rec.endN = null; if (f.endMode !== 'd') rec.end = null; } }
       { const tv = parseAmount(String(f.taxS ?? (f.tax ? f.tax * 100 : '')).replace('%', '')); rec.tax = f.kind === 'Έσοδο' && tv ? tv / 100 : null; }
       if (rec.tax && !store.records('person').some((p) => p.tax)) await store.put('shared', null, { type: 'person', name: 'Εφορία (φόρος ενοικίων)', tax: 1, note: 'ο φόρος που μαζεύεται για την εκκαθάριση' });
       { const pv = f.kind === 'Έξοδο' ? f.pay || (cur?.biz ? 'manual' : 'auto') : null; rec.pay = pv;
@@ -163,7 +178,7 @@ const formView = {
       if (!ans) return;
       if (ans === 'fwd' && cur.start < nx) {          // the earlier times stay: the old part ends the day before, the new one starts at the next time
         await store.put(sp, cur.id, { end: addDays(nx, -1) });
-        await store.put(target, null, { ...rec, start: nx, end: null });
+        await store.put(target, null, { ...rec, start: nx, end: rec.end && rec.end >= nx ? rec.end : null });
       } else {                                            // all (also the past), or nothing happened yet
         if (target !== sp) await store.move(sp, target, { ...cur, ...rec }); else await store.put(sp, cur.id, rec);
         if (ans === 'all') for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { a: rec.a, payer: rec.payer, for: rec.for, oth: rec.oth, ofc: rec.ofc, ooff: rec.ooff, tax: rec.tax, unit, every });
