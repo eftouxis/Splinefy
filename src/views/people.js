@@ -72,6 +72,7 @@ const detail = {
     <div class="card kpi"><div class="label">${Math.abs(b) < 0.005 ? 'Είστε εντάξει' : b > 0 ? 'Σου χρωστάει' : `${g(p, 1)} χρωστάς`}</div><div class="big ${b > 0.005 ? 'pos' : b < -0.005 ? 'neg' : ''}">${eur(Math.abs(b))}</div></div>
     ${es.length > 1 && !p.bill ? `<div class="grid2"><div class="card kpi"><div class="label">📝 Χρέη συνολικά</div><div class="mid">${eur(debtsSum)}</div><div class="small muted">${es.filter((e) => !isPay(e)).length} καταχωρίσεις</div></div>
       <div class="card kpi"><div class="label">💶 Επιστράφηκαν</div><div class="mid">${eur(paysSum)}</div><div class="small muted">${es.filter(isPay).length} πληρωμές</div></div></div>` : ''}
+    ${(() => { const cf = P.cardFuture(id); if (!cf.n) return ''; return `<div class="card small">💳 Έρχονται ακόμα <b>${eur(cf.a)}</b> σε ${cf.n} δόσεις (ως ${dFull(cf.last)})<br>Συνολικά μαζί με αυτές: <b>${eur(cf.a - b)}</b></div>`; })()}
     ${planHtml(p)}
     <div class="small muted" style="margin:2px 4px 6px">💶 Δόθηκαν λεφτά (ξεχρεώνει):</div>
     <div class="grid2 quick" style="margin-bottom:10px"><button class="btn green" data-k="got">${g(p)} μου έδωσε</button><button class="btn" data-k="gave">${g(p, 1)} έδωσα</button></div>
