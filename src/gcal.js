@@ -62,11 +62,14 @@ const startOf = (time) => (String(time || '').match(/(\d{1,2})[:.](\d{2})/) || [
  *  the one without such a name (e.g. a one-off «Κωνσταντίνος Γ Λυκείου» does not steal the regular Κωνσταντίνος). */
 const key = (x) => norm(x).replace(/[^a-z0-9α-ω]+/g, ' ').trim();
 const ckey = (x) => norm(x).replace(/[΄'’`΄.]/g, '').replace(/\s+/g, ' ').trim();   // τίτλος ημερολογίου: η παύλα μετράει («Κ. - Γ΄ Λυκείου» ≠ «Κ. Γ Λυκείου»)
-function studentOf(title, list) {
+function studentOf(title, list, loc = '') {
   const first = String(title || '').split(/\s[-–—|]\s|,|\(/)[0], t = key(first); if (!t) return null;
-  const byCal = list.filter((s) => s.cal && [ckey(title), ckey(first)].includes(ckey(s.cal)));
+  // ίδιος τίτλος σε δύο μαθητές → ξεχωρίζει από την «Τοποθεσία» του γεγονότος (📍 Διεύθυνση του μαθητή)
+  const byAddr = (l) => { const lk = key(loc); if (l.length < 2 || !lk) return l; const m = l.filter((s) => s.addr && lk.includes(key(s.addr))); return m.length ? m : l.filter((s) => !s.addr); };
+  const byCal = byAddr(list.filter((s) => s.cal && [ckey(title), ckey(first)].includes(ckey(s.cal))));
   if (byCal.length === 1) return byCal[0];
   let hit = list.filter((s) => [s.name, s.full, L.label(s)].filter(Boolean).some((n) => key(n) === t));
+  if (hit.length > 1) { const m = byAddr(hit); if (m.length === 1) return m[0]; }
   if (hit.length > 1) { const act = hit.filter((s) => L.isActive(s)); if (act.length) hit = act; }   // ένας παλιός συνονόματος δεν μπερδεύει
   if (hit.length > 1) hit = hit.filter((s) => !s.cal);
   return hit.length === 1 ? hit[0] : null;
@@ -82,7 +85,7 @@ export async function check() {
   const t = today(); const from = [p.from, addDays(t, -3)].sort()[1], to = addDays(t, 14);
   // όχι μόνο οι «ενεργοί»: ένας περιστασιακός μαθητής (χωρίς πρόγραμμα) βρίσκεται κι όταν ξανακάνετε μάθημα μετά από μήνες
   const stus = L.students().filter((s) => !(s.end && s.end < from) && !(s.start && s.start > to));
-  const now = Date.now(); const ev = (await events(cal.id, from, to)).map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);
+  const now = Date.now(); const ev = (await events(cal.id, from, to)).map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);
   const ign = new Set(p.ign || []); const out = [];
   const seenStu = new Set(ev.map((e) => e.stu));
   for (const s of stus) {
