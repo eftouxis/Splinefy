@@ -15,6 +15,8 @@ const mySpace = () => state.spaces.find((s) => s.owner === state.user && s.membe
 export const peopleSpace = () => mySpace()?.id || 'shared';
 export const people = () => records('person').sort((a, b) => a.name.localeCompare(b.name, 'el'));
 export const person = (id) => people().find((p) => p.id === id);
+/** people whose card I also pay with (additional card holder) */
+export const cardPeople = () => people().filter((p) => p.card);
 /** all entries for one person: {d, a(signed), what, src} newest first */
 export function entries(pid) {
   const t = today(); const out = [];
@@ -23,6 +25,8 @@ export function entries(pid) {
     if (isTax && r.taxA && r.d <= t && !r.skipped) out.push({ d: r.d, a: -r.taxA, what: `${r.desc} ${MSH[Number(r.d.slice(5, 7)) - 1]} ${r.d.slice(2, 4)}: φόρος ${Math.round((r.taxA / r.gross) * 100)}% · ${r.for === 'Κοινό' ? 'κοινό' : r.payer}`, tx: r });
     // an expense paid from the credit we have with them (e.g. common charges from the building's credit)
     if (r.cred === pid && r.credA && r.d <= t && !r.skipped) out.push({ d: r.d, a: -r.credA, what: `${r.desc || r.cat} (από το πιστωτικό)`, tx: r });
+    // αγορά με την κάρτα του/της (π.χ. πρόσθετο μέλος): του/της τα χρωστάω· σε δόσεις, κάθε δόση τον μήνα της
+    if (r.via === pid && r.d <= t && !r.skipped) out.push({ d: r.d, a: -(r.a || 0), what: `${r.desc || r.cat} (💳 κάρτα)`, tx: r });
     if (!r.oth || r.d > t || r.skipped) continue;
     for (const o of r.oth) {
       if (o.p !== pid) continue;

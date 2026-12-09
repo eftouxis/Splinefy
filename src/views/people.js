@@ -120,6 +120,7 @@ export function personSheet(ui, p) {
     <label class="f"><span>Σημείωση</span><input name="note" value="${esc(p?.note || '')}"></label>
     <label class="row small" style="margin:0 2px 8px"><input type="checkbox" name="sh" style="width:auto" ${p?._sp === 'shared' ? 'checked' : ''}> <span>👫 Κοινό — το βλέπει και ${store.state.user === 'Χαρά' ? 'ο Άλκης' : 'η Χαρά'}</span></label>
     <label class="row small" style="margin:0 2px 12px"><input type="checkbox" name="bill" style="width:auto" ${p?.bill ? 'checked' : ''}> <span>🧾 Υπόλοιπο από λογαριασμό (π.χ. κοινόχρηστα: γράφεις κάθε φορά το υπόλοιπο που λέει ο λογαριασμός)</span></label>
+    <label class="row small" style="margin:-4px 2px 12px"><input type="checkbox" name="card" style="width:auto" ${p?.card ? 'checked' : ''}> <span>💳 Πληρώνω και με κάρτα του/της (π.χ. πρόσθετο μέλος): οι αγορές γίνονται οφειλή</span></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>${p ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => {
@@ -129,7 +130,7 @@ export function personSheet(ui, p) {
     el.querySelector('[data-ok]').onclick = async () => {
       const name = el.querySelector('[name=name]').value.trim(); if (!name) return;
       const sh = el.querySelector('[name=sh]').checked; const sp = sh ? 'shared' : P.peopleSpace();
-      const fields = { type: 'person', name, note: el.querySelector('[name=note]').value.trim() || null, bill: el.querySelector('[name=bill]').checked ? 1 : null };
+      const fields = { type: 'person', name, note: el.querySelector('[name=note]').value.trim() || null, bill: el.querySelector('[name=bill]').checked ? 1 : null, card: el.querySelector('[name=card]').checked ? 1 : null };
       if (p && p._sp !== sp) {                     // moved between personal and shared: the person and its entries go together
         const nid = await store.put(sp, null, { ...fields, plan: p.plan || null });
         const movs = store.records('pmov').filter((m) => m.p === p.id);
