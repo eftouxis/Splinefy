@@ -252,3 +252,6 @@ async function start() {
   if ('serviceWorker' in navigator && !CONFIG.devServer && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
 }
 start();
+
+// Κινήσεις από το μενού / «Όλες οι κινήσεις»: καθαρή σελίδα (χωρίς την παλιά αναζήτηση). Το «‹ πίσω» από μια κίνηση την κρατάει.
+document.addEventListener('click', (e) => { if (e.target.closest?.('a[href="#/list"]')) window.__listSet?.({ q: '', clear: 1 }); }, true);
