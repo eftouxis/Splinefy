@@ -71,7 +71,7 @@ export function bars(labels, series, keys = [], h = 170) {
       const v = s.values[i] || 0; const yy = y(v), hh = Math.max(0, h - 22 - yy);
       if (hh > 0) g += `<path d="M${x0 + j * (bw + 2)},${h - 22} v${-hh + 3} q0,-3 3,-3 h${bw - 6} q3,0 3,3 v${hh - 3} z" class="${s.cls}"/>`;
     });
-    g += `<rect x="${pad + i * gw}" y="0" width="${gw}" height="${h}" class="hit" ${keys[i] ? `data-k="${esc(keys[i])}"` : ''}><title>${esc(lb)}: ${series.map((s) => `${s.name} ${eur(s.values[i] || 0)}`).join(' · ')}</title></rect>`;
+    g += `<rect x="${pad + i * gw}" y="0" width="${gw}" height="${h}" class="hit" ${keys[i] ? `data-k="${esc(keys[i])}"` : ''}><title>${esc(lb)}: ${series.map((s) => `${s.name} ${s.fmt ? s.fmt(s.values[i] || 0) : eur(s.values[i] || 0)}`).join(' · ')}</title></rect>`;
     if (n <= 13 || i % Math.ceil(n / 12) === 0) g += `<text x="${pad + i * gw + gw / 2}" y="${h - 6}" class="ax" text-anchor="middle">${esc(lb)}</text>`;
   });
   const legend = series.length > 1 ? `<div class="legend">${series.map((s) => `<span><i class="${s.cls}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
