@@ -22,6 +22,7 @@ export const editView = {
       <div class="small muted" data-rate style="margin:-4px 2px 10px"></div>
       <div class="grid2"><label class="f"><span>Ξεκίνησε</span><input type="date" name="start" value="${esc(st?.start || t)}"></label>
       <label class="f"><span>Τελευταίο μάθημα (κενό = ως το τέλος της χρονιάς)</span><input type="date" name="end" value="${esc(st?.end || '')}"></label></div>
+      <label class="f"><span>📅 Όνομα στο ημερολόγιο (αν διαφέρει)</span><input name="cal" value="${esc(st?.cal || '')}" placeholder="όπως το γράφεις στο Google Calendar"></label>
       <label class="f"><span>Σημειώσεις</span><input name="note" value="${esc(st?.note || '')}" placeholder="π.χ. Γ΄ Λυκείου · γονιός: …"></label>
       <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}" placeholder="μαθητής, γονιός, φίλος…"></label>
       <datalist id="refList">${[...new Set([...L.students().filter((x) => x.id !== st?.id).map((x) => x.full || x.name), ...L.students().map((x) => x.ref)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
@@ -58,7 +59,7 @@ export const editView = {
     root.querySelector('[data-save]').addEventListener('click', async () => {
       const full = g('full').replace(/\s+/g, ' '); const name = full.split(' ')[0]; const price = parseAmount(g('price')); const dur = hrs(g('dur'));
       if (!full || !price || !dur) { ui.toast('Ονοματεπώνυμο, τιμή και διάρκεια'); return; }
-      const rec = { type: 'student', name, full, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
+      const rec = { type: 'student', name, full, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
       if (!st) {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
         ui.toast('Προστέθηκε ✓ — βάλε τώρα το πρόγραμμά του'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;

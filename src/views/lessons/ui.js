@@ -407,7 +407,7 @@ export function bindGcal(root, ui) {
       if (!GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
       const all = await GC.check(); gcAt = Date.now();
       // αλλαγή ώρας, ημέρας ή διάρκειας: περνάει μόνη της (η χρέωση ακολουθεί τη διάρκεια) — ερωτήσεις μόνο για νέο ή χαμένο μάθημα
-      const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move');
+      const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move' || (x.kind === 'add' && x.occ));
       for (const x of auto) await GC.apply(x);
       if (auto.length) gcAuto = [...auto, ...gcAuto].slice(0, 20);
       gcRes = all.filter((x) => !auto.includes(x));

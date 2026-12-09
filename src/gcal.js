@@ -57,10 +57,18 @@ async function events(calId, from, to) {
 const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const startOf = (time) => (String(time || '').match(/(\d{1,2})[:.](\d{2})/) || []).slice(1, 3).map((x) => x.padStart(2, '0')).join(':');
-/** which student an event is: «Όνομα», «Όνομα - Γ΄ Λυκείου», «Όνομα - IB» (school periods, breaks etc. match nobody) */
+/** which student an event is: «Όνομα», «Όνομα - Γ΄ Λυκείου», «Όνομα - IB» (school periods, breaks etc. match nobody).
+ *  «Όνομα στο ημερολόγιο» (s.cal) wins: the whole title or its first part. Two students with the same name →
+ *  the one without such a name (e.g. a one-off «Κωνσταντίνος Γ Λυκείου» does not steal the regular Κωνσταντίνος). */
+const key = (x) => norm(x).replace(/[^a-z0-9α-ω]+/g, ' ').trim();
+const ckey = (x) => norm(x).replace(/[΄'’`΄.]/g, '').replace(/\s+/g, ' ').trim();   // τίτλος ημερολογίου: η παύλα μετράει («Κ. - Γ΄ Λυκείου» ≠ «Κ. Γ Λυκείου»)
 function studentOf(title, list) {
-  const t = norm(String(title || '').split(/\s[-–—|]\s|,|\(/)[0]).trim(); if (!t) return null;
-  const hit = list.filter((s) => [s.name, s.full, L.label(s)].filter(Boolean).some((n) => norm(n).trim() === t));
+  const first = String(title || '').split(/\s[-–—|]\s|,|\(/)[0], t = key(first); if (!t) return null;
+  const byCal = list.filter((s) => s.cal && [ckey(title), ckey(first)].includes(ckey(s.cal)));
+  if (byCal.length === 1) return byCal[0];
+  let hit = list.filter((s) => [s.name, s.full, L.label(s)].filter(Boolean).some((n) => key(n) === t));
+  if (hit.length > 1) { const act = hit.filter((s) => L.isActive(s)); if (act.length) hit = act; }   // ένας παλιός συνονόματος δεν μπερδεύει
+  if (hit.length > 1) hit = hit.filter((s) => !s.cal);
   return hit.length === 1 ? hit[0] : null;
 }
 
@@ -72,7 +80,8 @@ export async function check() {
   if (!cal) throw new Error(`δεν βρέθηκε το ημερολόγιο «${p.cal || 'Εργασία'}»`);
   // 3 μέρες πίσω και 2 εβδομάδες μπροστά: οι αλλαγές γίνονται πριν από το μάθημα, όχι μέρες μετά
   const t = today(); const from = [p.from, addDays(t, -3)].sort()[1], to = addDays(t, 14);
-  const stus = L.students().filter((s) => L.isActive(s, t));
+  // όχι μόνο οι «ενεργοί»: ένας περιστασιακός μαθητής (χωρίς πρόγραμμα) βρίσκεται κι όταν ξανακάνετε μάθημα μετά από μήνες
+  const stus = L.students().filter((s) => !(s.end && s.end < from) && !(s.start && s.start > to));
   const now = Date.now(); const ev = (await events(cal.id, from, to)).map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);
   const ign = new Set(p.ign || []); const out = [];
   const seenStu = new Set(ev.map((e) => e.stu));
@@ -80,7 +89,7 @@ export async function check() {
     const mine = ev.filter((e) => e.stu === s.id); const ls = L.lessons({ stu: s.id, from, to, all: true });
     for (const e of mine) {
       const l = ls.find((x) => x.d === e.d);
-      if (!l || !(l.h > 0)) out.push({ stu: s.id, d: e.d, kind: 'add', h: e.h, time: e.time, was: null });
+      if (!l || !(l.h > 0)) out.push({ stu: s.id, d: e.d, kind: 'add', h: e.h, time: e.time, was: null, occ: !L.slots(s.id).length || null });   // occ: χωρίς πρόγραμμα → μπαίνει μόνο του
       else if (Math.abs(l.h - e.h) > 0.01 || startOf(l.time) !== startOf(e.time)) out.push({ stu: s.id, d: e.d, kind: 'time', h: e.h, time: e.time, was: { h: l.h, time: l.time || '' } });
     }
     if (!seenStu.has(s.id)) continue;            // a student who is not in the calendar at all: no «not found» guesses
@@ -107,3 +116,4 @@ export async function apply(x) {
   await store.put(L.LSP, `lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null });
 }
 export async function ignore(x) { const p = pref(); await setPref({ ign: [...(p.ign || []), x.key].slice(-400) }); }
+export { studentOf };   // για δοκιμές
