@@ -9,15 +9,17 @@ import { sheet } from './lessons/ui.js';
 const balPref = () => store.records('pref', [PL.goalSpace()]).find((r) => r.id === 'bal') || { start: store.records('tx').reduce((m, r) => (r.d && r.d < m ? r.d : m), `${new Date().getFullYear()}-01-01`), open: 0 };   // default: from the first movement
 const looksSaving = (t) => /αποταμιευσ|επενδυσ|\betf\b/.test(norm(t));
 function misbooked() {
-  const tx = store.records('tx').filter((r) => r.kind === 'Έξοδο' && !SAVE.has(r.cat) && r.d >= `${new Date().getFullYear() - 1}-01-01` && looksSaving(r.desc) && store.state.data[r._sp]?.recs.has(r.id));
-  const rec = store.records('rec').filter((r) => r.kind === 'Έξοδο' && !SAVE.has(r.cat) && looksSaving(r.name));
+  const tx = store.records('tx').filter((r) => r.kind === 'Έξοδο' && !SAVE.has(r.cat) && r.d >= `${new Date().getFullYear() - 1}-01-01` && looksSaving(r.desc) && !r.svok && store.state.data[r._sp]?.recs.has(r.id));
+  const rec = store.records('rec').filter((r) => r.kind === 'Έξοδο' && !SAVE.has(r.cat) && !r.svok && looksSaving(r.name));
   return { tx, rec, sum: tx.reduce((s, r) => s + (r.a || 0), 0) };
 }
 export function balancesHtml() {
   const mb = misbooked();
-  const fix = mb.tx.length + mb.rec.length ? `<div class="card" style="border-left:4px solid #e0a030"><b>Βρέθηκαν ${mb.tx.length} κινήσεις «Αποταμίευση/Επενδύσεις» (${eur(mb.sum)})${mb.rec.length ? ` και ${mb.rec.length} επαναλαμβανόμενο` : ''} σε κατηγορία που μετράει ως έξοδο.</b>
-      <div class="small muted" style="margin:4px 0 8px">Αν είναι τα λεφτά που βάζεις σε ETF, να γίνουν κατηγορία «Επενδύσεις» (δεν μετράνε στα έξοδα);</div>
-      <button class="btn primary sm" data-fixsave>Ναι, να γίνουν Επενδύσεις</button></div>` : '';
+  const items = [...mb.tx, ...mb.rec], n = items.length;
+  const fix = n ? `<div class="card" style="border-left:4px solid #e0a030"><b>${n === 1 ? 'Αυτό μοιάζει με επένδυση/αποταμίευση' : `Αυτά τα ${n} μοιάζουν με επενδύσεις/αποταμίευση`}, αλλά μετράει${n === 1 ? '' : 'ν'} στα έξοδα:</b>
+      ${items.map((r) => `<div class="row small" style="gap:6px;border-top:1px solid var(--line);padding:6px 0;margin-top:4px"><span class="grow">${esc(r.desc || r.name)} <b>${eur(r.a)}</b> <span class="muted">· ${r.d ? r.d.split('-').reverse().join('/') : 'επαναλαμβανόμενο'} · ${esc(r.cat)}</span></span>
+        <button class="btn sm primary" data-sv-yes="${esc(r._sp)}|${esc(r.id)}" style="width:auto">Επένδυση</button><button class="btn sm ghost" data-sv-no="${esc(r._sp)}|${esc(r.id)}" style="width:auto">Όχι, έξοδο</button></div>`).join('')}
+      <div class="small muted" style="margin-top:4px">Οι επενδύσεις (π.χ. ETF) δεν μετράνε στα έξοδα· είναι λεφτά σου στην άκρη.</div></div>` : '';
   const t = today(); const me = store.state.user; const list = movements(); const d = debt(list); const owe = d.alkisMinusShare;
   const pr = balPref(); const z = totals(list, me, pr.start, t);
   const bal = (pr.open || 0) + z.inc - z.exp;             // investments / savings are still my money: not subtracted
@@ -27,12 +29,9 @@ export function balancesHtml() {
 `;
 }
 export function balancesMount(root, ui) {
-  root.querySelector('[data-fixsave]')?.addEventListener('click', async () => {
-    const mb = misbooked(); const by = new Map();
-    for (const r of [...mb.tx, ...mb.rec]) { if (!by.has(r._sp)) by.set(r._sp, []); by.get(r._sp).push({ id: r.id, set: { cat: 'Επενδύσεις' } }); }
-    for (const [sp, ch] of by) await store.putMany(sp, ch);
-    ui.toast(`${mb.tx.length + mb.rec.length} αλλαγές ✓`);
-  });
+  const svSet = (v, set) => { const [sp, id] = v.split('|'); return store.put(sp, id, set); };
+  root.querySelectorAll('[data-sv-yes]').forEach((b) => b.addEventListener('click', async () => { await svSet(b.dataset.svYes, { cat: 'Επενδύσεις' }); ui.toast('Έγινε Επένδυση ✓'); }));
+  root.querySelectorAll('[data-sv-no]').forEach((b) => b.addEventListener('click', async () => { await svSet(b.dataset.svNo, { svok: 1 }); ui.toast('Μένει έξοδο ✓'); }));
   root.querySelector('[data-bal]')?.addEventListener('click', () => {
     const pr = balPref();
     sheet(`<div class="mid">⚖️ Ισολογισμός</div><div class="small muted">Όλα σου τα έσοδα μείον όλα σου τα έξοδα (το μερίδιό σου) από μια ημερομηνία.</div>
