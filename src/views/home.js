@@ -54,8 +54,8 @@ export default {
     const incs = [...cur.byInc.entries()].filter(([c, v]) => v > 0.004).sort((a, b) => b[1] - a[1]);
     const maxc = cats.length ? cats[0][1] : 1;
     const views = [me, 'Κοινά'];
-    // upcoming recurring (14 days)
-    const up = list.filter((r) => r.rec && !r.skipped && r.d > t && r.d <= addDays(t, 14)).sort((a, b) => (a.d < b.d ? -1 : 1));
+    // upcoming (14 days): recurring + one-off entries with a future date
+    const up = list.filter((r) => !r.skipped && r.d > t && r.d <= addDays(t, 14)).sort((a, b) => (a.d < b.d ? -1 : 1));
     // everything I take part in: I paid, it was for me, shared, «Και οι 2», Φίλιππος (Άλκης keeps his money) — also recurring ones that came today
     const mine = (r) => r.payer === me || r.for === me || r.for === 'Κοινό' || r.payer === 'Και οι 2' || (me === 'Άλκης' && (r.for === 'Φίλιππος' || r.payer === 'Φίλιππος')) || (r.kind === 'Έσοδο' && !r.for && r.payer === me);
     const recent = list.filter((r) => !r.skipped && r.d <= t && mine(r)).sort((a, b) => (a.d === b.d ? (created(b) > created(a) ? 1 : -1) : a.d < b.d ? 1 : -1)).slice(0, 8);
