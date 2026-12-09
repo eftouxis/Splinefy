@@ -50,7 +50,7 @@ export const editView = {
     let paym = st?.pay || 'none';
     root.querySelectorAll('[data-paym] button').forEach((b) => b.addEventListener('click', () => { paym = b.dataset.val; root.querySelectorAll('[data-paym] button').forEach((x) => x.classList.toggle('on', x === b)); }));
     rate(); root.querySelector('[name=price]').addEventListener('input', rate); root.querySelector('[name=dur]').addEventListener('input', rate);
-    if (!st) setTimeout(() => root.querySelector('[name=full]').focus(), 50);
+    if (!st) setTimeout(() => root.querySelector('[name=full]')?.focus(), 50);
     root.querySelector('[data-del]')?.addEventListener('click', async () => {
       const n = L.lessons({ stu: id, to: today() }).length + L.payments(id).length;
       if (!(await ui.confirm(n ? `Ο μαθητής έχει ${n} μαθήματα/πληρωμές. Καλύτερα βάλε ημερομηνία «Σταμάτησε». Να διαγραφεί οριστικά;` : 'Διαγραφή μαθητή;', 'Διαγραφή'))) return;
@@ -63,7 +63,7 @@ export const editView = {
       const rec = { type: 'student', name, full, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
       if (!st) {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
-        ui.toast('Προστέθηκε ✓ — βάλε τώρα το πρόγραμμά του'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
+        ui.toast('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
       }
       const pr = L.priceAt(st);
       if (Math.abs(price - pr.price) > 1e-9 || Math.abs(dur - pr.dur) > 1e-9) {

@@ -36,7 +36,7 @@ export function parseAmount(v) {
   let s = String(v).trim().replace(/\s/g, '').replace(/€/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[+\-*/]+$/, '');
   if (!s) return null;
   if (/^[\d.,+\-*/()]+$/.test(s)) {
-    s = s.replace(/,/g, '.');
+    s = s.replace(/,/g, '.').replace(/(^|[^\d.])0+(?=\d)/g, '$1');   // «1:00» → 1+00/60: τα 00 δεν είναι σωστός αριθμός σε strict mode
     try { const r = Function(`"use strict";return (${s})`)(); if (isFinite(r)) return round2(r); } catch (e) { /* ignore */ }
   }
   return null;
