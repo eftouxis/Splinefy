@@ -10,7 +10,7 @@ import { itemHtml, bindEdit, ICON, created } from './common.js';
 let per = 'm', anc = null; if (per === 'w') per = 'm';     // περίοδος: μέρα / εβδομάδα / μήνας / χρόνος / όλα — και η μέρα που την ορίζει
 let q = '', month = null, shown = 150, rng = null, view = 'mine', catF = null, group = 'day';
 const openCats = new Set();      // ανοιχτές κατηγορίες στην προβολή «ανά κατηγορία»
-window.__listSet = (o) => { if (o.q !== undefined) q = o.q; if (o.month) { month = o.month; per = 'm'; anc = `${o.month}-01`; rng = null; } if (o.from) rng = [o.from, o.to]; if (o.view) view = o.view; catF = o.cat ? { cat: o.cat, kind: o.kind } : null; shown = 150; };
+window.__listSet = (o) => { if (o.clear) rng = null; if (o.q !== undefined) q = o.q; if (o.month) { month = o.month; per = 'm'; anc = `${o.month}-01`; rng = null; } if (o.from) rng = [o.from, o.to]; if (o.view) view = o.view; catF = o.cat ? { cat: o.cat, kind: o.kind } : null; shown = 150; };
 const VIEWS_L = [['mine', 'Τα δικά μου'], ['home', 'Κοινά σπιτιού'], ['phil', 'Φίλιππος'], ['all', 'Όλες']];
 const when = (r) => r.md || r.d;            // salaries count in the month they concern
 
