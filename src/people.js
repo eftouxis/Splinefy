@@ -17,6 +17,8 @@ export const people = () => records('person').sort((a, b) => a.name.localeCompar
 export const person = (id) => people().find((p) => p.id === id);
 /** people whose card I also pay with (additional card holder) */
 export const cardPeople = () => people().filter((p) => p.card);
+/** δόσεις με την κάρτα του/της που δεν έχουν πέσει ακόμα (θα γίνουν χρέος τους επόμενους μήνες) */
+export const cardFuture = (pid) => { const t = today(); const l = records('tx').filter((r) => r.via === pid && r.d > t && !r.skipped); return { n: l.length, a: Math.round(l.reduce((s, r) => s + (r.a || 0), 0) * 100) / 100, last: l.reduce((m, r) => (r.d > m ? r.d : m), '') }; };
 /** all entries for one person: {d, a(signed), what, src} newest first */
 export function entries(pid) {
   const t = today(); const out = [];
