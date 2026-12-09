@@ -45,10 +45,12 @@ function burdenHtml(f) {
   const othParts = oth.map((o) => [P.person(o.p)?.name || '—', o.a != null ? o.a : o.f * amt]);
   const parts = (x.O === 'Φίλιππος' ? [['Φίλιππος', x.N]] : [['Άλκης', x.Q], ['Χαρά', x.S]]).filter(([, v]) => Math.abs(v) > 0.004).concat(othParts);
   const viaP = f.via && f.kind !== 'Έσοδο' ? P.person(f.via) : null;
-  const viaLine = viaP ? `💳 Γίνεται οφειλή σε: <b>${esc(viaP.name)}</b> (στις Οφειλές${(f.inst === true || f.inst === 'on' || f.inst?.n) ? ', κάθε δόση τον μήνα της' : ''})` : '';
+  const instN = (f.inst === true || f.inst === 'on') && amt >= 100 ? Number(f.instn || 12) : f.inst?.n || 0;
+  const viaLine = viaP ? `💳 Γίνεται οφειλή σε: <b>${esc(viaP.name)}</b> (στις Οφειλές${instN ? ', κάθε δόση τον μήνα της' : ''})` : '';
   const lines = [...(credLine ? [credLine] : []), ...(viaLine ? [viaLine] : []), `Επιβαρύνονται από αυτό το έξοδο: ${parts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(' · ') || '—'}`];
   if (x.O === 'Φίλιππος') lines.push('Βγαίνει από τα χρήματα του Φιλίππου (πορτοφόλι του).');
   else { const net = x.P - x.Q; if (Math.abs(net) > 0.004) lines.push(net > 0 ? `→ Η Χαρά χρωστάει στον Άλκη <b>${eur(net)}</b> από αυτό` : `→ Ο Άλκης χρωστάει στη Χαρά <b>${eur(-net)}</b> από αυτό`); }
+  if (instN >= 2 && !f.id) lines.push(`💳 Σε ${instN} δόσεις: τα παραπάνω μοιράζονται ανά μήνα — κάθε μήνα μετράει μόνο η δόση του (${eur(Math.floor(amt * 100 / instN) / 100)})`);
   if (othParts.length) lines.push(r.payer === store.state.user ? `→ ${othParts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(', ')} στα Χρωστούμενα (σου τα χρωστάνε)` : '→ Τα Χρωστούμενα μετράνε μόνο όταν πλήρωσες εσύ.');
   if (parseAmount(f.share) != null && f.for !== 'Κοινό') lines.push('<span class="neg">Το «όχι μισό-μισό» ισχύει μόνο με «Κοινό».</span>');
   return lines.join('<br>');
@@ -264,7 +266,7 @@ export default {
         ${(() => { if (k !== 'Έξοδο' || f.occ) return ''; if (!f.cred && !norm(`${f.desc || ''} ${f.cat || ''}`).includes('κοινοχρηστ')) return ''; const cl = P.credits(f.id, f.cred); if (!cl.length) return '';
           return `<label class="f"><span>💳 Πληρωμή από πιστωτικό</span>${seg('cred', [['', 'Όχι'], ...cl.map((c) => [c.id, `${c.name} · ${eur(c.avail)}`])], f.cred || '')}</label>`; })()}
         ${(() => { if (k !== 'Έξοδο' || f.occ || f.payer !== me) return ''; const cp = P.cardPeople(); if (!cp.length && !f.via) return '';
-          return `<label class="f"><span>💳 Κάρτα</span>${seg('via', [['', 'Δική μου'], ...cp.map((p) => [p.id, `Κάρτα ${p.name}`])], f.via || '', 'fit')}</label>`; })()}
+          return `<div style="margin:-2px 2px 10px">${cp.map((p) => `<label class="row small" style="margin:4px 0"><input type="checkbox" data-via="${esc(p.id)}" style="width:auto" ${f.via === p.id ? 'checked' : ''}> 💳 Με την κάρτα ${esc(p.name)}</label>`).join('')}</div>`; })()}
         ${k === 'Έξοδο' && f.payer === 'Και οι 2' ? `<div class="grid2"><label class="f"><span>Έδωσε ο Άλκης (€)</span><input name="both" inputmode="decimal" value="${esc(f.both)}"></label>
           <label class="f"><span>Έδωσε η Χαρά (€)</span><input name="bothX" inputmode="decimal" value="${esc(f.bothX ?? '')}"></label></div>` : ''}
         ${k === 'Έσοδο' ? `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || me], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')}</label>${f.for === 'Φίλιππος' ? '<div class="small muted" style="margin:-6px 2px 10px">👶 Μπαίνει στα λεφτά του Φιλίππου</div>' : f.for === 'Κοινό' ? `<div class="burden muted" data-incsplit>${parseAmount(f.a) ? `Μοιράζεται: Άλκης <b>${eur(parseAmount(f.a) / 2)}</b> · Χαρά <b>${eur(parseAmount(f.a) / 2)}</b>` : ''}</div>` : ''}` : forHtml(f, seg)}
@@ -347,6 +349,8 @@ export default {
       f = null; ui.toast(`Διαγράφηκαν ${all.length} δόσεις (υπάρχουν στα «Πρόσφατα διαγραμμένα»)`); ui.back();
     });
     root.querySelector('[data-cancel]')?.addEventListener('click', () => { f = null; ui.back(); });
+    root.querySelectorAll('[data-via]').forEach((c) => c.addEventListener('change', () => { read(); f.via = c.checked ? c.dataset.via : ''; ui.render(); }));
+    root.querySelectorAll('[name=inst],[name=instn]').forEach((c) => c.addEventListener('change', () => { read(); ui.render(); }));
     root.querySelector('[data-showkind]')?.addEventListener('click', () => { read(); f.showKind = 1; ui.render(); });
     root.querySelectorAll('[data-seg]').forEach((sg) => sg.addEventListener('click', (e) => {
       const v = e.target.dataset.val; if (v === undefined) return; read();
