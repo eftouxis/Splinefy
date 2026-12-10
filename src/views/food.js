@@ -13,20 +13,21 @@ const shopGet = () => { try { return JSON.parse(localStorage.getItem(shopKey)) |
 // προπονήσεις από το ημερολόγιο (κρατιούνται στη συσκευή, ανανεώνονται όταν υπάρχει σύνδεση Google)
 const ACT = 'food-act';
 const actGet = () => { try { return JSON.parse(localStorage.getItem(ACT)) || { at: 0, list: [] }; } catch { return { at: 0, list: [] }; } };
-const TRAIN = ['crossfit', 'προπόνηση', 'γυμναστήριο', 'gym', 'wod'], OUT = ['πεζοπορ', 'κυκλική', 'βουνό', 'ορειβασ', 'hike', 'τρέξιμο', 'αγώνας'];
+const TRAIN = ['crossfit', 'προπόνηση', 'γυμναστήριο', 'gym', 'wod', 'τρέξιμο', 'δύναμη'], OUT = ['πεζοπορ', 'κυκλική', 'βουνό', 'ορειβασ', 'hike'];
 async function actFetch(P) {
   const t = today(); const mon = addDays(t, -F.dayIdx(t));
   const list = await G.activities(addDays(mon, -1), addDays(mon, 13), [...TRAIN, ...(P?.train || [])], [...OUT, ...(P?.out || [])]);
   try { localStorage.setItem(ACT, JSON.stringify({ at: Date.now(), list })); } catch { /* */ }
 }
 /** τι να φάω πριν/μετά, ανάλογα με την ώρα της προπόνησης */
-function trainTip(a) {
+function trainTip(a, P) {
+  const sh = P?.shake ? ` ${P.shake}` : '';
   if (a.kind === 'out') return 'Μέρα με πολύ περπάτημα: πρόσθεσε περίπου 400–600 kcal. Πάρε μαζί σάντουιτς, 2 μπανάνες, ξηρούς καρπούς και 1,5–2 λίτρα νερό. Το βράδυ, κανονικό γεύμα με πρωτεΐνη.';
   const h = Number((a.from || '12').slice(0, 2));
-  if (h < 9) return 'Πριν: αρκεί νερό (αν θες, 1 κ.γ. μέλι). Μετά: το πρωινό του προγράμματος, μέσα σε 1 ώρα, με πρωτεΐνη.';
-  if (h < 15) return 'Πριν: το πρωινό 2–3 ώρες πριν (αν πεινάς, το δεκατιανό 1 ώρα πριν). Μετά: το μεσημεριανό, όσο πιο σύντομα γίνεται.';
-  if (h < 19) return 'Πριν: το απογευματινό 1–2 ώρες πριν (με υδατάνθρακα). Μετά: το βραδινό, με την πρωτεΐνη του.';
-  return 'Πριν: το απογευματινό περίπου 1,5 ώρα πριν (με υδατάνθρακα). Το κυρίως βραδινό φάε το νωρίτερα, πριν την προπόνηση, ή κράτα το μικρότερο. Μετά: κάτι ελαφρύ με πρωτεΐνη (γιαούρτι ή 2 αυγά).';
+  if (h < 9) return `Πριν: αρκεί νερό (αν θες, 1 κ.γ. μέλι). Μετά: το πρωινό του προγράμματος, μέσα σε 1 ώρα.${sh}`;
+  if (h < 15) return `Πριν: το πρωινό 2–3 ώρες πριν (αν πεινάς, το δεκατιανό 1 ώρα πριν). Μετά: το μεσημεριανό, όσο πιο σύντομα γίνεται.${sh}`;
+  if (h < 19) return `Πριν: το απογευματινό 1–2 ώρες πριν (με υδατάνθρακα). Μετά: το βραδινό.${sh}`;
+  return `Πριν: το απογευματινό περίπου 1,5 ώρα πριν (με υδατάνθρακα). Το κυρίως βραδινό φάε το νωρίτερα, πριν την προπόνηση, ή κράτα το μικρότερο. Μετά: κάτι ελαφρύ με πρωτεΐνη.${sh}`;
 }
 const num = (x, d = 1) => Number(x).toLocaleString('el-GR', { maximumFractionDigits: d });
 
@@ -62,11 +63,14 @@ export default {
     ${(() => { const A = actGet(); const mon = addDays(t, -ti); const on = (i) => A.list.filter((a) => a.d === addDays(mon, i)); const sd = addDays(mon, sel); const acts = on(sel);
       const gc = !!G.pref().client;
       return `<div class="chips" style="margin-bottom:8px;flex-wrap:nowrap;overflow-x:auto">${DS.map((d, i) => `<button class="chip ${i === sel ? 'on' : ''}" data-day="${i}">${d}${on(i).some((a) => a.kind === 'train') ? ' 🏋️' : on(i).length ? ' 🥾' : ''}${i === ti ? ' •' : ''}</button>`).join('')}</div>
-      ${acts.map((a) => `<div class="card" style="border-left:4px solid var(--brand);margin-bottom:8px"><b>${a.kind === 'train' ? '🏋️' : '🥾'} ${esc(a.title)} · ${esc(a.time)}</b><div class="small" style="margin-top:4px">${trainTip(a)}</div></div>`).join('')
+      ${acts.map((a) => `<div class="card" style="border-left:4px solid var(--brand);margin-bottom:8px"><b>${a.kind === 'train' ? '🏋️' : '🥾'} ${esc(a.title)} · ${esc(a.time)}</b><div class="small" style="margin-top:4px">${trainTip(a, P)}</div></div>`).join('')
         || (gc && A.at ? `<div class="small muted" style="margin:0 4px 8px">${sd < t ? '' : 'Χωρίς προπόνηση: ημέρα ξεκούρασης. Αν θες, κράτα λίγο μικρότερη τη μερίδα υδατάνθρακα (ψωμί, πατάτες, ρύζι).'}</div>` : '')}
       ${gc ? `<div class="row small muted" style="margin:-2px 4px 8px;gap:6px"><span class="grow">${A.at ? `📅 Προπονήσεις από το ημερολόγιο · ενημέρωση ${new Date(A.at).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '📅 Δες τις προπονήσεις σου από το ημερολόγιο'}</span><button class="btn sm ghost" data-actsync style="width:auto;padding:3px 9px">🔄</button></div>` : ''}`; })()}
     <div class="row" style="margin:0 4px 6px"><b class="grow">${isToday ? 'Σήμερα · ' : ''}${DN[sel]}</b><span class="small muted">${kc ? `~${num(kc, 0)} kcal` : ''}${pp ? ` · ${pp} g πρωτεΐνη` : ''}${isToday ? ` · ✓ ${nDone}/${day.meals.length}` : ''}</span></div>
     <div class="list">${day.meals.map((m, mi) => mealHtml(m, sel, mi, isToday, done, pr)).join('')}</div>
+    ${isToday && P.water ? (() => { const g = Math.round(P.water * 4), w = F.log(t)?.water || 0; return `<div class="card" style="margin-top:10px"><div class="row"><b class="grow">💧 Νερό σήμερα</b><span class="small ${w >= g ? 'pos' : 'muted'}">${num(w * 0.25, 2)} / ${num(P.water, 1)} λίτρα</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${Array.from({ length: g }, (_, i) => `<button class="btn sm ghost" data-water="${i + 1}" style="width:auto;padding:4px 6px;font-size:18px;${i < w ? '' : 'opacity:.25'}">💧</button>`).join('')}</div>
+      <div class="small muted" style="margin-top:4px">Κάθε σταγόνα = 1 ποτήρι (250 ml)${P.waterTip ? ` · ${esc(P.waterTip)}` : ''}</div></div>`; })() : ''}
     ${P.rules?.length ? `<details class="card" style="margin-top:12px"><summary><b>📋 Κανόνες & συμβουλές</b></summary><ul style="margin:8px 0 0;padding-left:18px">${P.rules.map((r) => `<li style="margin:5px 0">${esc(r)}</li>`).join('')}</ul></details>` : ''}
     ${P.shop?.length ? `<details class="card"><summary><b>🛒 Λίστα αγορών εβδομάδας</b></summary>${P.shop.map((g) => `<div class="small muted" style="margin:10px 0 2px">${esc(g.c)}</div>${g.items.map((x) => `<label class="row small" style="margin:3px 0"><input type="checkbox" data-shop="${esc(x)}" ${shop[x] ? 'checked' : ''} style="width:auto"> <span style="${shop[x] ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(x)}</span></label>`).join('')}`).join('')}
       <button class="btn sm ghost" data-shopclr style="margin-top:8px">Καθάρισμα λίστας</button></details>` : ''}
@@ -82,6 +86,7 @@ export default {
     });
     if (G.pref().client && G.hasToken() && Date.now() - actGet().at > 30 * 60e3) actFetch(P).then(() => ui.render()).catch(() => {});   // σιωπηλά, όταν υπάρχει ήδη σύνδεση
     root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { sel = Number(b.dataset.day); ui.render(); }));
+    root.querySelectorAll('[data-water]').forEach((b) => b.addEventListener('click', async () => { const n = Number(b.dataset.water); const cur = F.log(today())?.water || 0; await F.setWater(today(), cur === n ? n - 1 : n); }));
     root.querySelectorAll('[data-eat]').forEach((c) => c.addEventListener('change', async () => { await F.toggleMeal(today(), c.dataset.eat); }));
     root.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', async () => {
       const [k, v] = b.dataset.rate.split('|'); const was = F.prefs()[k]; await F.rate(k, Number(v));

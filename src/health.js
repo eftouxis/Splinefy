@@ -331,3 +331,19 @@ export async function upload(file, d, title, keep = null) {
   const { P, f } = await dir(); await P.putBin(f, name, file); cache.set(name, file);
   return name;
 }
+
+/** 📤 όλο το ιστορικό ενός προσώπου σε απλό κείμενο (για να το στείλεις σε γιατρό ή στον Claude) */
+export function exportText(c = cur()) {
+  const META = new Set(['id', '_t', '_u', '_m', '_x', '_sp', '_cu', 'type', 'child', 'data', 'blob', 'thumb', 'img']);
+  const fd = (d) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
+  const flds = (r, skip = []) => Object.entries(r).filter(([k, v]) => !META.has(k) && !skip.includes(k) && v != null && v !== '' && !(Array.isArray(v) && !v.length) && typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(' · ');
+  const P = profile(c); const out = [`# Ιστορικό υγείας · ${P.name || ''}`, `Εξαγωγή: ${fd(new Date().toISOString().slice(0, 10))}`, ''];
+  const pf = flds(P, ['name', 'adult']); if (pf) out.push(pf, '');
+  const ev = events(c); if (ev.length) { out.push('## Συμβάντα / παθήσεις'); for (const e of ev) { out.push(`- ${fd(e.d)} · ${e.title || ''}${e.done ? ' (έκλεισε)' : ''}${e.text ? ` — ${e.text}` : ''}`); for (const u of e.ups || []) out.push(`  - ${fd(u.d)}: ${u.text || ''}${u.f ? ` (${u.f})` : ''}`); } out.push(''); }
+  const vs = visits(c); if (vs.length) { out.push('## Επισκέψεις / διαγνώσεις / συνταγές'); for (const v of vs) out.push(`- ${fd(v.d)} · ${flds(v, ['d', 'docs'])}`); out.push(''); }
+  const lb = labs(c); if (lb.length) { out.push('## Εξετάσεις'); for (const l of lb) { out.push(`### ${fd(l.d)}${l.lab ? ` · ${l.lab}` : ''}${l.title ? ` · ${l.title}` : ''}`); for (const r of l.rows || []) { const f = flag(r); out.push(`- ${aName(r[0])}: ${r[1]} ${r[2] || ''}${r[3] && r[3] !== '!' ? ` (ΤΑ ${r[3]})` : ''}${f === 'hi' ? ' ↑' : f === 'lo' ? ' ↓' : ''}`); } } out.push(''); }
+  const vc = vaccines(c); if (vc.length) { out.push('## Εμβόλια'); for (const v of vc) out.push(`- ${flds(v)}`); out.push(''); }
+  const lg = logs(c).filter((x) => ['med', 'sym', 'visit', 'exam', 'note', 'vacc'].includes(x.k)).slice(0, 80); if (lg.length) { out.push('## Ημερολόγιο (πρόσφατα)'); for (const x of lg) out.push(`- ${fd(x.t?.slice(0, 10))} ${LOGK[x.k]?.[1] || x.k}: ${flds(x, ['t', 'k'])}`); out.push(''); }
+  const dc = docs(c); if (dc.length) { out.push('## Έγγραφα'); for (const d of dc) out.push(`- ${fd(d.d)} · ${d.title || d.file || ''}`); }
+  return out.join('\n');
+}
