@@ -120,3 +120,20 @@ export async function apply(x) {
 }
 export async function ignore(x) { const p = pref(); await setPref({ ign: [...(p.ign || []), x.key].slice(-400) }); }
 export { studentOf };   // για δοκιμές
+
+/** 🥗 Διατροφή: προπονήσεις και εξορμήσεις από το κύριο ημερολόγιο (λέξεις στον τίτλο). Επιστρέφει [{d, time, from, to, title, kind:'train'|'out'}] */
+export async function activities(from, to, train = [], out = []) {
+  if (!hasToken()) throw new Error('χρειάζεται σύνδεση Google');
+  const cals = await calendars(); const cal = cals.find((c) => c.primary); if (!cal) return [];
+  let items = [], page = '';
+  do {
+    const q = new URLSearchParams({ timeMin: new Date(from + 'T00:00:00').toISOString(), timeMax: new Date(to + 'T23:59:59').toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250', ...(page ? { pageToken: page } : {}) });
+    const j = await g(`/calendars/${encodeURIComponent(cal.id)}/events?${q}`); items = items.concat(j.items || []); page = j.nextPageToken || '';
+  } while (page);
+  const has = (t, l) => l.some((k) => k && norm(t).includes(norm(k)));
+  return items.filter((e) => e.status !== 'cancelled').map((e) => {
+    const t = e.summary || ''; const kind = has(t, train) ? 'train' : has(t, out) ? 'out' : null; if (!kind) return null;
+    if (e.start?.dateTime) { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); return { d: ymd(a), from: hm(a), to: hm(b), time: `${hm(a)}–${hm(b)}`, title: t, kind }; }
+    return { d: e.start?.date, from: null, to: null, time: 'όλη μέρα', title: t, kind };
+  }).filter(Boolean);
+}
