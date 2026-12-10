@@ -118,7 +118,11 @@ export function reminders(carId) {
     }
     const next = c.sort()[0] || null;
     const days = next ? Math.round((new Date(next) - new Date(t)) / 864e5) : null;
-    return { ...r, next, kmLeft, days, status: !next ? '' : days < 0 ? 'late' : days <= 30 ? 'soon' : 'ok' };
+    // τα km μετράνε και μόνα τους: πέρασαν → «έπρεπε», λιγότερα από 10% (ή 300 km) → «σύντομα», ακόμα κι αν δεν βγαίνει ημερομηνία
+    const kmSt = kmLeft == null ? '' : kmLeft <= 0 ? 'late' : kmLeft <= Math.max(r.km * 0.1, Math.min(300, r.km * 0.2)) ? 'soon' : 'ok';
+    const dSt = !next ? '' : days < 0 ? 'late' : days <= 30 ? 'soon' : 'ok';
+    const rank = { late: 3, soon: 2, ok: 1, '': 0 }; const status = rank[kmSt] > rank[dSt] ? kmSt : dSt;
+    return { ...r, next, kmLeft, days, status };
   }).sort((a, b) => (a.next || '9') < (b.next || '9') ? -1 : 1);
   void s;
 }
