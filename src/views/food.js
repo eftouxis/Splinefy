@@ -1,5 +1,6 @@
 // #/food — 🥗 Διατροφή: σήμερα, εβδομάδα, λίστα αγορών, κανόνες, βάρος
 import { esc, today, dFull, parseAmount } from '../util.js';
+import { sheet } from './lessons/ui.js';
 import * as F from '../food.js';
 import * as G from '../gcal.js';
 import { addDays } from '../util.js';
@@ -22,8 +23,8 @@ async function actFetch(P) {
 function trainTip(a) {
   if (a.kind === 'out') return 'Μέρα με πολύ περπάτημα: πρόσθεσε περίπου 400–600 kcal. Πάρε μαζί σάντουιτς, 2 μπανάνες, ξηρούς καρπούς και 1,5–2 λίτρα νερό. Το βράδυ, κανονικό γεύμα με πρωτεΐνη.';
   const h = Number((a.from || '12').slice(0, 2));
-  if (h < 9) return 'Πριν: κάτι μικρό 30–45′ πριν (μπανάνα ή 1 φέτα ψωμί με μέλι) και νερό. Μετά: το πρωινό του προγράμματος, μέσα σε 1 ώρα.';
-  if (h < 15) return 'Πριν: το πρωινό 2–3 ώρες πριν, ή το δεκατιανό 1 ώρα πριν. Μετά: το μεσημεριανό, όσο πιο σύντομα γίνεται.';
+  if (h < 9) return 'Πριν: αρκεί νερό (αν θες, 1 κ.γ. μέλι). Μετά: το πρωινό του προγράμματος, μέσα σε 1 ώρα, με πρωτεΐνη.';
+  if (h < 15) return 'Πριν: το πρωινό 2–3 ώρες πριν (αν πεινάς, το δεκατιανό 1 ώρα πριν). Μετά: το μεσημεριανό, όσο πιο σύντομα γίνεται.';
   if (h < 19) return 'Πριν: το απογευματινό 1–2 ώρες πριν (με υδατάνθρακα). Μετά: το βραδινό, με την πρωτεΐνη του.';
   return 'Πριν: το απογευματινό περίπου 1,5 ώρα πριν (με υδατάνθρακα). Το κυρίως βραδινό φάε το νωρίτερα, πριν την προπόνηση, ή κράτα το μικρότερο. Μετά: κάτι ελαφρύ με πρωτεΐνη (γιαούρτι ή 2 αυγά).';
 }
@@ -42,7 +43,7 @@ function mealHtml(m, di, mi, isToday, done, pr) {
     ${isToday ? `<input type="checkbox" data-eat="${mi}" ${done[mi] ? 'checked' : ''} style="width:22px;height:22px;margin-top:2px;flex:none">` : ''}
     <div class="grow"><div class="t">${esc(m.k)}${m.fe ? ' <span title="Πλούσιο σε σίδηρο">🩸</span>' : ''} ${m.kcal ? `<span class="small muted">· ~${m.kcal} kcal${m.p ? ` · ${m.p} g πρωτ.` : ''}</span>` : ''}</div>
       <div class="s" style="white-space:normal;${done[mi] && isToday ? 'opacity:.55;text-decoration:line-through' : ''}">${esc(m.t)}</div>
-      ${m.tip ? `<div class="small muted" style="margin-top:2px">💡 ${esc(m.tip)}</div>` : ''}</div>
+      ${m.tip ? `<div class="small muted" style="margin-top:2px">💡 ${esc(m.tip)}</div>` : ''}${r === -1 && F.notes()[key] ? `<div class="small neg" style="margin-top:2px">👎 «${esc(F.notes()[key])}»</div>` : ''}</div>
     <div style="display:flex;flex-direction:column;gap:2px;flex:none"><button class="btn sm ghost" data-rate="${key}|1" style="width:auto;padding:2px 6px;${r === 1 ? '' : 'opacity:.35'}">👍</button><button class="btn sm ghost" data-rate="${key}|-1" style="width:auto;padding:2px 6px;${r === -1 ? '' : 'opacity:.35'}">👎</button></div></div>`;
 }
 
@@ -70,7 +71,7 @@ export default {
     ${P.shop?.length ? `<details class="card"><summary><b>🛒 Λίστα αγορών εβδομάδας</b></summary>${P.shop.map((g) => `<div class="small muted" style="margin:10px 0 2px">${esc(g.c)}</div>${g.items.map((x) => `<label class="row small" style="margin:3px 0"><input type="checkbox" data-shop="${esc(x)}" ${shop[x] ? 'checked' : ''} style="width:auto"> <span style="${shop[x] ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(x)}</span></label>`).join('')}`).join('')}
       <button class="btn sm ghost" data-shopclr style="margin-top:8px">Καθάρισμα λίστας</button></details>` : ''}
     ${weightCard()}
-    <div class="small muted" style="margin:10px 4px">Με 👍/👎 σημειώνεις τι σου αρέσει και τι όχι, για να βελτιωθεί το πρόγραμμα.${P.ver ? ` · Πρόγραμμα: ${esc(P.ver)}` : ''}</div>`;
+    <div class="row" style="margin:10px 4px;gap:8px"><span class="small muted grow">Με 👍/👎 σημειώνεις τι σου αρέσει και τι όχι.${P.ver ? ` · Πρόγραμμα: ${esc(P.ver)}` : ''}</span><button class="btn sm" data-fbexp style="width:auto">📤 Στείλε σχόλια</button></div>`;
   },
   mount(root, p, ui) {
     root.querySelector('[data-back]')?.addEventListener('click', () => ui.go('#/apps'));
@@ -82,7 +83,19 @@ export default {
     if (G.pref().client && G.hasToken() && Date.now() - actGet().at > 30 * 60e3) actFetch(P).then(() => ui.render()).catch(() => {});   // σιωπηλά, όταν υπάρχει ήδη σύνδεση
     root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { sel = Number(b.dataset.day); ui.render(); }));
     root.querySelectorAll('[data-eat]').forEach((c) => c.addEventListener('change', async () => { await F.toggleMeal(today(), c.dataset.eat); }));
-    root.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', async () => { const [k, v] = b.dataset.rate.split('|'); await F.rate(k, Number(v)); }));
+    root.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', async () => {
+      const [k, v] = b.dataset.rate.split('|'); const was = F.prefs()[k]; await F.rate(k, Number(v));
+      if (v === '-1' && was !== -1) sheet(`<div class="mid">👎 Τι δεν σου αρέσει;</div><input name="why" placeholder="π.χ. δεν τρώω μύδια · πολύ φαγητό · θέλει πολύ μαγείρεμα" style="margin-top:8px"><button class="btn primary" data-ok style="width:100%;margin-top:8px">OK</button><button class="btn ghost" data-no style="width:100%">Χωρίς σχόλιο</button>`, (el, close) => {
+        el.querySelector('[data-no]').onclick = close; el.querySelector('[name=why]').focus();
+        el.querySelector('[data-ok]').onclick = async () => { const w = el.querySelector('[name=why]').value.trim(); if (w) await F.note(k, w); close(); };
+      });
+    }));
+    root.querySelector('[data-fbexp]')?.addEventListener('click', async () => {
+      const P2 = F.plan(); const pr = F.prefs(); const nt = F.notes(); const lines = [];
+      for (const [k, v] of Object.entries(pr)) { if (!v) continue; const [di, mi] = k.split('-').map(Number); const m = P2?.days?.[di]?.meals?.[mi]; if (!m) continue; lines.push(`${v > 0 ? '👍' : '👎'} ${DN[di]} · ${m.k}: ${m.t}${nt[k] ? ` — «${nt[k]}»` : ''}`); }
+      const txt = `Διατροφή — σχόλια (πρόγραμμα ${P2?.ver || ''}):\n${lines.join('\n') || '(κανένα ακόμα)'}`;
+      try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); ui.toast('Αντιγράφηκε ✓ — στείλ’ το στον Claude'); } } catch { try { await navigator.clipboard.writeText(txt); ui.toast('Αντιγράφηκε ✓'); } catch { /* */ } }
+    });
     root.querySelectorAll('[data-shop]').forEach((c) => c.addEventListener('change', () => { const s = shopGet(); s[c.dataset.shop] = c.checked ? 1 : 0; try { localStorage.setItem(shopKey, JSON.stringify(s)); } catch { /* */ } ui.render(); }));
     root.querySelector('[data-shopclr]')?.addEventListener('click', () => { try { localStorage.removeItem(shopKey); } catch { /* */ } ui.render(); });
     root.querySelector('[data-wsave]')?.addEventListener('click', async () => {

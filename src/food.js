@@ -18,3 +18,5 @@ export async function rate(key, v) { const r = rec('fpref')[0]; const cur = r?.v
 export const weights = () => rec('fweight').filter((r) => r.w > 0).sort((a, b) => (a.d < b.d ? -1 : 1));
 export async function addWeight(d, w, fat = null) { return store.put(me(), `fw-${d}`, { type: 'fweight', d, w, fat }); }
 export async function delWeight(id) { return store.del(me(), id); }
+export const notes = () => rec('fpref')[0]?.n || {};
+export async function note(key, t) { const r = rec('fpref')[0]; return store.put(me(), r?.id || 'fpref', { type: 'fpref', n: { ...(r?.n || {}), [key]: t } }); }
