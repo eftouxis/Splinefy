@@ -89,6 +89,8 @@ function targetSpace(x) {
   if (parseAmount(x.both) != null || parseAmount(x.share) != null) return 'shared';
   return personal.id;
 }
+/** κατηγορία με «Ποιο όχημα» (σέρβις/επισκευή): αυτοκίνητο, ή δίτροχα όταν υπάρχει δίτροχο */
+const vehCat = (f) => f.cat === 'Αυτοκίνητο' || (f.cat === 'Δίτροχα' && K.cars().some(K.twoWheel));
 const ftOf = (f) => (f.touched?.ft && f.ft ? f.ft : K.fuelFromText(f.desc, f.car));
 /** suggestions under «Περιγραφή» while typing (most used first) */
 let AC = { v: -1, list: [] };
@@ -312,10 +314,10 @@ export default {
       })() : ''}
       ${f.id && f.inst && f.inst.n ? `<div class="note" style="margin-bottom:10px">💳 Δόση ${f.inst.i}/${f.inst.n} · σύνολο ${eur(f.inst.total)}
         <button type="button" class="btn sm ghost red" data-instdel style="margin-left:6px">Διαγραφή όλων των δόσεων</button></div>` : ''}
-      ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && f.cat !== 'Αυτοκίνητο') ? 'open' : ''}><summary>Περισσότερα ▾</summary>
+      ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && !vehCat(f)) ? 'open' : ''}><summary>Περισσότερα ▾</summary>
         ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό αλλά όχι μισό-μισό: πόσα είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'} (€)</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισό-μισό">
             <div class="small muted" style="margin:4px 2px 0">Π.χ. λογαριασμός 46,73 € όπου τα 10 € είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'}: γράψε 10 — τα υπόλοιπα χρεώνονται ${me === 'Άλκης' ? 'στη Χαρά' : 'στον Άλκη'}.</div></label>` : ''}
-        ${k === 'Έξοδο' && f.cat === 'Αυτοκίνητο' && K.cars().length && !K.isFuelText(f.desc) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
+        ${k === 'Έξοδο' && vehCat(f) && K.cars().length && !K.isFuelText(f.desc) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
         ${k === 'Έξοδο' && !(f.trip || T.tripOn(f.d || today()) || f.showTrip) ? '<button type="button" class="btn sm ghost" data-showtrip style="margin-bottom:8px">✈️ Σε ταξίδι…</button>' : ''}
         ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι (για να μετράει στα έξοδα του ταξιδιού)</span>
           ${tripPicks.length ? `<div class="chips" data-trips style="margin-bottom:6px">${tripPicks.map((t) => `<button type="button" class="chip ${t === f.trip ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}${f.trip ? '<button type="button" class="chip" data-t="">Κανένα</button>' : ''}</div>` : ''}
@@ -368,20 +370,24 @@ export default {
     root.querySelector('[data-hvgo]')?.addEventListener('click', () => { const hl = hlogOf(f.hv); if (hl) H.setCur(H.childOf(hl)); });
     const desc = root.querySelector('[name=desc]');
     bindAc(root, desc, f.kind);
+    // η περιγραφή ξαναχτίζει τη φόρμα όταν φεύγεις από αυτήν: κράτα το πεδίο που πάτησες (αλλιώς χάνεται ό,τι γράφεις εκεί)
+    let nextField = null;
+    root.addEventListener('pointerdown', (e) => { nextField = e.target.closest?.('input[name],textarea[name],select[name]')?.name || null; }, true);
+    const rerender = () => { const n = nextField; nextField = null; ui.render(); if (n && n !== 'desc') setTimeout(() => { const el = document.querySelector(`[name="${n}"]`); if (el && document.activeElement !== el) { el.focus(); if (el.setSelectionRange && el.type !== 'number') { const L = el.value.length; try { el.setSelectionRange(L, L); } catch { /* */ } } } }, 0); };
     desc?.addEventListener('change', () => {
       read();
       if (f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' && !f.stu && LS.hasLessons()) {
         const n = norm(f.desc).trim(); const hit = LS.students().filter((s) => n && (norm(s.full) === n || norm(s.name) === n || (norm(s.full || '').startsWith(n) && n.length > 3)));
         const act = hit.filter((s) => LS.isActive(s)); const one = act.length === 1 ? act[0] : hit.length === 1 ? hit[0] : null;
-        if (one) { f.stu = one.id; f.desc = one.full || one.name; if (!parseAmount(f.a)) { const b = LS.balance(one.id); f.a = String(b > 0.005 ? b : LS.priceAt(one).price || '').replace('.', ','); } ui.render(); return; }
+        if (one) { f.stu = one.id; f.desc = one.full || one.name; if (!parseAmount(f.a)) { const b = LS.balance(one.id); f.a = String(b > 0.005 ? b : LS.priceAt(one).price || '').replace('.', ','); } rerender(); return; }
       }
       const m = memory().get(norm(f.desc)) || store.records('rec').find((x) => norm(x.name).trim() === norm(f.desc).trim() && x.kind === f.kind);
-      if (!m) { if (!f.id) f.bill = billType(f.desc) || ''; ui.render(); return; }
+      if (!m) { if (!f.id) f.bill = billType(f.desc) || ''; rerender(); return; }
       if (!f.touched.cat && m.kind === f.kind && m.cat) f.cat = m.cat;
       if (!f.touched.for && m.kind === f.kind) f.for = m.for ?? f.for;
       if (!f.touched.for && m.kind === f.kind && f.kind === 'Έξοδο' && m.oth && m.oth.length) { f.oth = m.oth.map((o) => ({ ...o })); f.withOth = 1; }
       if (!f.bill) f.bill = billType(f.desc);
-      ui.render(); if (!parseAmount(f.a)) root.querySelector('[name=a]')?.focus();     // στο ποσό μόνο αν λείπει
+      rerender(); if (!parseAmount(f.a)) root.querySelector('[name=a]')?.focus();     // στο ποσό μόνο αν λείπει
     });
     root.querySelector('[name=cat]')?.addEventListener('change', () => { f.touched.cat = 1; read(); ui.render(); });
     root.querySelector('[data-car]')?.addEventListener('click', (e) => {
@@ -477,7 +483,7 @@ export default {
         return;
       }
       if (f.kind !== 'Μεταφορά' && !f.cat) { ui.toast('Διάλεξε κατηγορία'); return; }
-      if (f.kind === 'Έξοδο' && f.cat === 'Αυτοκίνητο' && K.cars().length && !K.isFuelText(f.desc) && !f.car) { ui.toast('Διάλεξε αυτοκίνητο'); return; }
+      if (f.kind === 'Έξοδο' && vehCat(f) && K.cars().length && !K.isFuelText(f.desc) && !f.car) { ui.toast('Διάλεξε όχημα'); return; }
       { const kmv = f.car ? parseAmount(String(f.km ?? '').replace(/\./g, '')) : null; const pr = kmv ? K.kmProblem(f.car, f.d, kmv, f.id) : ''; if (pr) { ui.toast(pr, 5000); return; } }
       if (f.payer === 'Και οι 2') {
         const al = parseAmount(f.both), ch = parseAmount(f.bothX);
@@ -499,7 +505,7 @@ export default {
         bill: f.bill || billType(f.desc) || null, period: f.period || (/κοινοχρ/.test(norm(f.bill || billType(f.desc) || '')) ? monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, -1).slice(0, 7)) : null), cons: parseAmount(f.cons), heat: parseAmount(String(f.heat ?? '')), fix: parseAmount(String(f.fix ?? '')),
         stu: f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' ? f.stu || null : null, md: null, ...(f.id && f.inst && typeof f.inst === 'object' ? { inst: f.inst } : {}),
         extra: f.kind === 'Έσοδο' && f.cat === 'Μισθός' && (f.extra === true || f.extra === 'on') ? true : null,
-        car: f.kind === 'Έξοδο' && f.car && (K.isFuelText(f.desc) || f.cat === 'Αυτοκίνητο') ? f.car : null,
+        car: f.kind === 'Έξοδο' && f.car && (K.isFuelText(f.desc) || vehCat(f)) ? f.car : null,
         km: f.car && K.isFuelText(f.desc) ? parseAmount(String(f.km ?? '').replace(/\./g, '')) : null, q: f.car && K.isFuelText(f.desc) ? parseAmount(f.q) : null,
         ft: f.car && f.cat !== 'Αυτοκίνητο' && K.isFuelText(f.desc) ? ftOf(f) : null,
         oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null,
