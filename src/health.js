@@ -4,6 +4,7 @@
 import * as store from './store.js';
 import { provider } from './sync.js';
 import { parseISO, today } from './util.js';
+import * as FD from './food.js';
 
 export const SP = 'shared';
 // όλα τα προφίλ (παιδιά και ενήλικες) στον κοινό χώρο — τα βλέπετε και οι δύο. SPS: διαβάζει και τον προσωπικό, για όσα είχαν μπει εκεί πριν
@@ -344,6 +345,25 @@ export function exportText(c = cur()) {
   const lb = labs(c); if (lb.length) { out.push('## Εξετάσεις'); for (const l of lb) { out.push(`### ${fd(l.d)}${l.lab ? ` · ${l.lab}` : ''}${l.title ? ` · ${l.title}` : ''}`); for (const r of l.rows || []) { const f = flag(r); out.push(`- ${aName(r[0])}: ${r[1]} ${r[2] || ''}${r[3] && r[3] !== '!' ? ` (ΤΑ ${r[3]})` : ''}${f === 'hi' ? ' ↑' : f === 'lo' ? ' ↓' : ''}`); } } out.push(''); }
   const vc = vaccines(c); if (vc.length) { out.push('## Εμβόλια'); for (const v of vc) out.push(`- ${flds(v)}`); out.push(''); }
   const lg = logs(c).filter((x) => ['med', 'sym', 'visit', 'exam', 'note', 'vacc'].includes(x.k)).slice(0, 80); if (lg.length) { out.push('## Ημερολόγιο (πρόσφατα)'); for (const x of lg) out.push(`- ${fd(x.t?.slice(0, 10))} ${LOGK[x.k]?.[1] || x.k}: ${flds(x, ['t', 'k'])}`); out.push(''); }
+  // μετρήσεις σώματος από τη Διατροφή (μόνο για το δικό σου προφίλ: είναι στον προσωπικό σου χώρο)
+  if (P.adult && firstName(P) === store.state.user) { const ws = FD.weights(); if (ws.length) { out.push('## Μετρήσεις σώματος'); for (const w of ws) out.push(`- ${fd(w.d)} · ${FD.measTxt(w)}${w.src ? ` · ${w.src}` : ''}${w.note ? ` · ${w.note}` : ''}`); out.push(''); } }
   const dc = docs(c); if (dc.length) { out.push('## Έγγραφα'); for (const d of dc) out.push(`- ${fd(d.d)} · ${d.title || d.file || ''}`); }
   return out.join('\n');
+}
+
+/** το κείμενο της εξαγωγής ως απλή σελίδα HTML (για εκτύπωση / αποθήκευση ως PDF) */
+export function exportHtml(c = cur()) {
+  const e = (x) => String(x).replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
+  const body = exportText(c).split('\n').map((l) => {
+    if (l.startsWith('### ')) return `<h3>${e(l.slice(4))}</h3>`;
+    if (l.startsWith('## ')) return `<h2>${e(l.slice(3))}</h2>`;
+    if (l.startsWith('# ')) return `<h1>${e(l.slice(2))}</h1>`;
+    if (l.startsWith('  - ')) return `<div class="li sub">${e(l.slice(4))}</div>`;
+    if (l.startsWith('- ')) { const t = e(l.slice(2)); return `<div class="li${/[↑↓]$/.test(l) ? ' fl' : ''}">${t}</div>`; }
+    return l.trim() ? `<p>${e(l)}</p>` : '';
+  }).join('');
+  return `<!doctype html><html lang="el"><head><meta charset="utf-8"><title>${e(exportText(c).split('\n')[0].slice(2))}</title><style>
+    body{font:12.5px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2733;margin:24px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px;border-bottom:1px solid #ccd;padding-bottom:3px}
+    h3{font-size:13px;margin:12px 0 4px;color:#445}.li{padding:2px 0 2px 12px;border-bottom:1px dotted #e3e8ed;break-inside:avoid}.li.sub{padding-left:28px;color:#556}.li.fl{font-weight:600;color:#a33}p{margin:2px 0;color:#556}
+    @page{margin:14mm}</style></head><body>${body}</body></html>`;
 }
