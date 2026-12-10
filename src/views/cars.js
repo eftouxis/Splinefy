@@ -46,11 +46,11 @@ const listView = {
   html(p, ui, embed = false) {
     const cs = K.cars(); const rems = K.reminders().filter((r) => !K.car(r.car)?.sold);
     const urgent = rems.filter((r) => r.status === 'late' || r.status === 'soon');
-    return `${embed ? `<div class="row" style="margin-bottom:8px"><div class="grow"></div><button class="btn sm" data-addcar>+ Αυτοκίνητο</button></div>` : `<div class="top">${back('#/stats/cars')}<h1>Αυτοκίνητα</h1><button class="btn sm" data-addcar>+ Αυτοκίνητο</button></div>`}
+    return `${embed ? `<div class="row" style="margin-bottom:8px"><div class="grow"></div><button class="btn sm" data-addcar>+ Όχημα</button></div>` : `<div class="top">${back('#/stats/cars')}<h1>Οχήματα</h1><button class="btn sm" data-addcar>+ Όχημα</button></div>`}
     ${urgent.length ? `<div class="list" style="margin-bottom:12px">${urgent.map((r) => remRow(r, true)).join('')}</div>` : ''}
     ${cs.map((c) => { const s = K.summary(c.id); return `<div class="card" data-go="#/cars/${esc(c.id)}" style="cursor:pointer;${c.sold ? 'opacity:.6' : ''}">
-      <div class="row"><div class="grow"><div class="mid">🚗 ${esc(c.name)}</div><div class="small muted">${esc(c.model || '')} ${c.plate ? '· ' + esc(c.plate) : ''} · συνήθως ${esc(c.fuel || '')}${c.sold ? ' · πουλήθηκε' : ''}</div></div><div class="muted">›</div></div>
-      <div class="grid3" style="margin-top:10px">
+      <div class="row"><div class="grow"><div class="mid">${K.icon(c)} ${esc(c.name)}</div><div class="small muted">${[c.model, c.plate, c.vk === 'bike' ? '' : c.fuel ? 'συνήθως ' + c.fuel : ''].filter(Boolean).map(esc).join(' · ')}${c.sold ? ' · πουλήθηκε' : ''}</div></div><div class="muted">›</div></div>
+${c.vk === 'bike' ? '' : `      <div class="grid3" style="margin-top:10px">
         <div><div class="small muted">Χιλιόμετρα</div><b>${km(s.last)}</b></div>
         <div><div class="small muted">km / μήνα</div><b>${km(s.kmMonth)}</b></div>
         <div><div class="small muted">€ / km</div><b>${s.perKm ? n1(s.perKm, 2) + ' €' : '–'}</b></div>
@@ -58,7 +58,7 @@ const listView = {
         <div><div class="small muted">Αέριο kg/100</div><b>${n1(s.gas)}</b></div>
         <div><div class="small muted">Καύσιμα €/100km</div><b>${s.eur100 ? n1(s.eur100) + ' €' : '–'}</b></div>
       </div>
-      <div class="small muted" style="margin-top:8px">Φέτος: καύσιμα ${eur0(s.year.fuel)} · συνεργεία κ.λπ. ${eur0(s.year.service)} · σύνολο <b>${eur0(s.year.total)}</b> · (κατανάλωση, km/μήνα, €/km: τελευταίοι 12 μήνες)</div></div>`; }).join('')}
+`}      <div class="small muted" style="margin-top:8px">${c.vk === 'bike' ? `Φέτος: σέρβις & επισκευές <b>${eur0(s.year.service)}</b>${s.last ? ` · ${km(s.last)} km` : ''}` : `Φέτος: καύσιμα ${eur0(s.year.fuel)} · συνεργεία κ.λπ. ${eur0(s.year.service)} · σύνολο <b>${eur0(s.year.total)}</b> · (κατανάλωση, km/μήνα, €/km: τελευταίοι 12 μήνες)`}</div></div>`; }).join('')}
     <h2>Υπενθυμίσεις</h2>
     <div class="list">${rems.map((r) => remRow(r, true)).join('') || '<div class="item muted">Καμία</div>'}<div class="item" data-addrem><div class="dot">+</div><div class="grow t" style="color:var(--teal)">Νέα υπενθύμιση</div></div></div>
     <div class="note small" style="margin-top:12px">Καύσιμα και συνεργεία τα γράφεις στα Έξοδα (Μεταφορικά / Αυτοκίνητο): το αυτοκίνητο διαλέγεται μόνο του από την περιγραφή (π.χ. «CNG» → αυτό με αέριο, «βενζίνη» + όνομα αυτοκινήτου → εκείνο). Αν βάλεις και χιλιόμετρα / λίτρα, βγαίνει η κατανάλωση.</div>`;
@@ -85,19 +85,19 @@ const detail = {
       return `<tr><td><b>${y}</b></td><td class="r">${km(k)}</td><td class="r">${k0(m.fuel)}</td>${hasP ? `<td class="r">${pl ? n1(K.consumption(id, 'Βενζίνη', a, b)) : ''}</td>` : ''}${hasG ? `<td class="r">${gl ? n1(K.consumption(id, 'Αέριο', a, b)) : ''}</td>` : ''}<td class="r">${k0(m.service)}</td><td class="r"><b>${k0(m.total)}</b></td><td class="r">${k ? n1(m.total / k, 2) : ''}</td></tr>`;
     }).join('');
     const ev = K.events(id).slice().reverse(); const fl = K.fills(id).slice().reverse().slice(0, 25);
-    return `<div class="top">${back('#/stats/cars')}<h1>🚗 ${esc(c.name)}</h1><button class="btn sm" data-editcar>Επεξεργασία</button></div>
-    <div class="grid2" style="margin-bottom:12px"><button class="btn" data-odo>+ Χιλιόμετρα (κοντέρ)</button><a class="btn" href="#/add/exp?cat=Αυτοκίνητο">+ Συνεργείο / έξοδο</a></div>
+    return `<div class="top">${back('#/stats/cars')}<h1>${K.icon(c)} ${esc(c.name)}</h1><button class="btn sm" data-editcar>Επεξεργασία</button></div>
+    <div class="grid2" style="margin-bottom:12px"><button class="btn" data-odo>+ Χιλιόμετρα (κοντέρ)</button><a class="btn" href="#/add/exp?cat=${K.twoWheel(c) ? 'Δίτροχα' : 'Αυτοκίνητο'}">+ ${c.vk === 'bike' ? 'Σέρβις / επισκευή' : 'Συνεργείο / έξοδο'}</a></div>
     <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Έτος</th><th class="r">km</th><th class="r">Καύσιμα</th>${hasP ? '<th class="r">l/100</th>' : ''}${hasG ? '<th class="r">kg/100</th>' : ''}<th class="r">Συνεργ.</th><th class="r">Σύνολο</th><th class="r">€/km</th></tr>${rows}</table>
       <div class="small muted" style="margin-top:6px">ποσά σε €</div></div>
     ${K.isBi(id) ? `<div class="note small" style="margin-bottom:12px">⛽ Το ${esc(c.name)} καίει αέριο και βενζίνη. Η κατανάλωση μετράει ανά 100 km συνολικής οδήγησης: π.χ. «kg/100: 5» και «l/100: 1» σημαίνει ότι κάθε 100 km θέλουν περίπου 5 kg αέριο <b>και</b> 1 λίτρο βενζίνη. Το πιο χρήσιμο νούμερο είναι το €/100 km (τι κοστίζουν τα καύσιμα ανά 100 km). Αρκεί να γράφεις σε κάθε γέμισμα τι έβαλες και πόσο, και τα χιλιόμετρα του κοντέρ όποτε μπορείς.</div>` : ''}
     ${cmpCard(id, t, hasP, hasG)}
     <h2>Υπενθυμίσεις</h2><div class="list">${K.reminders(id).map((r) => remRow(r, false)).join('') || '<div class="item muted">Καμία</div>'}</div>
-    <h2>Συνεργεία, ΚΤΕΟ κ.λπ.</h2>
+    <h2>${c.vk === 'bike' ? 'Σέρβις & επισκευές' : 'Συνεργεία, ΚΤΕΟ κ.λπ.'}</h2>
     <div class="list">${ev.slice(0, 40).map((e) => `<div class="item" ${e.tx ? `data-edit="${esc(e._sp)}/${esc(e.id)}"` : `data-ev="${esc(e.id)}"`}><div class="dot">🔧</div><div class="grow"><div class="t">${esc(e.title || e.typ || '')}</div>
       <div class="s">${dFull(e.d)}${e.km ? ' · ' + km(e.km) + ' km' : ''}${e.typ ? ' · ' + esc(e.typ) : ''}${e.tx && e.note ? ' · ' + esc(e.note) : ''}</div></div><div class="amt">${e.a ? eur(e.a) : ''}</div></div>`).join('') || '<div class="item muted">—</div>'}</div>
-    <h2>Γεμίσματα</h2>
+    ${c.vk === 'bike' && !fl.length ? '' : `<h2>Γεμίσματα</h2>
     <div class="list">${fl.map((f) => `<div class="item" ${f.tx ? `data-edit="${esc(f._sp)}/${esc(f.id)}"` : ''}><div class="dot">⛽</div><div class="grow"><div class="t">${esc(f.ft)}${f.q ? ' · ' + n1(f.q, 2) + (f.ft === 'Αέριο' ? ' kg' : ' l') : ''}</div>
-      <div class="s">${dFull(f.d)}${f.km ? ' · ' + km(f.km) + ' km' : ''}${f.note ? ' · ' + esc(f.note) : ''}</div></div><div class="amt">${eur(f.a)}</div></div>`).join('') || '<div class="item muted">—</div>'}</div>`;
+      <div class="s">${dFull(f.d)}${f.km ? ' · ' + km(f.km) + ' km' : ''}${f.note ? ' · ' + esc(f.note) : ''}</div></div><div class="amt">${eur(f.a)}</div></div>`).join('') || '<div class="item muted">—</div>'}</div>`}`;
   },
   mount(root, [id], ui) {
     root.querySelector('[data-cmpd]')?.addEventListener('change', (e) => { try { localStorage.setItem(cmpKey(id), e.target.value); } catch (_) { /* */ } ui.render(); });
@@ -136,18 +136,25 @@ function remSheet(ui, r) {
   });
 }
 function carSheet(ui, c) {
-  let fuel = c?.fuel || 'Βενζίνη';
-  sheet(`<div class="mid">${c ? esc(c.name) : 'Νέο αυτοκίνητο'}</div>
-    <div class="grid2" style="margin-top:10px"><label class="f"><span>Όνομα</span><input name="name" value="${esc(c?.name || '')}"></label><label class="f"><span>Πινακίδα</span><input name="plate" value="${esc(c?.plate || '')}"></label></div>
+  let fuel = c?.fuel || 'Βενζίνη', vk = c?.vk || 'car';
+  sheet(`<div class="mid">${c ? esc(c.name) : 'Νέο όχημα'}</div>
+    <label class="f" style="margin-top:10px"><span>Είδος</span><div class="seg fit" data-seg="vk">${[['car', '🚗 Αυτοκίνητο'], ['moto', '🏍️ Μηχανή'], ['bike', '🚲 Ποδήλατο']].map(([v, l]) => `<button type="button" data-val="${v}" class="${v === vk ? 'on' : ''}">${l}</button>`).join('')}</div></label>
+    <div class="grid2"><label class="f"><span>Όνομα</span><input name="name" value="${esc(c?.name || '')}"></label><label class="f" data-motor><span>Πινακίδα</span><input name="plate" value="${esc(c?.plate || '')}"></label></div>
     <label class="f"><span>Μοντέλο</span><input name="model" value="${esc(c?.model || '')}"></label>
-    <label class="f"><span>Καύσιμο που βάζεις συνήθως</span><div class="seg" data-seg="fuel">${['Βενζίνη', 'Αέριο', 'Diesel'].map((v) => `<button type="button" data-val="${v}" class="${v === fuel ? 'on' : ''}">${v}</button>`).join('')}</div></label>
+    <label class="f" data-motor><span>Καύσιμο που βάζεις συνήθως</span><div class="seg" data-seg="fuel">${['Βενζίνη', 'Αέριο', 'Diesel'].map((v) => `<button type="button" data-val="${v}" class="${v === fuel ? 'on' : ''}">${v}</button>`).join('')}</div></label>
     ${c ? `<label class="row small"><input type="checkbox" name="sold" style="width:auto" ${c.sold ? 'checked' : ''}> Πουλήθηκε (το ιστορικό μένει)</label>` : ''}
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-    el.querySelector('[data-seg]').addEventListener('click', (e) => { if (!e.target.dataset.val) return; fuel = e.target.dataset.val; el.querySelectorAll('[data-seg] button').forEach((b) => b.classList.toggle('on', b === e.target)); });
+    const motor = () => el.querySelectorAll('[data-motor]').forEach((x) => { x.hidden = vk === 'bike'; });
+    motor();
+    el.querySelectorAll('[data-seg]').forEach((sg) => sg.addEventListener('click', (e) => {
+      const v = e.target.closest('button')?.dataset.val; if (!v) return;
+      if (sg.dataset.seg === 'vk') { vk = v; motor(); } else fuel = v;
+      sg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.val === v));
+    }));
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
       const g = (n) => el.querySelector(`[name=${n}]`).value.trim(); if (!g('name')) return;
-      await store.put('shared', c?.id || null, { type: 'car', name: g('name'), plate: g('plate') || null, model: g('model') || null, fuel, sold: el.querySelector('[name=sold]')?.checked || null });
+      await store.put('shared', c?.id || null, { type: 'car', vk: vk === 'car' ? null : vk, name: g('name'), plate: vk === 'bike' ? null : g('plate') || null, model: g('model') || null, fuel: vk === 'bike' ? null : fuel, sold: el.querySelector('[name=sold]')?.checked || null });
       close(); ui.toast('Αποθηκεύτηκε ✓');
     };
   });
