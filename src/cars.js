@@ -5,6 +5,9 @@ import { today, addMonths, addDays, norm } from './util.js';
 const SP = ['shared'];
 export const cars = () => records('car', SP).sort((a, b) => (a.sold ? 1 : 0) - (b.sold ? 1 : 0) || a.name.localeCompare(b.name));
 export const car = (id) => cars().find((c) => c.id === id);
+/** είδος οχήματος: car (default), moto, bike */
+export const icon = (c) => ({ bike: '🚲', moto: '🏍️' })[c?.vk] || '🚗';
+export const twoWheel = (c) => c?.vk === 'bike' || c?.vk === 'moto';
 const FUELW = /(cng|αεριο|βενζιν|καυσιμ|diesel|πετρελ|fuel)/;
 export const isFuelText = (desc) => FUELW.test(norm(desc));
 /** which car an expense is about, from its description (name in text, else the car that usually takes that fuel) */
@@ -14,7 +17,9 @@ export function carFromText(desc, cat) {
   if (byName) return byName.id;
   if (/(cng|αεριο)/.test(t)) return list.find((c) => c.fuel === 'Αέριο')?.id || null;
   if (/(βενζιν|καυσιμ)/.test(t)) return list.find((c) => c.fuel === 'Βενζίνη')?.id || null;
-  return cat === 'Αυτοκίνητο' && list.length === 1 ? list[0].id : null;
+  if (cat === 'Δίτροχα') { const tw = list.filter(twoWheel); return tw.length === 1 ? tw[0].id : null; }
+  const cs = list.filter((c) => !twoWheel(c));
+  return cat === 'Αυτοκίνητο' && cs.length === 1 ? cs[0].id : null;
 }
 export function fuelFromText(desc, carId) {
   const t = norm(desc);
