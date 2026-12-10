@@ -203,13 +203,15 @@ export function setting(spaceId = 'shared') {
 // ---- sync support ----
 export async function pendingOps(spaceId) { return (await idb.opsAll()).filter((o) => o.sp === spaceId && !o.synced); }
 export async function markSynced(list, file) { await idb.opsPut(list.map((o) => ({ ...o, synced: 1, file }))); }
-export async function applyRemote(spaceId, ops) {
+export async function applyRemote(spaceId, ops, quiet = false) {
   const sp = S.data[spaceId];
   const list = ops.map((o) => ({ ...o, k: `${spaceId}|${o.i}`, sp: spaceId, synced: 1 }));
   await idb.opsPut(list);
   for (const o of list.sort((a, b) => (a.i < b.i ? -1 : 1))) applyOp(sp, o);
-  bump();
+  if (!quiet) bump();
 }
+/** one redraw after many quiet changes (sync: everything that came from the other devices at once) */
+export const flush = () => bump();
 export const kv = { get: idb.kvGet, set: idb.kvSet };
 export const hasBase = (sid) => !!S.data[sid]?.hasBase;
 export const getBase = (sid) => idb.baseGet(sid);

@@ -138,7 +138,7 @@ export function provider() { return CONFIG.devServer ? DevServer(CONFIG.devServe
 export async function syncAll(onStatus = () => {}) {
   if (running) return running;
   running = (async () => {
-    const P = provider(); const res = { up: 0, down: 0, errors: [] };
+    const P = provider(); const res = { up: 0, down: 0, errors: [] }; let dirty = false;
     for (const sp of store.visibleSpaces()) {
       try {
         onStatus(`Συγχρονισμός: ${sp.name}…`);
@@ -159,17 +159,17 @@ export async function syncAll(onStatus = () => {}) {
           await store.markSynced(pend, name); res.up += pend.length;
         }
         // download everybody else's
+        // όλα τα αρχεία πρώτα, μετά μία εφαρμογή: η οθόνη δεν δείχνει ενδιάμεσες καταστάσεις (εμφανίζεται-εξαφανίζεται)
         const seen = new Set((await store.kv.get(`seen:${sp.id}`)) || []);
         const files = (await P.list(opsF)).filter((x) => x.name.endsWith('.json') && !seen.has(x.name) && !x.name.startsWith(store.state.device + '-'));
-        for (const fl of files) {
-          const j = await P.get(opsF, fl.name);
-          if (j && j.ops) { await store.applyRemote(sp.id, j.ops); res.down += j.ops.length; }
-          seen.add(fl.name);
-        }
+        const got = [];
+        for (const fl of files) { const j = await P.get(opsF, fl.name); if (j && j.ops) got.push(...j.ops); seen.add(fl.name); }
+        if (got.length) { await store.applyRemote(sp.id, got, true); res.down += got.length; dirty = true; }
         await store.kv.set(`seen:${sp.id}`, [...seen]);
         try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
       } catch (e) { res.errors.push(`${sp.name}: ${e.message}`); if (e.code === 'signin') { res.signin = true; break; } }
     }
+    if (dirty) store.flush();               // μία ανανέωση στο τέλος, για όλους τους χώρους μαζί
     await store.kv.set('lastSync', Date.now());
     onStatus(''); return res;
   })();

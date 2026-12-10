@@ -81,8 +81,8 @@ export async function check() {
   if (!hasToken()) throw new Error('χρειάζεται σύνδεση Google');
   const cals = await calendars(); const cal = cals.find((c) => norm(c.summary || '') === norm(p.cal || 'Εργασία')) || null;
   if (!cal) throw new Error(`δεν βρέθηκε το ημερολόγιο «${p.cal || 'Εργασία'}»`);
-  // 3 μέρες πίσω και 2 εβδομάδες μπροστά: οι αλλαγές γίνονται πριν από το μάθημα, όχι μέρες μετά
-  const t = today(); const from = [p.from, addDays(t, -3)].sort()[1], to = addDays(t, 14);
+  // ένας μήνας πίσω και ένας μπροστά (ώρα/ημέρα/διάρκεια περνάνε μόνες τους· νέα ή χαμένα μαθήματα ρωτάνε)
+  const t = today(); const from = [p.from, addDays(t, -31)].sort()[1], to = addDays(t, 31);
   // όχι μόνο οι «ενεργοί»: ένας περιστασιακός μαθητής (χωρίς πρόγραμμα) βρίσκεται κι όταν ξανακάνετε μάθημα μετά από μήνες
   const stus = L.students().filter((s) => !(s.end && s.end < from) && !(s.start && s.start > to));
   const now = Date.now(); const ev = (await events(cal.id, from, to)).map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);

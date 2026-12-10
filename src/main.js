@@ -164,7 +164,7 @@ export function refreshSyncBadge() {
 }
 export function syncBadge() {
   const s = syncState;
-  if (s.busy) return `<button class="sync" data-syncbadge onclick="window.__sync()">⟳ συγχρονισμός…</button>`;
+  if (s.busy) return `<button class="sync" data-syncbadge onclick="window.__sync()"><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> συγχρονισμός…</button>`;
   if (s.signin) return `<button class="sync err" data-syncbadge onclick="window.__sync()">🔑 πάτα για σύνδεση</button>`;
   if (s.err) return `<button class="sync err" data-syncbadge onclick="window.__sync()" title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο</button>`;
   if (!s.last) return `<button class="sync" data-syncbadge onclick="window.__sync()">☁ συγχρονισμός</button>`;
