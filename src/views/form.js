@@ -288,6 +288,7 @@ export default {
           ${fuel && f.car && K.isBi(f.car) ? `<label class="f"><span>Τι έβαλες</span>${seg('ft', [['Αέριο', 'Αέριο (CNG)'], ['Βενζίνη', 'Βενζίνη']], ftOf(f))}</label>` : ''}
           ${fuel && f.car ? `<div class="grid2"><label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>
             <label class="f"><span>${ftOf(f) === 'Αέριο' ? 'Κιλά' : 'Λίτρα'} (προαιρετικά)</span><input name="q" inputmode="decimal" value="${esc(f.q ?? '')}"></label></div>` : ''}
+          ${service && f.car ? `<label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>` : ''}
           ${service ? `<label class="f" style="margin:0"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2" placeholder="π.χ. λάδια, φίλτρα, τακάκια">${esc(f.note || '')}</textarea></label>` : ''}</div>`;
       })() : ''}
       ${k === 'Έξοδο' && (f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="row small" style="font-weight:600;margin-bottom:6px"><span class="grow">📄 Λογαριασμός (προαιρετικά)</span>${f.id ? `<a href="#/bills/${encodeURIComponent(f.bill || billType(f.desc))}?all" style="color:var(--brand);text-decoration:none;font-weight:600">Καρτέλα ›</a>` : ''}</div>
@@ -506,7 +507,7 @@ export default {
         stu: f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' ? f.stu || null : null, md: null, ...(f.id && f.inst && typeof f.inst === 'object' ? { inst: f.inst } : {}),
         extra: f.kind === 'Έσοδο' && f.cat === 'Μισθός' && (f.extra === true || f.extra === 'on') ? true : null,
         car: f.kind === 'Έξοδο' && f.car && (K.isFuelText(f.desc) || vehCat(f)) ? f.car : null,
-        km: f.car && K.isFuelText(f.desc) ? parseAmount(String(f.km ?? '').replace(/\./g, '')) : null, q: f.car && K.isFuelText(f.desc) ? parseAmount(f.q) : null,
+        km: f.car && (K.isFuelText(f.desc) || vehCat(f)) ? parseAmount(String(f.km ?? '').replace(/\./g, '')) : null, q: f.car && K.isFuelText(f.desc) ? parseAmount(f.q) : null,
         ft: f.car && f.cat !== 'Αυτοκίνητο' && K.isFuelText(f.desc) ? ftOf(f) : null,
         oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null,
         ofc: f.kind === 'Έξοδο' && f.for === 'Χαρά' && (f.ofc === true || f.ofc === 'on') ? 1 : null };

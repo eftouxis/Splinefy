@@ -38,9 +38,11 @@ const back = (h) => `<button class="btn sm ghost" data-back="${h}">‹</button>`
 const STATUS = { late: ['⚠', 'neg', 'πέρασε'], soon: ['⏰', 'neg', ''], ok: ['✓', 'pos', 'εντάξει'] };
 function remRow(r, withCar) {
   const [ic, cls] = STATUS[r.status] || ['•', 'muted'];
-  const when = !r.next ? 'χωρίς ημερομηνία' : r.days < 0 ? `πέρασε ${dFull(r.next)}` : r.days <= 30 ? `σε ${r.days} μέρες (${dFull(r.next)})` : dFull(r.next);
+  const dd = !r.next ? 'χωρίς ημερομηνία' : r.days < 0 ? `πέρασε ${dFull(r.next)}` : r.days === 0 ? 'σήμερα' : r.days <= 30 ? `σε ${r.days} μέρες (${dFull(r.next)})` : dFull(r.next);
+  // με km: «πέρασαν N km» όταν ξεπεράστηκαν (η ημερομηνία εκεί είναι μόνο εκτίμηση από τα km/μήνα)
+  const when = r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${km(-r.kmLeft)} km${r.months || r.until ? ` · ${dd}` : ''}` : r.kmLeft != null && !r.months && !r.until ? `σε ${km(r.kmLeft)} km${r.next ? ` (περίπου ${dFull(r.next)})` : ''}` : dd;
   return `<div class="item" data-rem="${esc(r.id)}"><div class="dot">${ic}</div><div class="grow"><div class="t">${esc(r.what)}${withCar ? ' · ' + esc(K.car(r.car)?.name || '') : ''}</div>
-    <div class="s ${r.status === 'ok' ? '' : cls}">${when}${r.kmLeft != null ? ` · μένουν ${km(r.kmLeft)} km` : ''}</div></div><div class="muted">›</div></div>`;
+    <div class="s ${r.status === 'ok' ? '' : cls}">${when}${r.kmLeft != null && r.kmLeft > 0 && (r.months || r.until) ? ` · μένουν ${km(r.kmLeft)} km` : ''}</div></div><div class="muted">›</div></div>`;
 }
 const listView = {
   html(p, ui, embed = false) {
@@ -77,20 +79,21 @@ const detail = {
     const t = today(); const Y = Number(t.slice(0, 4));
     const hasP = K.fills(id).some((f) => f.ft === 'Βενζίνη'), hasG = K.fills(id).some((f) => f.ft === 'Αέριο');
     const f0 = K.fills(id)[0]?.d || t; const yrs = []; for (let y = Y; y >= Number(f0.slice(0, 4)); y--) yrs.push(y);
+    const bike = c.vk === 'bike';
     const rows = yrs.map((y) => {
       const a = `${y}-01-01`, b = y === Y ? t : `${y}-12-31`; const k = K.kmIn(id, a, b); const m = K.money(id, a, b);
       const pl = K.fills(id).filter((f) => f.ft === 'Βενζίνη' && f.d >= a && f.d <= b).reduce((s, f) => s + (f.q || 0), 0);
       const gl = K.fills(id).filter((f) => f.ft === 'Αέριο' && f.d >= a && f.d <= b).reduce((s, f) => s + (f.q || 0), 0);
       if (!k && !m.total) return '';
-      return `<tr><td><b>${y}</b></td><td class="r">${km(k)}</td><td class="r">${k0(m.fuel)}</td>${hasP ? `<td class="r">${pl ? n1(K.consumption(id, 'Βενζίνη', a, b)) : ''}</td>` : ''}${hasG ? `<td class="r">${gl ? n1(K.consumption(id, 'Αέριο', a, b)) : ''}</td>` : ''}<td class="r">${k0(m.service)}</td><td class="r"><b>${k0(m.total)}</b></td><td class="r">${k ? n1(m.total / k, 2) : ''}</td></tr>`;
+      return `<tr><td><b>${y}</b></td><td class="r">${km(k)}</td>${bike ? '' : `<td class="r">${k0(m.fuel)}</td>`}${hasP ? `<td class="r">${pl ? n1(K.consumption(id, 'Βενζίνη', a, b)) : ''}</td>` : ''}${hasG ? `<td class="r">${gl ? n1(K.consumption(id, 'Αέριο', a, b)) : ''}</td>` : ''}<td class="r">${k0(m.service)}</td><td class="r"><b>${k0(m.total)}</b></td><td class="r">${k ? n1(m.total / k, 2) : ''}</td></tr>`;
     }).join('');
     const ev = K.events(id).slice().reverse(); const fl = K.fills(id).slice().reverse().slice(0, 25);
     return `<div class="top">${back('#/stats/cars')}<h1>${K.icon(c)} ${esc(c.name)}</h1><button class="btn sm" data-editcar>Επεξεργασία</button></div>
     <div class="grid2" style="margin-bottom:12px"><button class="btn" data-odo>+ Χιλιόμετρα (κοντέρ)</button><a class="btn" href="#/add/exp?cat=${K.twoWheel(c) ? 'Δίτροχα' : 'Αυτοκίνητο'}">+ ${c.vk === 'bike' ? 'Σέρβις / επισκευή' : 'Συνεργείο / έξοδο'}</a></div>
-    <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Έτος</th><th class="r">km</th><th class="r">Καύσιμα</th>${hasP ? '<th class="r">l/100</th>' : ''}${hasG ? '<th class="r">kg/100</th>' : ''}<th class="r">Συνεργ.</th><th class="r">Σύνολο</th><th class="r">€/km</th></tr>${rows}</table>
+    <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Έτος</th><th class="r">km</th>${bike ? '' : '<th class="r">Καύσιμα</th>'}${hasP ? '<th class="r">l/100</th>' : ''}${hasG ? '<th class="r">kg/100</th>' : ''}<th class="r">${bike ? 'Σέρβις' : 'Συνεργ.'}</th><th class="r">Σύνολο</th><th class="r">€/km</th></tr>${rows}</table>
       <div class="small muted" style="margin-top:6px">ποσά σε €</div></div>
     ${K.isBi(id) ? `<div class="note small" style="margin-bottom:12px">⛽ Το ${esc(c.name)} καίει αέριο και βενζίνη. Η κατανάλωση μετράει ανά 100 km συνολικής οδήγησης: π.χ. «kg/100: 5» και «l/100: 1» σημαίνει ότι κάθε 100 km θέλουν περίπου 5 kg αέριο <b>και</b> 1 λίτρο βενζίνη. Το πιο χρήσιμο νούμερο είναι το €/100 km (τι κοστίζουν τα καύσιμα ανά 100 km). Αρκεί να γράφεις σε κάθε γέμισμα τι έβαλες και πόσο, και τα χιλιόμετρα του κοντέρ όποτε μπορείς.</div>` : ''}
-    ${cmpCard(id, t, hasP, hasG)}
+    ${bike ? '' : cmpCard(id, t, hasP, hasG)}
     <h2>Υπενθυμίσεις</h2><div class="list">${K.reminders(id).map((r) => remRow(r, false)).join('') || '<div class="item muted">Καμία</div>'}</div>
     <h2>${c.vk === 'bike' ? 'Σέρβις & επισκευές' : 'Συνεργεία, ΚΤΕΟ κ.λπ.'}</h2>
     <div class="list">${ev.slice(0, 40).map((e) => `<div class="item" ${e.tx ? `data-edit="${esc(e._sp)}/${esc(e.id)}"` : `data-ev="${esc(e.id)}"`}><div class="dot">🔧</div><div class="grow"><div class="t">${esc(e.title || e.typ || '')}</div>
@@ -117,8 +120,8 @@ function remSheet(ui, r) {
   const list = K.cars().filter((c) => !c.sold);
   sheet(`<div class="mid">${r ? esc(r.what) : 'Νέα υπενθύμιση'}</div>
     ${r ? `<button class="btn green" data-done>✓ Έγινε σήμερα</button>` : ''}
-    <label class="f" style="margin-top:10px"><span>Αυτοκίνητο</span><select name="car">${list.map((c) => `<option value="${esc(c.id)}" ${r?.car === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <label class="f"><span>Τι</span><input name="what" value="${esc(r?.what || '')}" placeholder="π.χ. ΚΤΕΟ, Ασφάλεια, Σέρβις"></label>
+    <label class="f" style="margin-top:10px"><span>Όχημα</span><select name="car">${list.map((c) => `<option value="${esc(c.id)}" ${r?.car === c.id ? 'selected' : ''}>${K.icon(c)} ${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Τι</span><input name="what" value="${esc(r?.what || '')}" placeholder="π.χ. ΚΤΕΟ, Ασφάλεια, Σέρβις, Αλυσίδα, Λάστιχα"></label>
     <div class="grid2"><label class="f"><span>Τελευταία φορά</span><input type="date" name="last" value="${esc(r?.last || '')}"></label><label class="f"><span>km τότε</span><input name="lastKm" inputmode="numeric" value="${esc(r?.lastKm ?? '')}"></label></div>
     <div class="grid3"><label class="f"><span>Κάθε (μήνες)</span><input name="months" inputmode="numeric" value="${esc(r?.months ?? '')}"></label><label class="f"><span>Κάθε (km)</span><input name="km" inputmode="numeric" value="${esc(r?.km ?? '')}"></label>
     <label class="f"><span>Ή μέχρι</span><input type="date" name="until" value="${esc(r?.until || '')}"></label></div>
