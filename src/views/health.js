@@ -666,12 +666,23 @@ export default {
   mount(root, p, u) {
     ui = u; const TB = H.isAdult() ? TABS_ADULT : TABS.filter(([k]) => k !== 'growth' || !H.isAdult()); const tab = TB.some(([k]) => k === p[0]) ? p[0] : 'sum';
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
-    root.querySelector('[data-hexp]')?.addEventListener('click', async () => {
-      const txt = H.exportText(); const name = `Istoriko_ygeias_${(H.firstName(H.profile()) || 'export')}.md`;
-      const file = new File([txt], name, { type: 'text/markdown' });
-      try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); u.toast('Κατέβηκε ✓');
-    });
+    root.querySelector('[data-hexp]')?.addEventListener('click', () => sheet(`<div class="mid">📤 Εξαγωγή ιστορικού</div>
+      <button class="btn primary" data-x="pdf" style="width:100%;margin-top:10px">📄 PDF — για να το δείξεις ή να το εκτυπώσεις</button>
+      <div class="small muted" style="margin:4px 2px 8px">Ανοίγει η εκτύπωση: διάλεξε «Αποθήκευση ως PDF».</div>
+      <button class="btn" data-x="txt" style="width:100%">📝 Αρχείο κειμένου — για να το στείλεις στον Claude</button>
+      <button class="btn ghost" data-no style="width:100%;margin-top:6px">Άκυρο</button>`, (el, close) => {
+      el.querySelector('[data-no]').onclick = close;
+      el.querySelector('[data-x="pdf"]').onclick = () => {
+        close(); const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+        f.srcdoc = H.exportHtml(); f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { u.toast('Δεν άνοιξε η εκτύπωση'); } setTimeout(() => f.remove(), 60000); };
+      };
+      el.querySelector('[data-x="txt"]').onclick = async () => {
+        close(); const txt = H.exportText(); const name = `Istoriko_ygeias_${(H.firstName(H.profile()) || 'export')}.md`;
+        const file = new File([txt], name, { type: 'text/markdown' });
+        try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); u.toast('Κατέβηκε ✓');
+      };
+    }));
     root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0]); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
     if (!body0(root)) { root.querySelector('[data-newchild]')?.addEventListener('click', () => profSheet(true)); root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true)); return; }
     root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true));
