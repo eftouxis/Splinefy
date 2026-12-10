@@ -657,7 +657,7 @@ export default {
     }
     const add = { ev: ['data-newev', '+ Συμβάν'], guides: ['data-newg', '+ Οδηγία'], log: ['data-newlog="note"', '+ Καταχώριση'], hist: ['data-newv', '+ Επίσκεψη'], labs: ['data-newl', '+ Εξετάσεις'], vac: ['data-newx', '+ Εμβόλιο'], docs: ['data-newd', '+ Έγγραφο'], growth: ['data-newlog="growth"', '+ Μέτρηση'], sum: ['data-newv', '+ Νέο'] }[tab];
     const ps = H.profiles();
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>🩺 ${esc(H.appTitle())}</h1><button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow">🩺 ${esc(H.appTitle())}</h1><button class="btn sm ghost" data-hexp title="Εξαγωγή ιστορικού" style="width:auto">📤</button><button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button></div>
       <div class="chips" style="margin:0 0 8px">${ps.length > 1 ? ps.map((c) => `<button class="chip ${c.id === H.cur() ? 'on' : ''}" data-child="${esc(c.id)}">${c.adult ? (c.emo || (/[αη]$/.test(H.firstName(c) || '') ? '👩' : '👨')) : '👶'} ${esc(H.firstName(c) || '—')}</button>`).join('') : ''}</div>
       <div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>
       <div class="tabs" data-tabs ${q ? 'style="opacity:.5"' : ''}>${TB.map(([k, l]) => `<button class="${!q && k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
@@ -666,6 +666,12 @@ export default {
   mount(root, p, u) {
     ui = u; const TB = H.isAdult() ? TABS_ADULT : TABS.filter(([k]) => k !== 'growth' || !H.isAdult()); const tab = TB.some(([k]) => k === p[0]) ? p[0] : 'sum';
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
+    root.querySelector('[data-hexp]')?.addEventListener('click', async () => {
+      const txt = H.exportText(); const name = `Istoriko_ygeias_${(H.firstName(H.profile()) || 'export')}.md`;
+      const file = new File([txt], name, { type: 'text/markdown' });
+      try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); u.toast('Κατέβηκε ✓');
+    });
     root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0]); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
     if (!body0(root)) { root.querySelector('[data-newchild]')?.addEventListener('click', () => profSheet(true)); root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true)); return; }
     root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true));

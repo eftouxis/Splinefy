@@ -20,3 +20,4 @@ export async function addWeight(d, w, fat = null) { return store.put(me(), `fw-$
 export async function delWeight(id) { return store.del(me(), id); }
 export const notes = () => rec('fpref')[0]?.n || {};
 export async function note(key, t) { const r = rec('fpref')[0]; return store.put(me(), r?.id || 'fpref', { type: 'fpref', n: { ...(r?.n || {}), [key]: t } }); }
+export async function setWater(d, n) { const l = log(d); return store.put(me(), l?.id || `flog-${d}`, { type: 'flog', d, water: Math.max(0, n) }); }
