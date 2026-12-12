@@ -201,7 +201,28 @@ function calOp(q) {
       if (!!o.ad !== ev.isAllDayEvent()) { if (o.ad) ev.setAllDayDates(day(o.na), day(o.nb)); else ev.setTime(new Date(o.na), new Date(o.nb)); } else setTimes(ev, !!o.ad, o.na, o.nb);
       return json({ ok: 1, e: pack(ev, 0) });
     }
-    if (q.op === 'del') { const c = getCal(o.cal); find(c, o.id, o.a).deleteEvent(); return json({ ok: 1 }); }
+    if (q.op === 'del') {
+      const c = getCal(o.cal); const ev = find(c, o.id, o.a);
+      if (o.scope === 'all' && ev.isRecurringEvent()) { ev.getEventSeries().deleteEventSeries(); return json({ ok: 1 }); }
+      if (o.scope === 'fwd' && ev.isRecurringEvent()) { cutSeries(o.cal, c, o.id, ev); return json({ ok: 1 }); }
+      ev.deleteEvent(); return json({ ok: 1 });
+    }
     return json({ err: 'op' });
   } catch (e) { return json({ err: String(e.message || e) }); }
+}
+
+/** «αυτό και τα επόμενα»: η σειρά σταματάει πριν από αυτή τη φορά (UNTIL) — με την υπηρεσία «Google Calendar API» του script, αν είναι ενεργή·
+ *  αλλιώς σβήνει μία-μία τις επόμενες φορές (ως 3 χρόνια μπροστά) */
+function cutSeries(calId, c, id, ev) {
+  const at = ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime();
+  try {
+    if (typeof Calendar === 'undefined') throw new Error('no advanced');
+    const m = Calendar.Events.list(calId, { iCalUID: id }).items.filter((x) => x.recurrence)[0]; if (!m) throw new Error('no master');
+    const until = Utilities.formatDate(new Date(at.getTime() - 1000), 'UTC', "yyyyMMdd'T'HHmmss'Z'");
+    const rec = m.recurrence.map((r) => (/^RRULE:/.test(r) ? r.replace(/;(UNTIL|COUNT)=[^;]*/g, '') + ';UNTIL=' + until : r));
+    Calendar.Events.patch({ recurrence: rec }, calId, m.id);
+  } catch (e) {
+    const end = new Date(at.getTime() + 3 * 365 * 864e5);
+    c.getEvents(new Date(at.getTime() - 60000), end).filter((x) => x.getId() === id && x.getStartTime().getTime() >= at.getTime() - 60000).forEach((x) => x.deleteEvent());
+  }
 }

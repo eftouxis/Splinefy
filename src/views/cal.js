@@ -3,7 +3,7 @@
 import { esc, addDays, iso, parseISO, pad, MSHORT, MONTHS_GEN } from '../util.js';
 import * as X from '../calendar.js';
 import { isApp } from '../native.js';
-import { sheet } from './lessons/ui.js';
+import { sheet, askScope } from './lessons/ui.js';
 
 const HH = 52;                                  // ύψος μιας ώρας (px)
 const DN = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
@@ -106,7 +106,9 @@ function details(e) {
     el.querySelector('[data-ed]').onclick = () => { close(); edit(e); };
     el.querySelector('[data-dup]').onclick = () => { close(); edit(null, { ...e }); };
     el.querySelector('[data-del]').onclick = async () => {
-      close(); if (!(await ui.confirm(`Διαγραφή «${esc(e.s)}»;${e.r ? '<div class="small muted">Μόνο αυτή τη φορά.</div>' : ''}`, 'Διαγραφή'))) return;
+      close();
+      if (e.r) { const sc = await askScope(`Διαγραφή «${e.s}»`, '', { one: 'Μόνο αυτό', fwd: 'Αυτό και τα επόμενα', all: 'Όλα', del: true }); if (!sc) return; paintSoon(X.del(e, sc).then(() => load(true)), 'Διαγράφηκε ✓'); return; }
+      if (!(await ui.confirm(`Διαγραφή «${esc(e.s)}»;`, 'Διαγραφή'))) return;
       paintSoon(X.del(e), 'Διαγράφηκε ✓');
     };
   });

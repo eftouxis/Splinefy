@@ -90,9 +90,12 @@ export async function save(e, f) {
     const done = fromSrv(j.e, f.cal); replace(nu, done); return done;
   } catch (x) { replace(nu, e || null); throw x; }
 }
-export async function del(e) {
-  replace(e, null);
-  try { await call('del', { cal: e.cal, id: e.id, a: e.a }); } catch (x) { replace(e, e); throw x; }
+/** scope: 'one' (μόνο αυτό) · 'fwd' (αυτό και τα επόμενα) · 'all' (όλη η σειρά) */
+export async function del(e, scope = 'one') {
+  const gone = evs.filter((x) => x.cal === e.cal && x.id === e.id && (scope === 'all' || (scope === 'fwd' ? x.a >= e.a : x.a === e.a)));
+  evs = evs.filter((x) => !gone.includes(x)); persist();
+  try { await call('del', { cal: e.cal, id: e.id, a: e.a, scope }); } catch (x) { evs = evs.concat(gone); persist(); throw x; }
+  if (scope !== 'one') forget();
 }
 /** για το widget: τα επόμενα γεγονότα από τη συσκευή (ό,τι έχει φορτωθεί) */
 export function upcoming(daysAhead = 7) { const t = iso(new Date()); return inRange(t, addDays(t, daysAhead)).sort((x, y) => (dayOf(x.a, x.ad) === dayOf(y.a, y.ad) ? (y.ad - x.ad) || (x.a < y.a ? -1 : 1) : dayOf(x.a, x.ad) < dayOf(y.a, y.ad) ? -1 : 1)); }
