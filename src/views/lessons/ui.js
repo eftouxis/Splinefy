@@ -464,18 +464,34 @@ export function confirmCard() {
   return `<div class="card" style="padding-bottom:6px"><div class="mid">💶 Πλήρωσε; <span class="small muted">(${list.length})</span></div><div class="list" style="margin-top:8px">${list.slice(0, 6).map(row).join('')}</div>
     ${list.length > 6 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 6}…</div>` : ''}</div>${setup}`;
 }
+const cAck = (x, ans, a = null) => store.put(L.LSP, `la:${x.k}`, { type: 'lack', k: x.k, ans, a, at: today() });
+/** «Ναι» στο «Πλήρωσε;»: έσοδο «Ιδιαίτερα» + απάντηση (και από την ειδοποίηση του κινητού) */
+export async function confirmPay(ui, x, a, d = today()) {
+  const st = x.st; const m = x.mode === 'month' ? x.m : null;
+  await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d, desc: st.full || st.name, stu: st.id,
+    note: m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
+  await cAck(x, 'paid', a);
+  ui.toast(`+${eur(a)} από ${L.label(st)} — μπήκε στα έσοδα ✓`, 3500);
+}
+/** «Άλλο ποσό» */
+export function confirmOther(ui, x) {
+  const t = today();
+  sheet(`<div class="mid">${esc(L.label(x.st))}: πόσα πλήρωσε;</div>
+    <input class="amount" name="a" inputmode="decimal" value="${esc(String(x.a).replace('.', ','))}" style="margin-top:10px">
+    <div class="small muted" style="margin:4px 2px 10px">Χρωστάει συνολικά ${eur(L.balance(x.st.id))}. Ό,τι μείνει, μένει στα «Μου χρωστάνε»· αν δώσει παραπάνω, μετράει ως προπληρωμή.</div>
+    <label class="f"><span>Πότε</span><input type="date" name="d" value="${x.mode === 'lesson' ? x.d : t}"></label>
+    <button class="btn primary" data-ok>Καταχώριση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    setTimeout(() => el.querySelector('[name=a]').select(), 50);
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-ok]').onclick = async () => { const a = parseAmount(el.querySelector('[name=a]').value); close();
+      if (a > 0) await confirmPay(ui, x, a, el.querySelector('[name=d]').value || t); else { await cAck(x, 'later'); ui.toast('Δεν μπήκε πληρωμή — μένει στα «Μου χρωστάνε»'); } };
+  });
+}
 export function bindConfirm(root, ui) {
   root.querySelectorAll('[data-gostu]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ui.go(`#/lessons/s/${b.dataset.gostu}`); }));
   if (!root.querySelector('[data-pyes],[data-pmode],[data-pnudge]')) return;
   const list = L.toConfirm(); const t = today();
-  const ack = (x, ans, a = null) => store.put(L.LSP, `la:${x.k}`, { type: 'lack', k: x.k, ans, a, at: t });
-  const pay = async (x, a, d = t) => {
-    const st = x.st; const m = x.mode === 'month' ? x.m : null;
-    await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d, desc: st.full || st.name, stu: st.id,
-      note: m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
-    await ack(x, 'paid', a);
-    ui.toast(`+${eur(a)} από ${L.label(st)} — μπήκε στα έσοδα ✓`, 3500);
-  };
+  const ack = cAck; const pay = (x, a, d = t) => confirmPay(ui, x, a, d);
   const get = (b, k) => list[Number(b.dataset[k])];
   root.querySelectorAll('[data-pyes]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pyes'); if (x) pay(x, x.a, x.mode === 'lesson' ? x.d : t); }));
   root.querySelectorAll('[data-pall]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'pall'); if (!x) return;
@@ -485,18 +501,7 @@ export function bindConfirm(root, ui) {
   root.querySelectorAll('[data-plater]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'plater'); if (!x) return; await ack(x, 'later'); ui.toast(`${L.label(x.st)}: μένει στα «Μου χρωστάνε»`); }));
   root.querySelectorAll('[data-pnot]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'pnot'); if (!x) return;
     await store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null }); await ack(x, 'no'); ui.toast('Σημειώθηκε ότι δεν έγινε'); }));
-  root.querySelectorAll('[data-pother]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pother'); if (!x) return;
-    sheet(`<div class="mid">${esc(L.label(x.st))}: πόσα πλήρωσε;</div>
-      <input class="amount" name="a" inputmode="decimal" value="${esc(String(x.a).replace('.', ','))}" style="margin-top:10px">
-      <div class="small muted" style="margin:4px 2px 10px">Χρωστάει συνολικά ${eur(L.balance(x.st.id))}. Ό,τι μείνει, μένει στα «Μου χρωστάνε»· αν δώσει παραπάνω, μετράει ως προπληρωμή.</div>
-      <label class="f"><span>Πότε</span><input type="date" name="d" value="${x.mode === 'lesson' ? x.d : t}"></label>
-      <button class="btn primary" data-ok>Καταχώριση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-      setTimeout(() => el.querySelector('[name=a]').select(), 50);
-      el.querySelector('[data-no]').onclick = close;
-      el.querySelector('[data-ok]').onclick = async () => { const a = parseAmount(el.querySelector('[name=a]').value); close();
-        if (a > 0) await pay(x, a, el.querySelector('[name=d]').value || t); else { await ack(x, 'later'); ui.toast('Δεν μπήκε πληρωμή — μένει στα «Μου χρωστάνε»'); } };
-    });
-  }));
+  root.querySelectorAll('[data-pother]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pother'); if (x) confirmOther(ui, x); }));
   root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const [id, v] = b.dataset.pmode.split('|');
     const st = L.student(id); await store.put(L.LSP, id, { pay: v, paySince: t }); ui.toast(`${st ? L.label(st) : ''}: ${(L.PAYMODES.find((m) => m[0] === v) || [0, ''])[1]} ✓`); }));
   root.querySelector('[data-pnudge]')?.addEventListener('click', (e) => { e.stopPropagation(); try { localStorage.setItem(NUDGE, '1'); } catch (_) { /* */ } ui.render(); });

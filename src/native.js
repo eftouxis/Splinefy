@@ -82,6 +82,13 @@ export function update() {
         if (new Date(`${first}T19:00`).getTime() < now) first = dayAfter(first, 1);
         for (let k = 0; k < 3; k++) { const d = dayAfter(first, 7 * k); ns.push({ id: `km:${x.c.id}|${d}`, at: new Date(`${d}T19:00`).getTime(), title: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}`, text: x.d ? `τελευταία πριν ${x.days} μέρες — πάτα για να τα γράψεις` : 'πάτα για να τα γράψεις', hash: `#/cars/${x.c.id}/km` }); }
       }
+      // 💶 «Πλήρωσε;» στη λήξη του μαθήματος, με «Ναι» και «Άλλο ποσό» (apk 12+· στα παλιότερα χωρίς κουμπιά: πατάς και ανοίγει η ερώτηση)
+      if (P.appPay !== false && L.hasLessons()) for (const x of L.payNotifs()) {
+        const MN = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
+        const q = encodeURIComponent(x.k);
+        ns.push({ id: `pq:${x.k}|${x.at}`, at: x.at, title: `💶 ${L.label(x.st)}: πλήρωσε;`, text: x.mode === 'lesson' ? `Το μάθημα της ${x.d.split('-').reverse().slice(0, 2).join('/')} · ${U.eur(x.a)}` : `Τα μαθήματα του ${MN[Number(x.m.slice(5)) - 1]} · ${U.eur(x.a)}`,
+          hash: '#/lessons', actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: `#/lessons/pq/yes/${q}` }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
+      }
       const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
       // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
       const days = {};

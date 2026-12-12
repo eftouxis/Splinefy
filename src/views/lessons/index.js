@@ -2,7 +2,7 @@
 import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN } from '../../util.js';
 import * as L from '../../lessons.js';
 import { syncBadge } from '../../main.js';
-import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, messagesCard, bindMessages } from './ui.js';
+import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, confirmPay, confirmOther, messagesCard, bindMessages } from './ui.js';
 import studentView from './student.js';
 import { editView, schedView, salView, statsView, holView, allView, helpView } from './more.js';
 
@@ -148,7 +148,18 @@ const home = {
   },
 };
 
-const PAGES = { s: studentView, edit: editView, sched: schedView, sal: salView, stats: statsView, hol: holView, all: allView, help: helpView };
+/** από την ειδοποίηση «Πλήρωσε;»: #/lessons/pq/yes|other/<k> → καταχωρεί ή ανοίγει «Άλλο ποσό», και πάει στα Μαθήματα */
+const payQ = {
+  html: () => '<div class="card center small muted">…</div>',
+  mount(root, [s = ''], ui) {
+    const act = s.split('/')[0], k = s.slice(act.length + 1);
+    const x = L.toConfirm().find((y) => y.k === k);
+    ui.go('#/lessons');
+    if (!x) { setTimeout(() => ui.toast('Δεν χρωστάει κάτι για αυτό το μάθημα (ή έχει ήδη απαντηθεί)', 4000), 300); return; }
+    setTimeout(() => { if (act === 'yes') confirmPay(ui, x, x.a, x.mode === 'lesson' ? x.d : today()); else confirmOther(ui, x); }, 300);
+  },
+};
+const PAGES = { pq: payQ, s: studentView, edit: editView, sched: schedView, sal: salView, stats: statsView, hol: holView, all: allView, help: helpView };
 const pick = (p) => (!L.hasLessons() ? denied : PAGES[p[0]] || home);
 const denied = { html: () => '<div class="card">Τα μαθήματα φαίνονται μόνο στον Α.</div>' };
 export default {
