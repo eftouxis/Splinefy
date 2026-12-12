@@ -142,16 +142,18 @@ function importSheet(list) {
 export default {
   live: true, keepScroll: true,
   html(p) {
-    const all = K.sorted();
+    const sm = (() => { try { return localStorage.getItem('cardsSort') || 'freq'; } catch (_) { return 'freq'; } })();
+    const all = K.sorted(K.all(), sm);
     const has = (c) => (show === 'mine' ? c.who === me() : show === 'shared' ? !c.who : show ? c.who === show : K.visible(c, show));
     const tok = K.nrm(q).split(/\s+/).filter(Boolean);
     const l = all.filter((c) => has(c) && (!tok.length || tok.every((t) => K.nrm(`${c.name} ${c.note || ''} ${c.who || 'κοινη'}`).includes(t))));
     const act = l.filter((c) => !c.arch), arch = l.filter((c) => c.arch);
     const others = [...new Set(all.map((c) => c.who).filter((w) => w && w !== me()))];
     const chips = all.length ? `<div class="chips" style="margin-bottom:10px">${[['', 'Όλες'], ['mine', '👤 Δικές μου'], ...others.map((o) => [o, `🧑 ${o}`]), ['shared', '👥 Κοινές']].map(([v, t]) => `<button class="chip ${show === v ? 'on' : ''}" data-show="${esc(v)}">${esc(t)}</button>`).join('')}</div>` : '';
+    const sorts = all.length > 1 ? `<div class="row small" style="gap:6px;margin:-2px 0 10px;flex-wrap:wrap"><span class="muted">Σειρά:</span>${K.SORTS.map(([v, t]) => `<button class="chip ${sm === v ? 'on' : ''}" data-sort="${v}" style="margin:0">${t}</button>`).join('')}</div>` : '';
     const grid = (x) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${x.map(tile).join('')}</div>`;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
-      ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση κάρτας…" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}
+      ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση κάρτας…" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}${sorts}
       ${all.length ? (act.length ? grid(act) : `<div class="card muted center">Καμία κάρτα εδώ.</div>`) : `<div class="card"><b>QR και barcodes σε ένα σημείο</b><div class="small muted" style="margin:6px 0 10px">Κάρτες πόντων, γυμναστήριο, σταθμός, εισιτήρια — δικές σου, της Χαράς ή κοινές. Πρόσθεσε μία με «+ Κάρτα» ή φέρε όλες από το Catima.</div></div>`}
       ${arch.length ? `<button class="btn ghost" data-arch style="margin-top:10px">🗄 Αρχείο (${arch.length}) ${showArch ? '▴' : '▾'}</button>${showArch ? grid(arch) : ''}` : ''}
       <label class="btn" style="width:100%;margin-top:14px">📥 Εισαγωγή από Catima (.zip ή .csv)<input type="file" accept=".zip,.csv,application/zip,text/csv" data-imp hidden></label>`;
@@ -162,6 +164,7 @@ export default {
     root.querySelector('[data-back]').addEventListener('click', () => u.go('#/apps'));
     root.querySelector('[data-new]').addEventListener('click', () => editSheet());
     root.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { const c = K.all().find((x) => x.id === b.dataset.c); if (c) showCard(c); }));
+    root.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => { try { localStorage.setItem('cardsSort', b.dataset.sort); } catch (_) { /* */ } u.render(); }));
     root.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => { show = b.dataset.show; u.render(); }));
     root.querySelector('[data-arch]')?.addEventListener('click', () => { showArch = !showArch; u.render(); });
     const inp = root.querySelector('[data-q]');
