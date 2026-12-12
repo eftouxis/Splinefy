@@ -34,6 +34,7 @@ public class TodayWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, TodayWidget.class));
         if (ids.length > 0) for (int id : ids) m.updateAppWidget(id, render(c));
         CardsWidget.refresh(c);
+        CalWidget.refresh(c);                    // «Όλα» shows the same «Προσεχώς» and cards
         planMidnight(c);
     }
 
