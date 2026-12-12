@@ -15,6 +15,7 @@
 // Η εφαρμογή στέλνει εδώ μόνο τις υπενθυμίσεις (σημειώσεις μαθητών, Εργασίες, Φάρμακα: κείμενο και ώρα) — τίποτα οικονομικό.
 // Τα email πάνε μόνο στον λογαριασμό που έτρεξε το script.
 // «🔔 Στο κινητό»: το script βάζει γεγονός με ειδοποίηση στο Google Ημερολόγιο «Splinefy» (το βλέπεις στο κινητό σαν ειδοποίηση).
+// Τα Μαθήματα διαβάζουν από εδώ το ημερολόγιο των ιδιαιτέρων (doGet με cal=…), ώστε ο έλεγχος να γίνεται σε κάθε άνοιγμα χωρίς σύνδεση Google.
 // Μετά από ενημέρωση του κώδικα: ξανατρέξε «setup» (θα ζητήσει άδεια και για το Ημερολόγιο) — η διεύθυνση /exec μένει ίδια αν κάνεις
 // «Διαχείριση αναπτύξεων → ✎ → Έκδοση: Νέα έκδοση».
 
@@ -50,7 +51,21 @@ function send1(to, list, tail) {
     htmlBody: `<div style="font-family:sans-serif;font-size:15px"><ul style="padding-left:18px">${list.map(li).join('')}</ul><div style="color:#888;font-size:12px">${tail}</div></div>` });
 }
 
-function doGet() { return out('Splinefy υπενθυμίσεις: εντάξει'); }
+/** GET: έλεγχος ότι ζει · με ?cal=…&from=…&to=…&k=… δίνει στα Μαθήματα τα γεγονότα του ημερολογίου (μόνο ανάγνωση), για τον αυτόματο έλεγχο */
+function doGet(e) {
+  const q = (e && e.parameter) || {};
+  if (!q.cal) return out('Splinefy υπενθυμίσεις: εντάξει');
+  const json = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  const K = P.getProperty('KEY'); if (!K || q.k !== K) return json({ err: 'forbidden' });
+  const cal = CalendarApp.getCalendarsByName(q.cal)[0] || CalendarApp.getAllCalendars().filter((c) => c.getName().toLowerCase() === String(q.cal).toLowerCase())[0];
+  if (!cal) return json({ err: 'nocal' });
+  const day = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
+  const from = day(q.from), to = day(q.to); if (!from || !to) return json({ err: 'dates' });
+  const a = Utilities.parseDate(from + ' 00:00', TZ, 'yyyy-MM-dd HH:mm'), b = Utilities.parseDate(to + ' 23:59', TZ, 'yyyy-MM-dd HH:mm');
+  const ev = cal.getEvents(a, b).filter((x) => !x.isAllDayEvent()).slice(0, 1500)
+    .map((x) => ({ s: x.getTitle(), l: x.getLocation() || '', a: x.getStartTime().toISOString(), b: x.getEndTime().toISOString() }));
+  return json({ ev });
+}
 
 /** the app sends the whole list of open reminders: [{id, show:'yyyy-mm-dd', at?:'yyyy-mm-ddTHH:mm', icon, who, text, next}] */
 function doPost(e) {

@@ -63,7 +63,7 @@ export default {
     const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === 'Άλκης'));
     const lessonSum = lessons.reduce((s, r) => s + (r.a || 0), 0);
     return `
-    <div class="top" style="justify-content:flex-end">${syncBadge()}</div>
+    ${syncBadge()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
