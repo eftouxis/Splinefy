@@ -42,7 +42,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
         </receiver>
-        <receiver android:name=".CardsWidget" android:exported="true" android:label="Splinefy · Κάρτες QR">
+        <receiver android:name=".CardsWidget" android:exported="true" android:label="Splinefy · Έξοδο + κάρτες QR">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

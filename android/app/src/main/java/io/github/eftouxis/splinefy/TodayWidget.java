@@ -45,6 +45,8 @@ public class TodayWidget extends AppWidgetProvider {
 
     /** 📌 1–3 cards as buttons that open the QR straight away; returns how many */
     static int cardButtons(Context c, RemoteViews v, JSONObject o) {
+        Intent exp = new Intent(c, MainActivity.class).putExtra("hash", "#/add/exp").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setOnClickPendingIntent(R.id.e0, PendingIntent.getActivity(c, 9, exp, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         for (int b : CARD_BTNS) v.setViewVisibility(b, View.GONE);
         JSONArray cs = o.optJSONArray("cards");
         int n = 0;
@@ -75,7 +77,7 @@ public class TodayWidget extends AppWidgetProvider {
         List<String> rows = new ArrayList<>();
         boolean any = false;
         JSONObject o = data(c);
-        v.setViewVisibility(R.id.cards, cardButtons(c, v, o) > 0 ? View.VISIBLE : View.GONE);
+        cardButtons(c, v, o);
         try {
             any = o.length() > 0;
             if (o.optBoolean("lessons")) {
