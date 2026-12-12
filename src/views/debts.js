@@ -20,7 +20,7 @@ export default {
     const row = (go, dot, name, sub, amt, cls, lab) => `<div class="item" data-go="${go}"><div class="dot">${dot}</div>
       <div class="grow"><div class="t">${esc(name)}</div><div class="s">${sub}</div></div>
       <div class="right"><div class="amt ${cls}">${amt}</div><div class="small muted">${lab}</div></div></div>`;
-    return `<div class="top"><h1>Οφειλές</h1>${syncBadge()}</div>
+    return `${syncBadge()}
     ${balancesHtml()}
     ${(() => { const ph = me === 'Άλκης' ? Math.max(0, d.philippos) : 0; const iOwe = ps.reduce((s2, x) => s2 + (x.b < -0.005 ? -x.b : 0), 0) + (me === 'Άλκης' ? Math.max(0, -owe) : Math.max(0, owe)) + ph;
       const owedMe = ps.reduce((s2, x) => s2 + (x.b > 0.005 ? x.b : 0), 0) + (me === 'Άλκης' ? Math.max(0, owe) : Math.max(0, -owe)) + (od && od.owed > 0 ? od.owed : 0);

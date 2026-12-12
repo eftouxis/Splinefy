@@ -10,7 +10,7 @@ export default {
   live: true,
   html() {
     const R = PL.room(); const ps = P.people().map((p) => PL.status(p)).filter(Boolean); const gs = PL.goals();
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Στόχοι</h1><button class="btn sm primary" data-new>+ Στόχος</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new>+ Στόχος</button></div>
     ${R ? `<div class="card"><div class="small muted">Αυτόν τον μήνα δεσμεύονται</div><div class="mid">${eur(R.due)}</div>
       <div class="small ${R.level === 'ok' ? 'muted' : 'neg'}">μπορείς να ξοδέψεις ακόμα ${eur(Math.max(0, R.free))}${R.level === 'over' ? ` · ξεπέρασες κατά ${eur(-R.free)}` : ''}</div></div>` : ''}
     <h2>Ξεχρέωμα</h2>

@@ -27,7 +27,7 @@ export default {
         <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}</div><div class="s">${dShort(r.d)} · ${esc(r.kind === 'Μεταφορά' ? (inn ? 'από τον λογαριασμό του' : 'στον λογαριασμό του') : r.cat || '')}</div></div>
         <div class="right"><div class="amt ${inn ? 'pos' : ''}">${inn ? '+' : '−'}${eur(Math.abs(x.T))}</div><div class="small muted">υπόλ. ${eur(x.bal)}</div></div></div>`;
     }
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>👶 Φίλιππος</h1></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     <div class="card kpi"><div class="label">${bal >= 0 ? 'Τα λεφτά του (που κρατάς ή έχει σε μετρητά)' : 'Σου χρωστάει'}</div><div class="big ${bal >= 0 ? 'neg' : 'pos'}">${eur(Math.abs(bal))}</div>
       <div class="small muted" style="margin-top:4px">«+ Μπήκαν»: δώρα, επιδόματα. «− Από τα λεφτά του»: ό,τι πληρώνεται με τα δικά του (μετρητά ή όσα του κρατάς) — μειώνει το ποσό. Ό,τι του αγοράζετε εσείς, γράψ’ το κανονικά με «Για ποιον: Κοινό».</div></div>
     <div class="grid3 quick" style="margin-bottom:12px"><a class="btn green" href="#/add/inc?for=Φίλιππος">+ Μπήκαν</a><a class="btn red" href="#/add/exp?for=Φίλιππος">− Από τα λεφτά του</a><a class="btn blue" href="#/add/trf?for=Φίλιππος">⇄ Λογαριασμός</a></div>

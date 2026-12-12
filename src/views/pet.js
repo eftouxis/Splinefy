@@ -243,13 +243,13 @@ export default {
   html(p) {
     const tab = TABS.some(([k]) => k === p[0]) ? p[0] : 'sum';
     if (!P.hasData()) {
-      return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>🐕 Κατοικίδιο</h1></div>
+      return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
         <div class="card"><b>Βιβλιάριο υγείας</b><div class="small muted" style="margin:6px 0 10px">Επισκέψεις, εμβόλια, βάρος, φάρμακα, περιστατικά και έγγραφα — με αναζήτηση σε όλα. Αν έχεις αρχείο ιστορικού (.json), εισήγαγέ το εδώ· αλλιώς ξεκίνα γράφοντας τα στοιχεία.</div>
         <label class="btn primary" style="width:100%">📥 Εισαγωγή ιστορικού (.json)<input type="file" accept=".json,application/json" data-seed hidden></label>
         <button class="btn" data-prof0 style="width:100%;margin-top:8px">+ Νέο (χωρίς ιστορικό)</button></div>`;
     }
     const add = { docs: ['data-newd', '+ Έγγραφο'], weight: ['data-neww', '+ Ζύγισμα'], vac: ['data-newx', '+ Εμβόλιο'], inc: ['data-newi', '+ Περιστατικό'] }[tab] || ['data-newe', '+ Νέο'];
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>🐕 ${esc(P.name())}</h1><button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button></div>
       <div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση: ${esc([...P.quick(3), (P.events()[0]?.d || today()).slice(0, 4)].join(', '))}…" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>
       <div class="tabs" data-tabs ${q ? 'style="opacity:.5"' : ''}>${TABS.map(([k, l]) => `<button class="${!q && k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div data-body>${q ? search() : ((TOK = []), TAB[tab]())}</div>`;

@@ -287,7 +287,7 @@ export default {
   live: true,
   html([who] = []) {
     const l = M.all().filter((m) => !who || disp(m.who) === who); const on = l.filter((m) => !M.status(m).over), off = l.filter((m) => M.status(m).over); const bk = book(who);
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${who ? `💊 ${esc(who)}` : 'Φάρμακα'}</h1></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     <div class="chips" style="margin-bottom:12px"><a class="chip ${who ? '' : 'on'}" href="#/meds" style="text-decoration:none">Όλοι</a>${people().map((p) => `<a class="chip ${p === who ? 'on' : ''}" href="#/meds/${encodeURIComponent(p)}" style="text-decoration:none">${ico(p)} ${esc(p)}</a>`).join('')}</div>
     <div class="grid2" style="margin-bottom:10px"><button class="btn primary" data-new>+ Φάρμακο</button><button class="btn" data-rx>📋 Από συνταγή</button></div>
     ${bk ? `<a class="note small" href="${bk}" style="display:block;text-decoration:none;color:inherit;margin-bottom:10px">${ico(who)} Βιβλιάριο υγείας: επισκέψεις, εμβόλια, βάρος ›</a>` : ''}

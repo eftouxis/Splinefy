@@ -61,8 +61,7 @@ export default {
       return { sp, n, base: d?.hasBase };
     });
     const theme = document.documentElement.dataset.theme || 'auto';
-    return `<div class="top"><h1>Ρυθμίσεις</h1></div>
-    <div class="list"><a class="item" href="#/rec" style="text-decoration:none;color:inherit"><div class="dot">↻</div><div class="grow t">Επαναλαμβανόμενα έσοδα / έξοδα</div><div class="muted">›</div></a>
+    return `<div class="list"><a class="item" href="#/rec" style="text-decoration:none;color:inherit"><div class="dot">↻</div><div class="grow t">Επαναλαμβανόμενα έσοδα / έξοδα</div><div class="muted">›</div></a>
       <a class="item" href="#/cats" style="text-decoration:none;color:inherit"><div class="dot">🏷️</div><div class="grow t">Κατηγορίες και «Είδος»</div><div class="muted">›</div></a>
       <a class="item" href="#/names" style="text-decoration:none;color:inherit"><div class="dot">✏️</div><div class="grow t">Ενιαία ονόματα <span class="small muted">(ίδια γραφή για κάθε έξοδο)</span></div><div class="muted">›</div></a>
       ${(() => { const sb = startBal(); return `<div class="item click" data-sbal><div class="dot">🏁</div><div class="grow t">Αρχικό υπόλοιπο <span class="small muted">${sb ? `${sb.d.split('-').reverse().join('/')} · ${eur(sb.a)}` : '— δεν έχει οριστεί'}</span></div><div class="muted">›</div></div>`; })()}

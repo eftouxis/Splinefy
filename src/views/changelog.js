@@ -2,6 +2,9 @@
 import { esc } from '../util.js';
 
 export const LOG = [
+  ['2.190', '12/12/2026', [
+    'Έφυγε ο τίτλος πάνω πάνω από όλες τις καρτέλες και τις εφαρμογές (το λέει η μπάρα κάτω) · μένουν το ‹ πίσω, τα κουμπιά και οι τίτλοι που λένε ποιο είναι (μαθητής, όχημα, βιβλίο, άτομο κ.λπ.)',
+  ]],
   ['2.189', '12/12/2026', [
     'Εφαρμογή Android: κουμπιά για τις κάρτες QR με 📌 1–3 στο widget «Σήμερα» και νέο μικρό widget «Κάρτες QR» — ένα πάτημα ανοίγει τον κωδικό',
   ]],
@@ -812,7 +815,7 @@ export const VERSION = LOG[0][0];
 
 export default {
   html() {
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Τι άλλαξε</h1></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     ${LOG.map(([v, d, items]) => `<div class="card"><div class="row"><b class="grow">Έκδοση ${esc(v)}</b><span class="small muted">${esc(d)}</span></div>
       <ul style="margin:6px 0 0;padding-left:20px">${items.map((x) => `<li class="small" style="margin:3px 0">${esc(x)}</li>`).join('')}</ul></div>`).join('')}`;
   },

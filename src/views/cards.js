@@ -150,7 +150,7 @@ export default {
     const others = [...new Set(all.map((c) => c.who).filter((w) => w && w !== me()))];
     const chips = all.length ? `<div class="chips" style="margin-bottom:10px">${[['', 'Όλες'], ['mine', '👤 Δικές μου'], ...others.map((o) => [o, `🧑 ${o}`]), ['shared', '👥 Κοινές']].map(([v, t]) => `<button class="chip ${show === v ? 'on' : ''}" data-show="${esc(v)}">${esc(t)}</button>`).join('')}</div>` : '';
     const grid = (x) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${x.map(tile).join('')}</div>`;
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>💳 Κάρτες</h1><button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
       ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση κάρτας…" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}
       ${all.length ? (act.length ? grid(act) : `<div class="card muted center">Καμία κάρτα εδώ.</div>`) : `<div class="card"><b>QR και barcodes σε ένα σημείο</b><div class="small muted" style="margin:6px 0 10px">Κάρτες πόντων, γυμναστήριο, σταθμός, εισιτήρια — δικές σου, της Χαράς ή κοινές. Πρόσθεσε μία με «+ Κάρτα» ή φέρε όλες από το Catima.</div></div>`}
       ${arch.length ? `<button class="btn ghost" data-arch style="margin-top:10px">🗄 Αρχείο (${arch.length}) ${showArch ? '▴' : '▾'}</button>${showArch ? grid(arch) : ''}` : ''}

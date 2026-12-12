@@ -14,8 +14,7 @@ export default {
     const hasS = l.some(S); const yrs = [...new Set(l.map((x) => Number(x.r.d.slice(0, 4))))].sort((a, b) => b - a);
     const ms = Array.from({ length: 12 }, (_, i) => `${selY}-${String(i + 1).padStart(2, '0')}`).filter((m) => m <= t.slice(0, 7));
     const cell = (f, key, cat) => { const v = sum(f); return `<td class="r ${v ? 'click' : 'muted'}" ${v ? `data-l="${key}|${cat}"` : ''}>${v ? eur(v) : '—'}</td>`; };
-    return `<div class="top"><h1>Επενδύσεις</h1></div>
-    <div class="${hasS ? 'grid2' : ''}"><div class="card kpi click" data-l="all|Επενδύσεις"><div class="label">📈 Επενδύσεις συνολικά</div><div class="mid">${eur(sum(I))}</div><div class="small muted">φέτος ${eur(sum((x) => I(x) && x.r.d.startsWith(String(Y))))}</div></div>
+    return `<div class="${hasS ? 'grid2' : ''}"><div class="card kpi click" data-l="all|Επενδύσεις"><div class="label">📈 Επενδύσεις συνολικά</div><div class="mid">${eur(sum(I))}</div><div class="small muted">φέτος ${eur(sum((x) => I(x) && x.r.d.startsWith(String(Y))))}</div></div>
       ${hasS ? `<div class="card kpi click" data-l="all|Αποταμίευση"><div class="label">🐷 Αποταμίευση συνολικά</div><div class="mid">${eur(sum(S))}</div><div class="small muted">φέτος ${eur(sum((x) => S(x) && x.r.d.startsWith(String(Y))))}</div></div>` : ''}</div>
     <h2>Ανά χρονιά</h2>
     <div class="card"><table class="t st"><tr><th>Έτος</th><th class="r">📈 Επενδύσεις</th>${hasS ? '<th class="r">🐷 Αποταμίευση</th>' : ''}</tr>

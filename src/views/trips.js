@@ -11,7 +11,7 @@ const listView = {
     const t = today();
     const all = T.trips().map((x) => ({ x, s: T.summary(x.name) })).sort((a, b) => ((b.s.to || b.x.end || '9') > (a.s.to || a.x.end || '9') ? 1 : -1));
     const on = T.tripOn(t);
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Ταξίδια</h1><button class="btn sm primary" data-new>+ Ταξίδι</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new>+ Ταξίδι</button></div>
     ${on ? `<div class="note" style="margin-bottom:10px">✈️ Τώρα είσαι στο «<b>${esc(on.name)}</b>» — ό,τι έξοδο γράφεις μπαίνει εκεί μόνο του (μπορείς να το βγάλεις από το έξοδο).</div>` : ''}
     <div class="list">${all.map(({ x, s }) => `<div class="item" data-go="#/trips/${encodeURIComponent(x.name)}"><div class="dot">✈️</div>
       <div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${[T.whoTxt(x), x.start ? span(x) : s.from ? dFull(s.from) : '', s.list.length ? `${s.list.length} έξοδα · ${eur(s.N / s.days)}/μέρα` : 'κανένα έξοδο ακόμα', x.auto !== false && x.start && x.end && t <= x.end ? '<span class="pos">αυτόματα</span>' : ''].filter(Boolean).join(' · ')}</div></div>

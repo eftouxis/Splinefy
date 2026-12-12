@@ -52,7 +52,7 @@ export default {
   live: true,
   html() {
     const P = F.plan(); const t = today(); const ti = F.dayIdx(t); if (sel == null) sel = ti;
-    const top = `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow">🥗 Διατροφή</h1></div>`;
+    const top = `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>`;
     if (!P) return `${top}<div class="card">Δεν υπάρχει ακόμα πρόγραμμα. Πέρασέ το από <b>Ρυθμίσεις → Εισαγωγή</b> (αρχείο .json).</div>${weightCard()}`;
     const day = P.days?.[sel] || { meals: [] }; const isToday = sel === ti; const done = F.log(t)?.done || {}; const pr = F.prefs();
     const kc = day.meals.reduce((s, m) => s + (m.kcal || 0), 0), pp = day.meals.reduce((s, m) => s + (m.p || 0), 0);

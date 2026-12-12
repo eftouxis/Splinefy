@@ -38,7 +38,7 @@ function home() {
   const kinds = [...new Set(B.map((b) => b.kind))].map((k) => ({ k, s: sum(B.filter((b) => b.kind === k && inR(b, f, t))), p: sum(B.filter((b) => b.kind === k && inR(b, pf, pt))) }))
     .filter((x) => x.s.n || rg.k !== 'all').sort((a, b) => b.s.a - a.s.a);
   const tot = kinds.reduce((s, x) => s + x.s.a, 0), ptot = kinds.reduce((s, x) => s + x.p.a, 0);
-  return `<div class="top"><h1>Λογαριασμοί</h1></div>
+  return `
   ${rangeBar(f, t)}
   <div class="card kpi"><div class="label">Σύνολο λογαριασμών</div><div class="mid">${eur(tot)}</div>${rg.k !== 'all' && ptot ? `<div class="small muted">ίδιο διάστημα πριν ένα χρόνο ${eur(ptot)}</div>` : ''}</div>
   <div class="list">${kinds.map(({ k, s, p }) => `<div class="item click" data-kind="${esc(k)}"><div class="dot">${ic(k)}</div>
