@@ -179,8 +179,8 @@ function calOp(q) {
       const a = day(q.from), b = day(q.to); b.setDate(b.getDate() + 1);
       const ids = String(q.cals || '').split(',').filter(Boolean); const ev = []; const bad = [];
       ids.forEach((id, ci) => { try { getCal(id).getEvents(a, b).forEach((x) => ev.push(pack(x, ci))); } catch (e) { bad.push(id); } });
-      birthdays(ev);
-      return json({ ev: ev.slice(0, 3000), bad });
+      const bd = birthdays(ev);
+      return json({ ev: ev.slice(0, 3000), bad, bd });
     }
     const o = q.o || JSON.parse(q.d || '{}');
     if (q.op === 'move') { const c = getCal(o.cal); const ev = find(c, o.id, o.a); setTimes(ev, ev.isAllDayEvent(), o.na, o.nb); return json({ ok: 1, e: pack(ev, 0) }); }
@@ -235,10 +235,10 @@ function cutSeries(calId, c, id, ev) {
 const BDAY = /^(?:Γενέθλια(?: του\/της| του| της)?|Birthday(?: of)?|Happy birthday)[:\s]+(.+?)\s*$|^(.+?)['’]s birthday$/i;
 const nkey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 function contacts() {
-  const cache = CacheService.getScriptCache(); const hit = cache.get('bdays'); if (hit) return JSON.parse(hit);
+  const cache = CacheService.getScriptCache(); const hit = cache.get('bdays2'); if (hit) return { map: JSON.parse(hit), st: 'ok' };
   const map = {};
+  if (typeof People === 'undefined') return { map, st: 'noapi' };
   try {
-    if (typeof People === 'undefined') return map;
     let tok = '';
     do {
       const r = People.People.Connections.list('people/me', { personFields: 'names,birthdays,photos', pageSize: 1000, pageToken: tok || undefined });
@@ -250,16 +250,29 @@ function contacts() {
       });
       tok = r.nextPageToken || '';
     } while (tok);
-  } catch (e) { /* χωρίς People API */ }
-  try { cache.put('bdays', JSON.stringify(map), 21600); } catch (_) { /* πολύ μεγάλο */ }
-  return map;
+  } catch (e) { return { map, st: /permission|scope|auth/i.test(String(e)) ? 'auth' : String(e.message || e).slice(0, 200) }; }   // δεν μπαίνει στην cache: ξαναδοκιμάζει
+  try { cache.put('bdays2', JSON.stringify(map), 21600); } catch (_) { /* πολύ μεγάλο */ }
+  return { map, st: 'ok' };
+}
+// Τρέξ' το μία φορά από τον editor (▷ Εκτέλεση): ζητάει την άδεια για τις Επαφές και γράφει στο αρχείο καταγραφής τι βρήκε.
+function testContacts() {
+  CacheService.getScriptCache().remove('bdays2');
+  if (typeof People === 'undefined') { Logger.log('Λείπει το «People API»: Υπηρεσίες (＋) → People API → Προσθήκη.'); return; }
+  const r = People.People.Connections.list('people/me', { personFields: 'names,birthdays', pageSize: 1000 });
+  const all = r.connections || []; const yr = all.filter((p) => (p.birthdays || []).some((x) => x.date && x.date.year));
+  Logger.log(`OK: ${all.length} επαφές, ${yr.length} με έτος γέννησης (μόνο αυτές δείχνουν ηλικία).`);
+  const a = new Date(), b = new Date(a.getTime() + 60 * 864e5);
+  CalendarApp.getAllCalendars().filter((c) => /γενέθλια|birthday|contacts/i.test(c.getName() + c.getId())).forEach((c) => c.getEvents(a, b).slice(0, 3).forEach((x) => {
+    const ev = [{ ad: 1, s: x.getTitle(), a: Utilities.formatDate(x.getAllDayStartDate(), TZ, 'yyyy-MM-dd') }]; birthdays(ev); Logger.log(`«${x.getTitle()}» → ${ev[0].bt || '(δεν αναγνωρίστηκε)'}`);
+  }));
 }
 function birthdays(ev) {
-  const list = ev.filter((e) => e.ad && BDAY.test(e.s)); if (!list.length) return;
-  const map = contacts();
+  const list = ev.filter((e) => e.ad && BDAY.test(e.s)); if (!list.length) return '';
+  const { map, st } = contacts();
   list.forEach((e) => {
     const m = e.s.match(BDAY); const name = (m[1] || m[2] || '').trim(); const c = map[nkey(name)];
     const age = c && c.y ? Number(String(e.a).slice(0, 4)) - c.y : 0;
     e.bt = age > 0 && age < 130 ? `${name} (${age})` : name; if (c && c.p) e.bp = c.p;
   });
+  return st;
 }

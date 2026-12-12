@@ -83,7 +83,8 @@ function body() {
     <div class="grid2"><button class="btn primary" data-copycode>📋 Αντιγραφή κώδικα</button><button class="btn" data-retry>Ξανά</button></div></div>`;
   const st = X.stars();
   const bar = st.length ? `<div class="cx-bar">${st.map((c) => `<button data-q="${esc(c.id)}" class="${X.isShown(c.id) ? 'on' : ''}" style="--c:${esc(c.col)}">${esc(X.nm(c))}</button>`).join('')}</div>` : '';
-  return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}<div class="cx-wrap${st.length ? ' has-bar' : ''}">${grid()}</div>${bar}`;
+  const bd = X.bdState();
+  return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}${bd !== 'ok' ? `<button class="small" data-bdhelp style="all:unset;display:block;color:var(--red);margin:4px 2px;cursor:pointer">🎂 Χωρίς ηλικία: ${bd === 'noapi' ? 'λείπει το People API' : bd === 'auth' ? 'λείπει η άδεια για τις Επαφές' : esc(bd)} ›</button>` : ''}<div class="cx-wrap${st.length ? ' has-bar' : ''}">${grid()}</div>${bar}`;
 }
 
 function paint() {
@@ -181,6 +182,18 @@ function edit(e, base = null) {
   });
 }
 
+function bdHelp() {
+  const noapi = X.bdState() === 'noapi';
+  sheet(`<div class="mid" style="margin-bottom:6px">🎂 Ηλικία στα γενέθλια</div><ol class="small" style="padding-left:18px;line-height:1.6">
+    <li>script.google.com → «Splinefy υπενθυμίσεις».</li>
+    ${noapi ? '<li>Αριστερά «Υπηρεσίες» (＋) → «People API» → Προσθήκη.</li>' : ''}
+    <li>Πάνω, δίπλα στο ▷ Εκτέλεση, διάλεξε <b>testContacts</b> → ▷ Εκτέλεση.</li>
+    <li>Έλεγχος αδειών → λογαριασμός σου → Advanced → Go to… → Allow (εδώ ζητάει τις Επαφές).</li>
+    <li>Στο αρχείο καταγραφής δες πόσες επαφές έχουν έτος γέννησης.</li>
+    <li>Γύρνα εδώ: ⋮ → ⟳ Συγχρονισμός.</li></ol>
+    <div class="small muted">Ηλικία βγαίνει μόνο για επαφές με έτος γέννησης.</div>`, () => {});
+}
+
 function menu() {
   const v = nDays();
   sheet(`<div class="small muted" style="margin:0 2px 4px">Ημέρες στην οθόνη</div><div class="seg" data-v style="margin-bottom:12px">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${n === 7 ? '7 · Εβδ.' : n}</button>`).join('')}</div>
@@ -224,6 +237,7 @@ function bind() {
   di.onchange = () => { if (di.value) goTo(fixStart(di.value), false); };
   q('[data-copycode]')?.addEventListener('click', async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } });
   q('[data-retry]')?.addEventListener('click', () => { X.forget(); load(true); });
+  q('[data-bdhelp]')?.addEventListener('click', bdHelp);
   root.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { X.quick(b.dataset.q); paint(); load(true); }; });
   const wrap = q('.cx-wrap'); if (!wrap) return;
   wrap.addEventListener('touchstart', onDown, { passive: true });
