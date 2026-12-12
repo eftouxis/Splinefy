@@ -1,0 +1,90 @@
+// 📅 Ημερολόγιο: όλα τα Google ημερολόγια, μέσα από το δικό σου Apps Script («Splinefy υπενθυμίσεις», tools/reminders-gas.js → calOp).
+// Χωρίς σύνδεση Google: διαβάζει και γράφει με το μυστικό κλειδί του script. Ό,τι φορτώθηκε μένει στη συσκευή (φαίνεται και χωρίς ίντερνετ).
+// Γεγονός: {cal, id, s:τίτλος, l:τοποθεσία, n:σημειώσεις, ad:ολοήμερο, a/b: ISO ώρα (ή yyyy-mm-dd, b χωρίς να μετράει), r:επαναλαμβανόμενο, col}
+import * as RM from './remind.js';
+import { addDays, iso } from './util.js';
+
+const LS = { get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (_) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* γεμάτο */ } } };
+export const ready = () => !!RM.pref().url && !!RM.pref().key;
+export let scriptOld = false;
+
+async function call(op, o = null, params = {}) {
+  const r = RM.pref(); if (!r.url || !r.key) throw new Error('noscript');
+  const res = o ? await fetch(r.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: r.key, op, o }) })
+    : await fetch(`${r.url}?${new URLSearchParams({ k: r.key, op, ...params })}`, { redirect: 'follow' });
+  if (!res.ok) throw new Error(`script ${res.status}`);
+  const txt = await res.text(); let j; try { j = JSON.parse(txt); } catch (_) { scriptOld = true; throw new Error('old'); }
+  if (j.err === 'nocal' && op === 'ev') { scriptOld = true; throw new Error('old'); }        // παλιό script: δεν ξέρει το op
+  if (j.err) throw new Error(j.err === 'forbidden' ? 'λάθος κλειδί του script' : /permission|access|denied|read.?only|δεν έχετε|άδεια/i.test(j.err) ? 'το ημερολόγιο είναι μόνο για ανάγνωση' : j.err === 'notfound' ? 'το γεγονός δεν βρέθηκε (άλλαξε ήδη;)' : j.err);
+  scriptOld = false; return j;
+}
+
+// ---- ημερολόγια
+export let cals = LS.get('calx.cals', []);
+export const cal = (id) => cals.find((c) => c.id === id) || null;
+export async function loadCals() { const j = await call('cals'); cals = (j.cals || []).sort((a, b) => b.def - a.def || b.own - a.own || a.name.localeCompare(b.name)); LS.set('calx.cals', cals); return cals; }
+export const prefs = () => LS.get('calx.p', { view: 3, hide: null });
+export const setPrefs = (f) => LS.set('calx.p', { ...prefs(), ...f });
+const hidden = () => { const h = prefs().hide; return new Set(h || cals.filter((c) => c.hid).map((c) => c.id)); };
+export const visible = () => cals.filter((c) => !hidden().has(c.id));
+export const isShown = (id) => !hidden().has(id);
+export function toggle(id) { const h = hidden(); if (h.has(id)) h.delete(id); else h.add(id); setPrefs({ hide: [...h] }); }
+export const color = (e) => e.col || cal(e.cal)?.col || '#5b8def';
+
+// ---- γεγονότα: μία λίστα στη συσκευή + ποιες μέρες φορτώθηκαν πότε
+let evs = LS.get('calx.ev', []); let got = LS.get('calx.got', {});
+const persist = () => {
+  const lo = addDays(iso(new Date()), -45), hi = addDays(iso(new Date()), 120);        // κρατάει ~5 μήνες
+  evs = evs.filter((e) => dayOf(e.b, e.ad, true) >= lo && dayOf(e.a, e.ad) <= hi);
+  Object.keys(got).forEach((d) => { if (d < lo || d > hi) delete got[d]; });
+  LS.set('calx.ev', evs); LS.set('calx.got', got);
+};
+export const dayOf = (v, ad, end = false) => (ad ? (end ? addDays(v, -1) : v) : iso(new Date(end ? new Date(v).getTime() - 1 : v)));
+export const keyOf = (e) => `${e.cal}|${e.id}|${e.a}`;
+export const days = (e) => { const a = dayOf(e.a, e.ad), b = dayOf(e.b, e.ad, true); const out = []; for (let d = a; d <= (b < a ? a : b) && out.length < 62; d = addDays(d, 1)) out.push(d); return out; };
+/** γεγονότα που πέφτουν μέσα στις μέρες from..to (ορατά ημερολόγια) */
+export function inRange(from, to) { const sh = hidden(); return evs.filter((e) => !sh.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from); }
+export const loadedAt = (from, to) => { let m = Infinity; for (let d = from; d <= to; d = addDays(d, 1)) m = Math.min(m, got[d] || 0); return m; };
+let busy = null;
+/** φέρνει from..to από το Google (όλα τα ορατά ημερολόγια) */
+export async function fetchRange(from, to) {
+  if (busy) await busy.catch(() => {});
+  busy = (async () => {
+    if (!cals.length) await loadCals();
+    const ids = visible().map((c) => c.id); if (!ids.length) return;
+    const j = await call('ev', null, { from, to, cals: ids.join(',') });
+    const fresh = (j.ev || []).map((e) => fromSrv(e, ids[e.c]));
+    const set = new Set(ids);
+    evs = evs.filter((e) => !(set.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from) || e.tmp).concat(fresh);
+    const now = Date.now(); for (let d = from; d <= to; d = addDays(d, 1)) got[d] = now;
+    persist();
+  })();
+  try { await busy; } finally { busy = null; }
+}
+export const forget = () => { got = {}; LS.set('calx.got', got); };
+
+// ---- αλλαγές: φαίνονται αμέσως, γράφονται στο Google από πίσω· αν αποτύχει, γυρνάνε πίσω
+const replace = (old, nu) => { const k = keyOf(old); const i = evs.findIndex((e) => keyOf(e) === k); if (i >= 0) { if (nu) evs[i] = nu; else evs.splice(i, 1); } else if (nu) evs.push(nu); persist(); };
+const fromSrv = (e, cal) => ({ cal, id: e.i, s: e.s || '', l: e.l || '', n: e.n || '', ad: e.ad ? 1 : 0, a: e.a, b: e.b, r: e.r ? 1 : 0, col: e.col || '' });
+export async function move(e, na, nb) {
+  const nu = { ...e, a: na, b: nb, tmp: 1 }; replace(e, nu);
+  try { const j = await call('move', { cal: e.cal, id: e.id, a: e.a, na, nb }); replace(nu, fromSrv(j.e, e.cal)); return j; } catch (x) { replace(nu, e); throw x; }
+}
+export async function copy(e, na, nb) {
+  const nu = { ...e, id: 'tmp' + Date.now(), a: na, b: nb, tmp: 1 }; replace(nu, nu);
+  try { const j = await call('copy', { cal: e.cal, id: e.id, a: e.a, na, nb }); const done = fromSrv(j.e, e.cal); replace(nu, done); return done; } catch (x) { replace(nu, null); throw x; }
+}
+/** νέο (e = null) ή αλλαγή: f = {cal, s, l, n, ad, a, b} */
+export async function save(e, f) {
+  const nu = { ...(e || {}), ...f, id: e?.id || 'tmp' + Date.now(), tmp: 1 }; if (e) replace(e, nu); else replace(nu, nu);
+  try {
+    const j = await call('save', { cal: e ? e.cal : f.cal, ncal: f.cal, id: e?.id || '', a: e?.a || '', s: f.s, l: f.l, n: f.n, ad: f.ad ? 1 : 0, na: f.a, nb: f.b });
+    const done = fromSrv(j.e, f.cal); replace(nu, done); return done;
+  } catch (x) { replace(nu, e || null); throw x; }
+}
+export async function del(e) {
+  replace(e, null);
+  try { await call('del', { cal: e.cal, id: e.id, a: e.a }); } catch (x) { replace(e, e); throw x; }
+}
+/** για το widget: τα επόμενα γεγονότα από τη συσκευή (ό,τι έχει φορτωθεί) */
+export function upcoming(daysAhead = 7) { const t = iso(new Date()); return inRange(t, addDays(t, daysAhead)).sort((x, y) => (dayOf(x.a, x.ad) === dayOf(y.a, y.ad) ? (y.ad - x.ad) || (x.a < y.a ? -1 : 1) : dayOf(x.a, x.ad) < dayOf(y.a, y.ad) ? -1 : 1)); }

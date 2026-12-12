@@ -1,0 +1,275 @@
+// #/cal — 📅 Ημερολόγιο: όλα τα Google ημερολόγια σε ημέρα / 3 ημέρες / εβδομάδα.
+// Παρατεταμένο πάτημα σε γεγονός και σύρσιμο: μετακίνηση (προεπιλογή) ή αντιγραφή (⧉ πάνω). Πάτημα: λεπτομέρειες · πάτημα σε κενό: νέο.
+import { esc, addDays, iso, parseISO, pad, MSHORT, MONTHS_GEN } from '../util.js';
+import * as X from '../calendar.js';
+import { isApp } from '../native.js';
+import { sheet } from './lessons/ui.js';
+
+const HH = 52;                                  // ύψος μιας ώρας (px)
+const DN = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
+let ui = null, start = null, copyMode = false, loading = false, err = '', root = null;
+const nDays = () => Number(X.prefs().view) || 3;
+const monday = (d) => { const x = parseISO(d); return addDays(d, -((x.getDay() + 6) % 7)); };
+const fixStart = (d) => (nDays() === 7 ? monday(d) : d);
+const week = (d) => { const t = parseISO(d); t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)); const w1 = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); };
+const hm = (v) => { const d = new Date(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const mins = (v) => { const d = new Date(v); return d.getHours() * 60 + d.getMinutes(); };
+const at = (day, m) => { const d = parseISO(day); d.setMinutes(m); return d.toISOString(); };
+const ink = (hex) => { const m = String(hex).match(/^#?([0-9a-f]{6})$/i); if (!m) return '#fff'; const n = parseInt(m[1], 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#1d2733' : '#fff'; };
+const range = () => { const d = []; for (let i = 0; i < nDays(); i++) d.push(addDays(start, i)); return d; };
+const mapUrl = (l) => (isApp ? `geo:0,0?q=${encodeURIComponent(l)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l)}`);
+const strip = (s) => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const fmtErr = (e) => (e.message === 'old' ? 'χρειάζεται νέα έκδοση του script' : e.message === 'noscript' ? 'δεν έχει ρυθμιστεί το script' : e.message);
+
+function title() {
+  const d = range(); const a = parseISO(d[0]), b = parseISO(d[d.length - 1]);
+  if (d.length === 1) return [`${DN[a.getDay()]} ${a.getDate()} ${MSHORT[a.getMonth()]}`, `Εβδομάδα ${week(d[0])}`];
+  return [a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${MSHORT[b.getMonth()]}` : `${a.getDate()} ${MSHORT[a.getMonth()]} – ${b.getDate()} ${MSHORT[b.getMonth()]}`, `Εβδομάδα ${week(d[0])}`];
+}
+
+/** θέσεις των γεγονότων μιας μέρας: όσα επικαλύπτονται μοιράζονται το πλάτος */
+function lay(day, list) {
+  const items = list.map((e) => {
+    const s = X.dayOf(e.a, false) < day ? 0 : mins(e.a); const en = X.dayOf(e.b, false, true) > day ? 1440 : mins(e.b) || 1440;
+    return { e, s, en: Math.max(en, s + 20) };
+  }).sort((x, y) => x.s - y.s || y.en - x.en);
+  let group = [], end = -1; const out = [];
+  const flush = () => { const lanes = []; group.forEach((it) => { let i = lanes.findIndex((l) => l <= it.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = it.en; it.lane = i; }); group.forEach((it) => { it.n = lanes.length; out.push(it); }); group = []; };
+  items.forEach((it) => { if (it.s >= end && group.length) flush(); group.push(it); end = Math.max(end, it.en); });
+  if (group.length) flush();
+  return out;
+}
+
+function grid() {
+  const d = range(); const t = iso(new Date()); const evs = X.inRange(d[0], d[d.length - 1]);
+  const allDay = (day) => evs.filter((e) => (e.ad || X.dayOf(e.a, false) !== X.dayOf(e.b, false, true) && mins(e.a) === 0 && mins(e.b) === 0) && X.days(e).includes(day));
+  const timed = (day) => evs.filter((e) => !e.ad && !(mins(e.a) === 0 && mins(e.b) === 0 && X.dayOf(e.a, false) !== X.dayOf(e.b, false, true)) && X.days(e).includes(day));
+  const box = (e, extra = '') => { const c = X.color(e); return `data-k="${esc(X.keyOf(e))}" style="background:${esc(c)};color:${ink(c)};${extra}" class="cx-ev${e.tmp ? ' tmp' : ''}"`; };
+  const head = d.map((day) => { const x = parseISO(day); return `<div class="cx-dh${day === t ? ' now' : ''}" data-day="${day}">${nDays() === 7 ? DN[x.getDay()].slice(0, 3) : DN[x.getDay()]} <b>${x.getDate()}</b></div>`; }).join('');
+  const ad = d.map((day) => `<div class="cx-ac" data-day="${day}">${allDay(day).map((e) => `<div ${box(e)}>${/γενέθλια|birthday/i.test(X.cal(e.cal)?.name || '') ? '🎂 ' : ''}${esc(e.s || '(χωρίς τίτλο)')}</div>`).join('')}</div>`).join('');
+  const nowM = mins(Date.now());
+  const cols = d.map((day) => `<div class="cx-col${day === t ? ' now' : ''}" data-day="${day}">${lay(day, timed(day)).map((it) => {
+    const h = ((it.en - it.s) * HH) / 60; const w = 100 / it.n;
+    return `<div ${box(it.e, `top:${(it.s * HH) / 60}px;height:${h - 2}px;left:calc(${it.lane * w}% + 1px);width:calc(${w}% - 3px)`)}><span class="tm">${hm(it.e.a)}</span> ${esc(it.e.s || '(χωρίς τίτλο)')}${it.e.l && h > 44 ? `<div class="lc">${esc(it.e.l)}</div>` : ''}</div>`;
+  }).join('')}${day === t ? `<i class="cx-now" style="top:${(nowM * HH) / 60}px"></i>` : ''}</div>`).join('');
+  const hours = Array.from({ length: 24 }, (_, h) => `<div style="top:${h * HH}px">${h ? pad(h) : ''}</div>`).join('');
+  return `<div class="cx-sticky"><div class="cx-row cx-heads"><div class="cx-g"></div>${head}</div>
+      ${ad.replace(/<div class="cx-ac"[^>]*><\/div>/g, '') ? `<div class="cx-row cx-alls"><div class="cx-g"></div>${ad}</div>` : ''}</div>
+    <div class="cx-row cx-body" style="height:${24 * HH}px"><div class="cx-g cx-hours">${hours}</div>${cols}</div>`;
+}
+
+function topBar() {
+  const [a, b] = title();
+  return `<div class="cx-top"><button class="btn sm ghost" data-back>‹</button>
+    <button class="cx-ttl" data-goto><b>${esc(a)}</b><span>${esc(b)}${loading ? ' · ⟳' : ''}</span><input type="date" data-date value="${start}"></button>
+    <button class="btn sm ${copyMode ? 'primary' : 'ghost'}" data-mode title="${copyMode ? 'Αντιγραφή με σύρσιμο' : 'Μετακίνηση με σύρσιμο'}">${copyMode ? '⧉ Αντιγραφή' : '✥'}</button>
+    <button class="btn sm ghost" data-today title="Σήμερα">📅</button><button class="btn sm ghost" data-new style="font-size:20px">＋</button><button class="btn sm ghost" data-menu style="font-size:18px">⋮</button></div>`;
+}
+
+function body() {
+  if (!X.ready()) return `<div class="card center" style="margin-top:30px"><div style="font-size:40px">📅</div><div class="mid" style="margin:8px 0">Χρειάζεται το script</div>
+    <div class="small muted" style="margin-bottom:12px">Ρυθμίσεις → «Υπενθυμίσεις με email»: διεύθυνση και κλειδί.</div><a class="btn primary" href="#/settings">Ρυθμίσεις</a></div>`;
+  if (X.scriptOld) return `<div class="card" style="margin-top:20px"><div class="mid">Νέα έκδοση του script</div><ol class="small" style="padding-left:18px;line-height:1.6">
+    <li>Πάτα «Αντιγραφή κώδικα».</li><li>script.google.com → «Splinefy υπενθυμίσεις» → σβήσε όλο τον κώδικα → επικόλληση → 💾.</li>
+    <li>Ανάπτυξη → Διαχείριση αναπτύξεων → ✎ → Έκδοση: «Νέα έκδοση» → Ανάπτυξη (αν ζητήσει άδεια, δώσ' την).</li><li>Γύρνα εδώ και πάτα «Ξανά».</li></ol>
+    <div class="grid2"><button class="btn primary" data-copycode>📋 Αντιγραφή κώδικα</button><button class="btn" data-retry>Ξανά</button></div></div>`;
+  return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}<div class="cx-wrap">${grid()}</div>`;
+}
+
+function paint() { if (!root?.isConnected) return; root.classList.toggle('w7', nDays() === 7); root.innerHTML = topBar() + body(); bind(); }
+
+async function load(force = false) {
+  if (!X.ready()) return;
+  const d = range(); const from = addDays(d[0], -nDays()), to = addDays(d[d.length - 1], nDays());
+  if (!force && Date.now() - X.loadedAt(d[0], d[d.length - 1]) < 90000) return;
+  loading = true; paint();
+  try { await X.fetchRange(from, to); err = ''; } catch (e) { err = X.scriptOld ? '' : fmtErr(e); }
+  loading = false; paint();
+}
+const shift = (n) => { start = addDays(start, n); paint(); load(); };
+
+// ---------- λεπτομέρειες / νέο / αλλαγή
+const whenTxt = (e) => {
+  if (e.ad) { const a = e.a, b = addDays(e.b, -1); const f = (s) => { const x = parseISO(s); return `${DN[x.getDay()]} ${x.getDate()} ${MONTHS_GEN[x.getMonth()]}`; }; return a >= b ? `${f(a)} · ολοήμερο` : `${f(a)} – ${f(b)}`; }
+  const a = new Date(e.a); const da = iso(a), db = X.dayOf(e.b, false, true);
+  return `${DN[a.getDay()]} ${a.getDate()} ${MONTHS_GEN[a.getMonth()]} · ${hm(e.a)}–${hm(e.b)}${db !== da ? ` (${parseISO(db).getDate()}/${parseISO(db).getMonth() + 1})` : ''}`;
+};
+function details(e) {
+  const c = X.color(e); const cn = X.cal(e.cal)?.name || '';
+  sheet(`<div style="display:flex;gap:10px;align-items:flex-start"><i style="width:14px;height:14px;border-radius:4px;background:${esc(c)};margin-top:6px;flex:none"></i>
+      <div class="grow"><div class="mid" style="word-break:break-word">${esc(e.s || '(χωρίς τίτλο)')}</div><div class="small muted">${esc(whenTxt(e))}${e.r ? ' · ↻' : ''}</div><div class="small muted">${esc(cn)}</div></div></div>
+    ${e.l ? `<a class="item" href="${esc(mapUrl(e.l))}" style="margin:12px -16px 0;text-decoration:none;color:inherit;border-top:1px solid var(--line)"><span class="grow" style="white-space:normal">📍 ${esc(e.l)}</span><span style="font-size:22px">🗺️</span></a>` : ''}
+    ${e.n ? `<div class="small" style="white-space:pre-wrap;margin:12px 0;word-break:break-word;max-height:30vh;overflow:auto">${esc(strip(e.n))}</div>` : ''}
+    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:14px"><button class="btn" data-ed>✏️ Αλλαγή</button><button class="btn" data-dup>⧉ Αντίγραφο</button><button class="btn" data-del style="color:var(--red);padding:12px 16px">🗑</button></div>`, (el, close) => {
+    el.querySelector('[data-ed]').onclick = () => { close(); edit(e); };
+    el.querySelector('[data-dup]').onclick = () => { close(); edit(null, { ...e }); };
+    el.querySelector('[data-del]').onclick = async () => {
+      close(); if (!(await ui.confirm(`Διαγραφή «${esc(e.s)}»;${e.r ? '<div class="small muted">Μόνο αυτή τη φορά.</div>' : ''}`, 'Διαγραφή'))) return;
+      paintSoon(X.del(e), 'Διαγράφηκε ✓');
+    };
+  });
+}
+function paintSoon(p, ok, undo = null) {
+  paint(); document.querySelectorAll('.toast').forEach((t) => t.remove());
+  p.then((r) => { paint(); document.querySelectorAll('.toast').forEach((t) => t.remove()); ui.toast(ok, undo ? 6000 : 2200, undo ? { label: 'Αναίρεση', fn: () => undo(r) } : null); }).catch((x) => { paint(); ui.toast('Δεν έγινε: ' + fmtErr(x), 5000); });
+}
+function edit(e, base = null) {
+  const src = e || base || {}; const writable = X.cals.filter((c) => c.own || c.id === src.cal);
+  const day0 = src.a ? X.dayOf(src.a, src.ad) : start; const now = new Date(); const sm = src.a && !src.ad ? mins(src.a) : Math.min(23 * 60, (now.getHours() + 1) * 60);
+  const em = src.b && !src.ad ? (mins(src.b) || 1440) : Math.min(1439, sm + 60);
+  const t = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+  let ad = !!src.ad; const calId = src.cal || X.cals.find((c) => c.def)?.id || writable[0]?.id;
+  sheet(`<div class="mid">${e ? 'Αλλαγή' : 'Νέο γεγονός'}</div>
+    <label class="f" style="margin-top:10px"><span>Τίτλος</span><input name="s" value="${esc(src.s || '')}"></label>
+    <div class="grid2"><label class="f"><span>Ημέρα</span><input type="date" name="d" value="${day0}"></label>
+      <label class="f"><span>&nbsp;</span><label class="row" style="height:46px;gap:8px"><input type="checkbox" name="ad" style="width:auto" ${ad ? 'checked' : ''}> Ολοήμερο</label></label></div>
+    <div class="grid2" data-times ${ad ? 'hidden' : ''}><label class="f"><span>Από</span><input type="time" name="a" value="${t(sm)}"></label><label class="f"><span>Έως</span><input type="time" name="b" value="${t(em % 1440)}"></label></div>
+    <div data-days ${ad ? '' : 'hidden'}><label class="f"><span>Έως (μέρα)</span><input type="date" name="de" value="${src.ad ? addDays(src.b, -1) : day0}"></label></div>
+    <label class="f"><span>Ημερολόγιο</span><select name="cal">${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === calId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Τοποθεσία</span><input name="l" value="${esc(src.l || '')}"></label>
+    <label class="f"><span>Σημειώσεις</span><textarea name="n" rows="2">${esc(strip(src.n || ''))}</textarea></label>
+    ${e?.r ? '<div class="small muted" style="margin:-4px 2px 10px">↻ Αλλάζει μόνο αυτή τη φορά.</div>' : ''}
+    <button class="btn primary" data-ok style="width:100%">Αποθήκευση</button>`, (el, close) => {
+    const f = (n) => el.querySelector(`[name="${n}"]`);
+    f('ad').onchange = () => { ad = f('ad').checked; el.querySelector('[data-times]').hidden = ad; el.querySelector('[data-days]').hidden = !ad; };
+    if (!e && !base) setTimeout(() => f('s').focus(), 60);
+    el.querySelector('[data-ok]').onclick = () => {
+      const d = f('d').value || day0; let a, b;
+      if (ad) { a = d; b = addDays(f('de').value >= d ? f('de').value : d, 1); } else {
+        const [ah, am] = (f('a').value || '09:00').split(':').map(Number), [bh, bm] = (f('b').value || '10:00').split(':').map(Number);
+        let s = ah * 60 + am, en = bh * 60 + bm; if (en <= s) en += 1440; a = at(d, s); b = at(d, en);
+      }
+      const val = { cal: f('cal').value, s: f('s').value.trim(), l: f('l').value.trim(), n: f('n').value, ad: ad ? 1 : 0, a, b };
+      close(); start = fixStart(nDays() === 7 ? d : range().includes(d) ? start : d);
+      paintSoon(X.save(e, val), e ? 'Αποθηκεύτηκε ✓' : 'Προστέθηκε ✓');
+    };
+  });
+}
+
+function menu() {
+  const v = nDays();
+  sheet(`<div class="seg" data-v style="margin-bottom:12px">${[[1, 'Ημέρα'], [3, '3 ημέρες'], [7, 'Εβδομάδα']].map(([n, l]) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg" data-m style="margin-bottom:12px"><button type="button" data-val="0" class="${copyMode ? '' : 'on'}">✥ Μετακίνηση</button><button type="button" data-val="1" class="${copyMode ? 'on' : ''}">⧉ Αντιγραφή</button></div>
+    <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:auto;accent-color:${esc(c.col)}" ${X.isShown(c.id) ? 'checked' : ''}><i style="width:12px;height:12px;border-radius:3px;background:${esc(c.col)}"></i><span class="grow t">${esc(c.name)}</span>${c.own ? '' : '<span class="small muted">👁</span>'}</label>`).join('') || '<div class="item muted">—</div>'}</div>
+    <button class="btn" data-sync style="width:100%;margin-top:12px">⟳ Συγχρονισμός τώρα</button>`, (el, close) => {
+    el.querySelector('[data-v]').onclick = (ev) => { const n = Number(ev.target.dataset.val); if (!n) return; X.setPrefs({ view: n }); start = fixStart(n === 7 ? start : start); close(); paint(); load(); };
+    el.querySelector('[data-m]').onclick = (ev) => { if (ev.target.dataset.val == null) return; copyMode = ev.target.dataset.val === '1'; close(); paint(); };
+    el.querySelectorAll('[data-c]').forEach((cb) => { cb.onchange = () => { X.toggle(cb.dataset.c); X.forget(); paint(); }; });
+    el.querySelector('[data-sync]').onclick = async () => { close(); try { await X.loadCals(); } catch (_) { /* */ } X.forget(); load(true); };
+    el.parentElement.addEventListener('click', (ev) => { if (ev.target === el.parentElement) load(); });
+  });
+}
+
+// ---------- σύρσιμο
+let drag = null;
+function bind() {
+  const q = (s) => root.querySelector(s);
+  q('[data-back]').onclick = () => ui.back();
+  q('[data-today]').onclick = () => { start = fixStart(iso(new Date())); paint(); load(); scrollToHour(); };
+  q('[data-new]').onclick = () => edit(null);
+  q('[data-menu]').onclick = () => { if (X.cals.length) menu(); else X.loadCals().then(menu).catch((e) => ui.toast(fmtErr(e))); };
+  q('[data-mode]').onclick = () => { copyMode = !copyMode; ui.toast(copyMode ? '⧉ Σύρσιμο = αντιγραφή' : '✥ Σύρσιμο = μετακίνηση', 1500); paint(); };
+  const di = q('[data-date]'); q('[data-goto]').onclick = (ev) => { if (ev.target !== di) { try { di.showPicker(); } catch (_) { di.focus(); di.click(); } } };
+  di.onchange = () => { if (di.value) { start = fixStart(di.value); paint(); load(); } };
+  q('[data-copycode]')?.addEventListener('click', async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } });
+  q('[data-retry]')?.addEventListener('click', () => { X.forget(); load(true); });
+  const wrap = q('.cx-wrap'); if (!wrap) return;
+  wrap.addEventListener('touchstart', onDown, { passive: true });
+  wrap.addEventListener('mousedown', onDown);
+  wrap.addEventListener('click', onClick);
+  wrap.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.cx-ev')) ev.preventDefault(); });
+}
+const evByKey = (k) => X.inRange(addDays(start, -40), addDays(start, 60)).find((e) => X.keyOf(e) === k);
+const pt = (ev) => (ev.touches ? ev.touches[0] || ev.changedTouches[0] : ev);
+function slotAt(x, y) {
+  const cols = [...root.querySelectorAll('.cx-col')]; const col = cols.find((c) => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; }) || (x < cols[0].getBoundingClientRect().left ? cols[0] : cols[cols.length - 1]);
+  const r = col.getBoundingClientRect(); return { col, day: col.dataset.day, m: ((y - r.top) / HH) * 60, r };
+}
+function onClick(ev) {
+  if (drag || Date.now() - (onClick.block || 0) < 400) return;
+  const el = ev.target.closest('.cx-ev'); if (el) { const e = evByKey(el.dataset.k); if (e) details(e); return; }
+  const col = ev.target.closest('.cx-col'); if (!col) return;
+  const m = Math.floor(slotAt(ev.clientX, ev.clientY).m / 30) * 30;
+  edit(null, { cal: undefined, a: at(col.dataset.day, m), b: at(col.dataset.day, m + 60), ad: 0, s: '' });
+}
+let sw = null;
+function onDown(ev) {
+  const touch = ev.type === 'touchstart'; const p = pt(ev);
+  if (!touch && ev.button !== 0) return;
+  const el = ev.target.closest('.cx-ev');
+  sw = touch && ev.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
+  if (!el || el.classList.contains('tmp')) { if (touch) addTouchEnd(); return; }
+  const e = evByKey(el.dataset.k); if (!e) return;
+  const r = el.getBoundingClientRect();
+  drag = { e, el, x0: p.clientX, y0: p.clientY, dy: p.clientY - r.top, live: false, touch, ad: !!el.closest('.cx-ac') };
+  if (touch) { drag.timer = setTimeout(() => lift(), 420); addTouchEnd(); document.addEventListener('touchmove', onMove, { passive: false }); }
+  else { document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp, { once: true }); }
+}
+function addTouchEnd() { document.addEventListener('touchend', onUp, { once: true }); document.addEventListener('touchcancel', onUp, { once: true }); }
+function lift() {
+  if (!drag) return; drag.live = true; navigator.vibrate?.(25);
+  const r = drag.el.getBoundingClientRect(); const g = drag.el.cloneNode(true); g.className = 'cx-ev cx-ghost';
+  g.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:50`;
+  document.body.appendChild(g); drag.g = g; drag.el.style.opacity = copyMode ? '1' : '.35'; document.body.classList.add('cx-dragging');
+}
+function onMove(ev) {
+  if (!drag) return; const p = pt(ev);
+  if (!drag.live) {
+    if (Math.hypot(p.clientX - drag.x0, p.clientY - drag.y0) > 8) { if (drag.touch) { clearTimeout(drag.timer); end(); return; } lift(); } else return;
+  }
+  if (ev.cancelable) ev.preventDefault();
+  drag.lx = p.clientX; drag.ly = p.clientY; place();
+  // κοντά στις άκρες: κύλιση πάνω/κάτω, ή αλλαγή ημερών (δεξιά/αριστερά)
+  clearInterval(drag.auto); const H = innerHeight, W = innerWidth;
+  if (p.clientY < 140 || p.clientY > H - 90 || p.clientX < 18 || p.clientX > W - 18) drag.auto = setInterval(() => {
+    if (!drag) return;
+    if (drag.ly < 140) scrollBy(0, -12); else if (drag.ly > H - 90) scrollBy(0, 12);
+    if (drag.lx < 18 || drag.lx > W - 18) { if (!drag.edge) drag.edge = Date.now(); else if (Date.now() - drag.edge > 650) { drag.edge = 0; start = addDays(start, drag.lx < 18 ? -1 : 1); paint(); drag.el = root.querySelector(`[data-k="${CSS.escape(X.keyOf(drag.e))}"]`) || drag.el; load(); } } else drag.edge = 0;
+    place();
+  }, 30);
+}
+function place() {
+  const s = slotAt(drag.lx, drag.ly); const g = drag.g;
+  if (drag.ad || drag.e.ad) { g.style.left = s.r.left + 'px'; g.style.width = s.r.width - 2 + 'px'; g.style.top = drag.ly - drag.dy + 'px'; drag.to = { day: s.day }; return; }
+  const raw = (((drag.ly - drag.dy) - s.r.top) / HH) * 60, m0 = mins(drag.e.a);           // βήμα 15΄ από την αρχική ώρα (το 08:10 μένει :10)
+  const m = Math.max(0, Math.min(1440 - 15, m0 + Math.round((raw - m0) / 15) * 15));
+  g.style.left = s.r.left + 1 + 'px'; g.style.width = s.r.width - 3 + 'px'; g.style.top = s.r.top + (m * HH) / 60 + 'px';
+  g.querySelector('.tm') && (g.querySelector('.tm').textContent = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  drag.to = { day: s.day, m };
+}
+function end() {
+  if (!drag) return; clearTimeout(drag.timer); clearInterval(drag.auto); drag.g?.remove(); if (drag.el) drag.el.style.opacity = '';
+  document.body.classList.remove('cx-dragging'); document.removeEventListener('touchmove', onMove); document.removeEventListener('mousemove', onMove); drag = null;
+}
+function onUp(ev) {
+  const p = pt(ev);
+  if (sw && !drag?.live && ev.type === 'touchend') {           // σύρσιμο αριστερά/δεξιά: επόμενες/προηγούμενες μέρες
+    const dx = p.clientX - sw.x, dy = p.clientY - sw.y;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - sw.t < 700) { sw = null; end(); shift(dx < 0 ? nDays() : -nDays()); return; }
+  }
+  sw = null;
+  if (!drag) return; const d = drag; const live = d.live; const to = d.to; end();
+  if (!live || !to) return;
+  onClick.block = Date.now();
+  const e = d.e; let na, nb;
+  if (e.ad) { const len = Math.max(1, Math.round((parseISO(e.b) - parseISO(e.a)) / 864e5)); na = to.day; nb = addDays(to.day, len); }
+  else if (d.ad) { const off = Math.round((parseISO(to.day) - parseISO(X.dayOf(e.a, false))) / 864e5); na = new Date(new Date(e.a).getTime() + off * 864e5).toISOString(); nb = new Date(new Date(e.b).getTime() + off * 864e5).toISOString(); }
+  else { const dur = new Date(e.b) - new Date(e.a); na = at(to.day, to.m); nb = new Date(new Date(na).getTime() + dur).toISOString(); }
+  if (na === e.a || (!e.ad && new Date(na).getTime() === new Date(e.a).getTime())) return;
+  if (copyMode) paintSoon(X.copy(e, na, nb), 'Αντιγράφηκε ✓', (done) => paintSoon(X.del(done), 'Αναιρέθηκε'));
+  else paintSoon(X.move(e, na, nb), `Μετακινήθηκε ✓${e.r ? ' (μόνο αυτή τη φορά)' : ''}`, (moved) => paintSoon(X.move(moved, e.a, e.b), 'Αναιρέθηκε'));
+}
+function scrollToHour() {
+  requestAnimationFrame(() => { const b = root?.querySelector('.cx-body'); if (!b) return; const evs = X.inRange(range()[0], range()[nDays() - 1]).filter((e) => !e.ad);
+    const first = Math.min(8 * 60, ...evs.map((e) => mins(e.a))); const y = b.getBoundingClientRect().top + scrollY - (root.querySelector('.cx-sticky')?.offsetHeight || 0) - 70 + ((Math.max(0, first - 30)) * HH) / 60; scrollTo(0, Math.max(0, y)); });
+}
+
+export default {
+  keepScroll: true,
+  html(params, u) { ui = u; if (!start) start = fixStart(iso(new Date())); return '<div class="cx" data-sw></div>'; },
+  mount(el, params, u) {
+    ui = u; root = el.querySelector('.cx'); paint(); scrollToHour();
+    if (X.ready() && !X.cals.length) X.loadCals().then(() => load(true)).catch((e) => { err = X.scriptOld ? '' : fmtErr(e); paint(); }); else load();
+    clearInterval(this.tick); this.tick = setInterval(() => { if (!root?.isConnected) return clearInterval(this.tick); if (!drag && document.visibilityState === 'visible') { load(); const n = root.querySelector('.cx-now'); if (n) n.style.top = (mins(Date.now()) * HH) / 60 + 'px'; } }, 60000);
+  },
+};
