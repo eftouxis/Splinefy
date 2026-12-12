@@ -36,10 +36,12 @@ public class CalWidget extends AppWidgetProvider {
 
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        int[] ids = m.getAppWidgetIds(new ComponentName(c, CalWidget.class));
-        if (ids.length == 0) return;
-        for (int id : ids) m.updateAppWidget(id, render(c, id));
-        m.notifyAppWidgetViewDataChanged(ids, R.id.list);
+        for (boolean all : new boolean[]{false, true}) {
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, all ? AllWidget.class : CalWidget.class));
+            if (ids.length == 0) continue;
+            for (int id : ids) m.updateAppWidget(id, render(c, id, all));
+            m.notifyAppWidgetViewDataChanged(ids, R.id.list);
+        }
     }
 
     @Override public void onReceive(Context c, Intent i) {
@@ -48,7 +50,8 @@ public class CalWidget extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) m.updateAppWidget(id, render(c, id));
+        boolean all = getClass() == AllWidget.class;
+        for (int id : ids) m.updateAppWidget(id, render(c, id, all));
         m.notifyAppWidgetViewDataChanged(ids, R.id.list);
         fetchAsync(c);
     }
@@ -92,8 +95,10 @@ public class CalWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private static RemoteViews render(Context c, int wid) {
+    private static RemoteViews render(Context c, int wid, boolean all) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_cal);
+        if (all) { v.setViewVisibility(R.id.cards, android.view.View.VISIBLE); TodayWidget.cardButtons(c, v, TodayWidget.data(c)); }
+        v.setOnClickPendingIntent(R.id.opencal, open(c, "#/cal", 44));
         LocalDate t = LocalDate.now();
         v.setTextViewText(R.id.dnum, String.valueOf(t.getDayOfMonth()));
         v.setTextViewText(R.id.dwk, WD[t.getDayOfWeek().getValue() - 1]);
@@ -102,7 +107,7 @@ public class CalWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.add, open(c, "#/cal/new", 41));
         Intent rf = new Intent(c, CalWidget.class).setAction(REFRESH);
         v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(c, 42, rf, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        Intent svc = new Intent(c, CalWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid);
+        Intent svc = new Intent(c, CalWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid).putExtra("all", all);
         svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
         v.setRemoteAdapter(R.id.list, svc);
         v.setEmptyView(R.id.list, R.id.empty);
