@@ -109,14 +109,26 @@ const detail = {
     root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => ui.go(`#/edit/${b.dataset.edit}`)));
     root.querySelectorAll('[data-rem]').forEach((b) => b.addEventListener('click', () => remSheet(ui, remRec(b.dataset.rem))));
     root.querySelector('[data-editcar]')?.addEventListener('click', () => carSheet(ui, K.car(id)));
-    root.querySelector('[data-odo]')?.addEventListener('click', () => sheet(`<div class="mid">Χιλιόμετρα ${esc(K.car(id).name)}</div>
-      <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${today()}"></label><label class="f"><span>Κοντέρ (km)</span><input name="km" inputmode="numeric" placeholder="${km(K.lastKm(id))}"></label></div>
-      <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-      el.querySelector('[data-no]').onclick = close;
-      el.querySelector('[data-ok]').onclick = async () => { const k = parseAmount(el.querySelector('[name=km]').value.replace(/\./g, '')); if (!k) return; const pr = K.kmProblem(id, el.querySelector('[name=d]').value, k); if (pr) { ui.toast(pr, 5000); return; } await store.put('shared', null, { type: 'odo', car: id, d: el.querySelector('[name=d]').value, km: k }); close(); ui.toast('Αποθηκεύτηκε ✓'); };
-    }));
+    root.querySelector('[data-odo]')?.addEventListener('click', () => odoSheet(ui, id));
   },
 };
+/** «+ Χιλιόμετρα»: νέα ένδειξη κοντέρ (από τη σελίδα του οχήματος, την υπενθύμιση ή την αρχική) */
+export function odoSheet(ui, id) {
+  const c = K.car(id); if (!c) return; const lk = K.lastKm(id), ld = K.lastKmDate(id);
+  sheet(`<div class="mid">${K.icon(c)} Χιλιόμετρα ${esc(c.name)}</div>${lk ? `<div class="small muted">Τελευταία: ${km(lk)} km (${dFull(ld)})</div>` : ''}
+      <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${today()}" max="${today()}"></label><label class="f"><span>Κοντέρ (km)</span><input name="km" inputmode="numeric" placeholder="${km(lk)}"></label></div>
+      <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    el.querySelector('[name=km]').focus();
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-ok]').onclick = async () => {
+      const d = el.querySelector('[name=d]').value || today(); const k = parseAmount(el.querySelector('[name=km]').value.replace(/\./g, '')); if (!k) return;
+      const pr = K.kmProblem(id, d, k); if (pr) { ui.toast(pr, 5000); return; }
+      await store.put('shared', null, { type: 'odo', car: id, d, km: k }); close();
+      const next = K.reminders(id).filter((r) => r.kmLeft != null && !r.period).sort((a, b) => a.kmLeft - b.kmLeft)[0];
+      ui.toast(next ? `Αποθηκεύτηκε ✓ · ${next.what}: ${next.kmLeft > 0 ? `σε ${km(next.kmLeft)} km` : `πέρασαν ${km(-next.kmLeft)} km`}` : 'Αποθηκεύτηκε ✓', 4000);
+    };
+  });
+}
 const remRec = (id) => store.records('crem', ['shared']).find((x) => x.id === id);
 const remFull = (id) => K.reminders().find((x) => x.id === id);
 /** ✓ — περίοδος ισχύος: νέα περίοδος από τη λήξη της τρέχουσας (όχι από την πληρωμή) · αλλιώς: πότε έγινε και στα πόσα km */
@@ -168,6 +180,7 @@ function remSheet(ui, r) {
   let kind = r ? (K.isPeriod(r) ? 'period' : 'every') : 'every';
   sheet(`<div class="mid">${r ? esc(r.what) : 'Νέα υπενθύμιση'}</div>
     ${r ? `<div class="grid2"><button class="btn green" data-done>${kind === 'period' ? '✓ Ανανεώθηκε…' : '✓ Έγινε…'}</button><button class="btn" data-snz>💤 Αργότερα</button></div>` : ''}
+    ${r && !K.isPeriod(r) && r.km ? `<button class="btn" data-remodo>+ Χιλιόμετρα (κοντέρ)${full?.kmLeft != null ? ` · ${full.kmLeft > 0 ? `μένουν ${km(full.kmLeft)} km` : `πέρασαν ${km(-full.kmLeft)} km`}` : ''}</button>` : ''}
     ${full?.snoozed ? `<button class="btn ghost" data-unsnz>Κρυμμένη έως ${dFull(full.snooze)} · εμφάνιση ξανά</button>` : ''}
     <label class="f" style="margin-top:10px"><span>Όχημα</span><select name="car">${list.map((c) => `<option value="${esc(c.id)}" ${r?.car === c.id ? 'selected' : ''}>${K.icon(c)} ${esc(c.name)}</option>`).join('')}</select></label>
     <label class="f"><span>Τι</span><input name="what" value="${esc(r?.what || '')}" placeholder="π.χ. ΚΤΕΟ, Ασφάλεια, Σέρβις, Αλυσίδα, Λάστιχα"></label>
@@ -192,6 +205,7 @@ function remSheet(ui, r) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-done]')?.addEventListener('click', () => { close(); afterSheet(() => remDone(ui, r.id)); });
     el.querySelector('[data-snz]')?.addEventListener('click', () => { close(); afterSheet(() => remSnooze(ui, r.id)); });
+    el.querySelector('[data-remodo]')?.addEventListener('click', () => { close(); afterSheet(() => odoSheet(ui, r.car)); });
     el.querySelector('[data-unsnz]')?.addEventListener('click', async () => { await store.put('shared', r.id, { snooze: null }); close(); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { await store.del('shared', r.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {

@@ -12,7 +12,7 @@ import * as LS from '../lessons.js';
 import * as PP from '../people.js';
 import * as PL from '../plan.js';
 import * as K from '../cars.js';
-import { remDone, remSnooze } from './cars.js';
+import { remDone, remSnooze, odoSheet } from './cars.js';
 import * as TD from '../tidy.js';
 import * as O2 from '../office.js';
 import { tsOf } from '../hlc.js';
@@ -120,7 +120,7 @@ export default {
     }));
     root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.toast(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
-    root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); (a === 'done' ? remDone : remSnooze)(ui, id); }));
+    root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); (a === 'done' ? remDone : a === 'odo' ? odoSheet : remSnooze)(ui, id); }));
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
     bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui);
     root.querySelectorAll('[data-stu]').forEach((el) => el.addEventListener('click', () => ui.go(`#/lessons/s/${el.dataset.stu}`)));   // πληρωμή μαθήματος → η καρτέλα του μαθητή
@@ -194,11 +194,17 @@ function roomCard() {
 
 function carCard() {
   const rs = K.reminders().filter((r) => (r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold);
-  if (!rs.length) return '';
+  const stale = K.kmStale(14);                       // υπενθύμιση ανά km: χωρίς km εδώ και 2 εβδομάδες δεν ξέρει πότε έρχεται
+  if (!rs.length && !stale.length) return '';
   const btn = (a, id, l, t) => `<button class="btn sm ghost" data-crem="${a}|${esc(id)}" title="${t}" style="width:auto;padding:4px 9px;font-size:15px">${l}</button>`;
-  return `<div class="card" data-go="#/cars" style="cursor:pointer;border-left:4px solid ${rs.some((r) => r.status === 'late') ? 'var(--red)' : '#e0a030'}"><div class="row"><b class="grow">🚗 Υπενθυμίσεις αυτοκινήτου</b><span class="muted">›</span></div>
-    ${rs.map((r) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')} — <b class="${r.status === 'late' ? 'neg' : ''}">${r.days < 0 ? `${r.period ? 'έληξε' : 'πέρασε'} (${r.next.split('-').reverse().join('/')})` : r.days === 0 ? 'σήμερα' : `${r.period ? 'λήγει ' : ''}σε ${r.days} μέρες`}</b>${r.kmLeft != null && r.kmLeft < 1500 ? ` · ${Math.round(r.kmLeft)} km` : ''}</span>
-      <span class="row" style="gap:4px;flex:none">${btn('snz', r.id, '💤', 'Αργότερα')}${btn('done', r.id, '✓', r.period ? 'Ανανεώθηκε' : 'Έγινε')}</span></div>`).join('')}</div>`;
+  const vs = [...rs.map((r) => K.car(r.car)), ...stale.map((x) => x.c)];
+  const title = vs.every((c) => c?.vk === 'bike') ? '🚲 Υπενθυμίσεις ποδηλάτου' : vs.every((c) => !K.twoWheel(c)) ? '🚗 Υπενθυμίσεις αυτοκινήτου' : '🔧 Υπενθυμίσεις οχημάτων';
+  const late = rs.some((r) => r.status === 'late');
+  return `<div class="card" data-go="#/cars" style="cursor:pointer;border-left:4px solid ${late ? 'var(--red)' : rs.length ? '#e0a030' : 'var(--teal)'}"><div class="row"><b class="grow">${title}</b><span class="muted">›</span></div>
+    ${rs.map((r) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')} — <b class="${r.status === 'late' ? 'neg' : ''}">${r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${Math.round(-r.kmLeft)} km` : r.days == null || (r.kmLeft != null && !r.months && !r.until) ? `σε ${Math.round(r.kmLeft)} km` : r.days < 0 ? `${r.period ? 'έληξε' : 'πέρασε'} (${r.next.split('-').reverse().join('/')})` : r.days === 0 ? 'σήμερα' : `${r.period ? 'λήγει ' : ''}σε ${r.days} μέρες`}</b>${r.kmLeft != null && r.kmLeft > 0 && r.kmLeft < 1500 && r.days != null && (r.months || r.until) ? ` · ${Math.round(r.kmLeft)} km` : ''}</span>
+      <span class="row" style="gap:4px;flex:none">${r.kmLeft != null && !r.period ? btn('odo', r.car, '+ km', 'Νέα km κοντέρ') : ''}${btn('snz', r.id, '💤', 'Αργότερα')}${btn('done', r.id, '✓', r.period ? 'Ανανεώθηκε' : 'Έγινε')}</span></div>`).join('')}
+    ${stale.filter((x) => !rs.some((r) => r.car === x.c.id && r.kmLeft != null)).map((x) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${K.icon(x.c)} Γράψε τα km · ${esc(x.c.name)} — <span class="muted">${x.d ? `τελευταία πριν ${x.days} μέρες` : 'δεν έχεις γράψει ακόμα'}</span></span>
+      <span class="row" style="gap:4px;flex:none">${btn('odo', x.c.id, '+ km', 'Νέα km κοντέρ')}</span></div>`).join('')}</div>`;
 }
 function peopleCard() {
   const ps = PP.people().map((p) => ({ p, b: PP.balance(p.id) })).filter((x) => Math.abs(x.b) > 0.005);
