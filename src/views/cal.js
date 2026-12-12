@@ -51,13 +51,13 @@ function grid() {
   const top = (e) => e.ad || isLong(e);                     // ολοήμερα και πολυήμερα με ώρα: στη σειρά πάνω
   const allDay = (day) => evs.filter((e) => top(e) && X.days(e).includes(day));
   const timed = (day) => evs.filter((e) => !top(e) && X.days(e).includes(day));
-  const box = (e, extra = '') => { const c = X.color(e); return `data-k="${esc(X.keyOf(e))}" style="background:${esc(c)};color:${ink(c)};${extra}" class="cx-ev${e.tmp ? ' tmp' : ''}"`; };
+  const box = (e, extra = '') => { const c = X.color(e); return `data-k="${esc(X.keyOf(e))}" style="background:${esc(c)};color:${ink(c)};${extra}" class="cx-ev${e.tmp ? ' tmp' : ''}${X.isX(e) ? ' x' : ''}"`; };
   const head = d.map((day) => { const x = parseISO(day); return `<div class="cx-dh${day === t ? ' now' : ''}" data-day="${day}">${nDays() >= 4 ? DN[x.getDay()].slice(0, 3) : DN[x.getDay()]} <b>${x.getDate()}</b></div>`; }).join('');
-  const ad = d.map((day) => `<div class="cx-ac" data-day="${day}">${allDay(day).map((e) => `<div ${box(e)}>${/γενέθλια|birthday/i.test(X.cal(e.cal)?.name || '') ? '🎂 ' : ''}${isLong(e) && X.dayOf(e.a, false) === day ? `<span class="tm">${hm(e.a)}</span> ` : ''}${esc(e.s || '(χωρίς τίτλο)')}</div>`).join('')}</div>`).join('');
+  const ad = d.map((day) => `<div class="cx-ac" data-day="${day}">${allDay(day).map((e) => `<div ${box(e)}>${e.bt || /γενέθλια|birthday/i.test(X.cal(e.cal)?.name || '') ? '🎂 ' : ''}${isLong(e) && X.dayOf(e.a, false) === day ? `<span class="tm">${hm(e.a)}</span> ` : ''}${esc(X.title(e))}</div>`).join('')}</div>`).join('');
   const nowM = mins(Date.now());
   const cols = d.map((day) => `<div class="cx-col${day === t ? ' now' : ''}" data-day="${day}">${lay(day, timed(day)).map((it) => {
     const h = ((it.en - it.s) * HH) / 60; const w = 100 / it.n;
-    return `<div ${box(it.e, `top:${(it.s * HH) / 60}px;height:${h - 2}px;left:calc(${it.lane * w}% + 1px);width:calc(${w}% - 3px)`)}><span class="tm">${hm(it.e.a)}</span> ${esc(it.e.s || '(χωρίς τίτλο)')}${it.e.l && h > 44 ? `<div class="lc">${esc(it.e.l)}</div>` : ''}</div>`;
+    return `<div ${box(it.e, `top:${(it.s * HH) / 60}px;height:${h - 2}px;left:calc(${it.lane * w}% + 1px);width:calc(${w}% - 3px)`)}><span class="tm">${hm(it.e.a)}</span> ${esc(X.title(it.e))}${it.e.l && h > 44 ? `<div class="lc">${esc(it.e.l)}</div>` : ''}</div>`;
   }).join('')}${day === t ? `<i class="cx-now" style="top:${(nowM * HH) / 60}px"></i>` : ''}</div>`).join('');
   const hours = Array.from({ length: 24 }, (_, h) => `<div style="top:${h * HH}px">${h ? pad(h) : ''}</div>`).join('');
   const W = `width:${STRIP * cw}px`;
@@ -127,12 +127,13 @@ const whenTxt = (e) => {
 function details(e) {
   const c = X.color(e); const cn = X.nm(X.cal(e.cal));
   sheet(`<div style="display:flex;gap:10px;align-items:flex-start"><i style="width:14px;height:14px;border-radius:4px;background:${esc(c)};margin-top:6px;flex:none"></i>
-      <div class="grow"><div class="mid" style="word-break:break-word">${esc(e.s || '(χωρίς τίτλο)')}</div><div class="small muted">${esc(whenTxt(e))}${e.r ? ' · ↻' : ''}</div><div class="small muted">${esc(cn)}</div></div></div>
+      <div class="grow"><div class="mid" style="word-break:break-word;${X.isX(e) ? 'text-decoration:line-through;opacity:.6' : ''}">${e.bp ? `<img src="${esc(e.bp)}" alt="" style="width:40px;height:40px;border-radius:8px;vertical-align:middle;margin-right:8px">` : e.bt ? '🎂 ' : ''}${esc(X.title(e))}</div><div class="small muted">${X.isX(e) ? '<b style="color:var(--red)">Ακυρώθηκε</b> · ' : ''}${e.bt ? 'Γενέθλια · ' : ''}${esc(whenTxt(e))}${e.r ? ' · ↻' : ''}</div><div class="small muted">${esc(cn)}</div></div></div>
     ${e.l ? `<a class="item" href="${esc(mapUrl(e.l))}" style="margin:12px -16px 0;text-decoration:none;color:inherit;border-top:1px solid var(--line)"><span class="grow" style="white-space:normal">📍 ${esc(e.l)}</span><span style="font-size:22px">🗺️</span></a>` : ''}
     ${e.n ? `<div class="small" style="white-space:pre-wrap;margin:12px 0;word-break:break-word;max-height:30vh;overflow:auto">${esc(strip(e.n))}</div>` : ''}
-    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:14px"><button class="btn" data-ed>✏️ Αλλαγή</button><button class="btn" data-dup>⧉ Αντίγραφο</button><button class="btn" data-del style="color:var(--red);padding:12px 16px">🗑</button></div>`, (el, close) => {
+    <div class="grid2" style="margin-top:14px"><button class="btn" data-ed>✏️ Αλλαγή</button><button class="btn" data-dup>⧉ Αντίγραφο</button><button class="btn" data-cx>${X.isX(e) ? '↩︎ Επαναφορά' : '⊘ Ακύρωση'}</button><button class="btn" data-del style="color:var(--red)">🗑 Διαγραφή</button></div>`, (el, close) => {
     el.querySelector('[data-ed]').onclick = () => { close(); edit(e); };
     el.querySelector('[data-dup]').onclick = () => { close(); edit(null, { ...e }); };
+    el.querySelector('[data-cx]').onclick = () => { close(); const on = !X.isX(e); paintSoon(X.cancel(e, on), on ? 'Ακυρώθηκε ✓' : 'Επανήλθε ✓', on ? (d) => paintSoon(X.cancel(d, false), 'Επανήλθε') : null); };
     el.querySelector('[data-del]').onclick = async () => {
       close();
       if (e.r) { const sc = await askScope(`Διαγραφή «${e.s}»`, '', { one: 'Μόνο αυτό', fwd: 'Αυτό και τα επόμενα', all: 'Όλα', del: true }); if (!sc) return; paintSoon(X.del(e, sc).then(() => load(true)), 'Διαγράφηκε ✓'); return; }
@@ -173,6 +174,7 @@ function edit(e, base = null) {
         let s = ah * 60 + am, en = bh * 60 + bm + span * 1440; if (en <= s) en += 1440; a = at(d, s); b = at(d, en);
       }
       const val = { cal: f('cal').value, s: f('s').value.trim(), l: f('l').value.trim(), n: f('n').value, ad: ad ? 1 : 0, a, b };
+      if (e && val.n === strip(src.n || '')) val.n = null;          // οι σημειώσεις δεν άλλαξαν: μένουν όπως είναι στο Google (και οι μεγάλες / με μορφοποίηση)
       close(); start = fixStart(nDays() === 7 ? d : range().includes(d) ? start : d);
       paintSoon(X.save(e, val), e ? 'Αποθηκεύτηκε ✓' : 'Προστέθηκε ✓');
     };
@@ -184,7 +186,9 @@ function menu() {
   sheet(`<div class="small muted" style="margin:0 2px 4px">Ημέρες στην οθόνη</div><div class="seg" data-v style="margin-bottom:12px">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${n === 7 ? '7 · Εβδ.' : n}</button>`).join('')}</div>
     <div class="seg" data-m style="margin-bottom:12px"><button type="button" data-val="0" class="${copyMode ? '' : 'on'}">✥ Μετακίνηση</button><button type="button" data-val="1" class="${copyMode ? 'on' : ''}">⧉ Αντιγραφή</button></div>
     <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${X.visible(true).some((x) => x.id === c.id) ? 'checked' : ''}><span class="grow t">${esc(X.nm(c))}</span>${c.own ? '' : '<span class="small muted">👁</span>'}<button type="button" class="btn sm ghost" data-rn="${esc(c.id)}" style="padding:2px 6px;width:auto;flex:none">✎</button><button type="button" class="btn sm ghost" data-st="${esc(c.id)}" style="font-size:20px;padding:2px 6px;width:auto;flex:none">${X.isStar(c.id) ? '★' : '☆'}</button></label>`).join('') || '<div class="item muted">—</div>'}</div>
+    <label class="row" style="gap:10px;margin:12px 4px 0"><input type="checkbox" data-hx style="width:22px;height:22px" ${X.prefs().hideX ? 'checked' : ''}> Απόκρυψη ακυρωμένων</label>
     <button class="btn" data-sync style="width:100%;margin-top:12px">⟳ Συγχρονισμός τώρα</button>`, (el, close) => {
+    el.querySelector('[data-hx]').onchange = (ev) => { X.setPrefs({ hideX: ev.target.checked }); paint(); import('../native.js').then((n) => n.calWidget()).catch(() => {}); };
     el.querySelector('[data-v]').onclick = (ev) => { const n = Number(ev.target.dataset.val); if (!n) return; X.setPrefs({ view: n }); start = fixStart(n === 7 ? start : start); close(); paint(); load(); };
     el.querySelector('[data-m]').onclick = (ev) => { if (ev.target.dataset.val == null) return; copyMode = ev.target.dataset.val === '1'; close(); paint(); };
     el.querySelectorAll('[data-c]').forEach((cb) => { cb.onchange = () => { X.toggle(cb.dataset.c); X.forget(); paint(); }; });

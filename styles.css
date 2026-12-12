@@ -240,3 +240,5 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .cx-bs { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .cx-bs::-webkit-scrollbar { display: none; }
 .cx-bs.free { scroll-snap-type: none; } .cx-bs .cx-strip { display: flex; } .cx-bs .cx-col { scroll-snap-align: start; }
 .cx-pg { display: none; } @media (hover: hover) and (pointer: fine) { .cx-pg { display: inline-flex; } }
+.cx-ev.x { text-decoration: line-through; opacity: .45; }
+.cx-ev { font-size: 11.5px; } .cx-dh { font-size: 12px; } .cx-dh b { font-size: 13.5px; }

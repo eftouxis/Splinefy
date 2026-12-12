@@ -95,9 +95,26 @@ public class CalWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    static final int[] UP = {R.id.u0, R.id.u1, R.id.u2, R.id.u3, R.id.u4};
+    /** «Προσεχώς» (only in «Όλα»), fixed under the calendar so it is always in view: medicines, Εργασίες, vehicles */
+    private static void upcoming(Context c, RemoteViews v) {
+        JSONArray it = TodayWidget.data(c).optJSONArray("items"); int n = 0;
+        String t = LocalDate.now().toString(); long now = System.currentTimeMillis();
+        if (it != null) for (int i = 0; i < it.length() && n < UP.length; i++) {
+            JSONObject x = it.optJSONObject(i); if (x == null) continue;
+            String d = x.optString("d"); long at = x.optLong("at", 0);
+            if (at > 0 ? at < now - 3600_000L : (d.compareTo(t) < 0 && !x.optBoolean("keep"))) continue;
+            String pre = d.compareTo(t) < 0 ? "⚠ " : d.equals(t) ? "" : LocalDate.parse(d).getDayOfMonth() + "/" + LocalDate.parse(d).getMonthValue() + "  ";
+            v.setTextViewText(UP[n], pre + x.optString("t")); v.setViewVisibility(UP[n], android.view.View.VISIBLE);
+            v.setOnClickPendingIntent(UP[n], open(c, x.optString("h", "#/"), 60 + n)); n++;
+        }
+        for (int i = n; i < UP.length; i++) v.setViewVisibility(UP[i], android.view.View.GONE);
+        v.setViewVisibility(R.id.up, n > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+
     private static RemoteViews render(Context c, int wid, boolean all) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_cal);
-        if (all) { v.setViewVisibility(R.id.cards, android.view.View.VISIBLE); TodayWidget.cardButtons(c, v, TodayWidget.data(c)); }
+        if (all) { v.setViewVisibility(R.id.cards, android.view.View.VISIBLE); TodayWidget.cardButtons(c, v, TodayWidget.data(c)); upcoming(c, v); }
         v.setOnClickPendingIntent(R.id.opencal, open(c, "#/cal", 44));
         LocalDate t = LocalDate.now();
         v.setTextViewText(R.id.dnum, String.valueOf(t.getDayOfMonth()));

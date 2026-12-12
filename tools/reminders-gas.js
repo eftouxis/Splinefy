@@ -179,6 +179,7 @@ function calOp(q) {
       const a = day(q.from), b = day(q.to); b.setDate(b.getDate() + 1);
       const ids = String(q.cals || '').split(',').filter(Boolean); const ev = []; const bad = [];
       ids.forEach((id, ci) => { try { getCal(id).getEvents(a, b).forEach((x) => ev.push(pack(x, ci))); } catch (e) { bad.push(id); } });
+      birthdays(ev);
       return json({ ev: ev.slice(0, 3000), bad });
     }
     const o = q.o || JSON.parse(q.d || '{}');
@@ -191,16 +192,18 @@ function calOp(q) {
     }
     if (q.op === 'save') {
       const c = getCal(o.cal); const opt = { location: o.l || '', description: o.n || '' };
+      if (o.n == null && o.id) opt.description = find(c, o.id, o.a).getDescription() || '';
       if (!o.id) { const ev = o.ad ? c.createAllDayEvent(o.s || '(χωρίς τίτλο)', day(o.na), day(o.nb), opt) : c.createEvent(o.s || '(χωρίς τίτλο)', new Date(o.na), new Date(o.nb), opt); return json({ ok: 1, e: pack(ev, 0) }); }
       const ev = find(c, o.id, o.a);
       if (o.ncal && o.ncal !== o.cal) {                          // άλλο ημερολόγιο: νέο εκεί, σβήνει το παλιό
         const n = getCal(o.ncal); const ne = o.ad ? n.createAllDayEvent(o.s || '(χωρίς τίτλο)', day(o.na), day(o.nb), opt) : n.createEvent(o.s || '(χωρίς τίτλο)', new Date(o.na), new Date(o.nb), opt);
         ev.deleteEvent(); return json({ ok: 1, e: pack(ne, 0) });
       }
-      ev.setTitle(o.s || '(χωρίς τίτλο)'); ev.setLocation(o.l || ''); ev.setDescription(o.n || '');
+      ev.setTitle(o.s || '(χωρίς τίτλο)'); ev.setLocation(o.l || ''); if (o.n != null) ev.setDescription(o.n);
       if (!!o.ad !== ev.isAllDayEvent()) { if (o.ad) ev.setAllDayDates(day(o.na), day(o.nb)); else ev.setTime(new Date(o.na), new Date(o.nb)); } else setTimes(ev, !!o.ad, o.na, o.nb);
       return json({ ok: 1, e: pack(ev, 0) });
     }
+    if (q.op === 'title') { const c = getCal(o.cal); const ev = find(c, o.id, o.a); ev.setTitle(o.s || '(χωρίς τίτλο)'); return json({ ok: 1, e: pack(ev, 0) }); }   // ακύρωση / επαναφορά
     if (q.op === 'del') {
       const c = getCal(o.cal); const ev = find(c, o.id, o.a);
       if (o.scope === 'all' && ev.isRecurringEvent()) { ev.getEventSeries().deleteEventSeries(); return json({ ok: 1 }); }
@@ -225,4 +228,38 @@ function cutSeries(calId, c, id, ev) {
     const end = new Date(at.getTime() + 3 * 365 * 864e5);
     c.getEvents(new Date(at.getTime() - 60000), end).filter((x) => x.getId() === id && x.getStartTime().getTime() >= at.getTime() - 60000).forEach((x) => x.deleteEvent());
   }
+}
+
+// 🎂 «Γενέθλια του/της Μαρία» → «Μαρία (32)» με τη φωτογραφία της επαφής (bt, bp). Ηλικία και φωτογραφία από τις Επαφές Google:
+// στο script, Υπηρεσίες (＋) → «People API». Χωρίς αυτή, μόνο το όνομα.
+const BDAY = /^(?:Γενέθλια(?: του\/της| του| της)?|Birthday(?: of)?|Happy birthday)[:\s]+(.+?)\s*$|^(.+?)['’]s birthday$/i;
+const nkey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+function contacts() {
+  const cache = CacheService.getScriptCache(); const hit = cache.get('bdays'); if (hit) return JSON.parse(hit);
+  const map = {};
+  try {
+    if (typeof People === 'undefined') return map;
+    let tok = '';
+    do {
+      const r = People.People.Connections.list('people/me', { personFields: 'names,birthdays,photos', pageSize: 1000, pageToken: tok || undefined });
+      (r.connections || []).forEach((p) => {
+        const b = (p.birthdays || []).map((x) => x.date).filter((d) => d && d.year)[0]; const ph = (p.photos || []).filter((x) => !x.default)[0];
+        (p.names || []).forEach((n) => { [n.displayName, n.givenName && n.familyName ? n.givenName + ' ' + n.familyName : '', n.givenName].filter(Boolean).forEach((k) => {
+          const key = nkey(k); if (!map[key] || (!map[key].y && b)) map[key] = { y: b ? b.year : 0, p: ph ? ph.url.replace(/=s\d+$/, '=s96') : '' };
+        }); });
+      });
+      tok = r.nextPageToken || '';
+    } while (tok);
+  } catch (e) { /* χωρίς People API */ }
+  try { cache.put('bdays', JSON.stringify(map), 21600); } catch (_) { /* πολύ μεγάλο */ }
+  return map;
+}
+function birthdays(ev) {
+  const list = ev.filter((e) => e.ad && BDAY.test(e.s)); if (!list.length) return;
+  const map = contacts();
+  list.forEach((e) => {
+    const m = e.s.match(BDAY); const name = (m[1] || m[2] || '').trim(); const c = map[nkey(name)];
+    const age = c && c.y ? Number(String(e.a).slice(0, 4)) - c.y : 0;
+    e.bt = age > 0 && age < 130 ? `${name} (${age})` : name; if (c && c.p) e.bp = c.p;
+  });
 }
