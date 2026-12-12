@@ -73,7 +73,9 @@ function body() {
     <li>Πάτα «Αντιγραφή κώδικα».</li><li>script.google.com → «Splinefy υπενθυμίσεις» → σβήσε όλο τον κώδικα → επικόλληση → 💾.</li>
     <li>Ανάπτυξη → Διαχείριση αναπτύξεων → ✎ → Έκδοση: «Νέα έκδοση» → Ανάπτυξη (αν ζητήσει άδεια, δώσ' την).</li><li>Γύρνα εδώ και πάτα «Ξανά».</li></ol>
     <div class="grid2"><button class="btn primary" data-copycode>📋 Αντιγραφή κώδικα</button><button class="btn" data-retry>Ξανά</button></div></div>`;
-  return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}<div class="cx-wrap">${grid()}</div>`;
+  const st = X.stars();
+  const bar = st.length ? `<div class="cx-bar">${st.map((c) => `<button data-q="${esc(c.id)}" class="${X.isShown(c.id) ? 'on' : ''}" style="--c:${esc(c.col)}">${esc(c.name)}</button>`).join('')}</div>` : '';
+  return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}<div class="cx-wrap${st.length ? ' has-bar' : ''}">${grid()}</div>${bar}`;
 }
 
 function paint() { if (!root?.isConnected) return; root.classList.toggle('w7', nDays() === 7); root.innerHTML = topBar() + body(); bind(); }
@@ -150,11 +152,12 @@ function menu() {
   const v = nDays();
   sheet(`<div class="seg" data-v style="margin-bottom:12px">${[[1, 'Ημέρα'], [3, '3 ημέρες'], [7, 'Εβδομάδα']].map(([n, l]) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" data-m style="margin-bottom:12px"><button type="button" data-val="0" class="${copyMode ? '' : 'on'}">✥ Μετακίνηση</button><button type="button" data-val="1" class="${copyMode ? 'on' : ''}">⧉ Αντιγραφή</button></div>
-    <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:auto;accent-color:${esc(c.col)}" ${X.isShown(c.id) ? 'checked' : ''}><i style="width:12px;height:12px;border-radius:3px;background:${esc(c.col)}"></i><span class="grow t">${esc(c.name)}</span>${c.own ? '' : '<span class="small muted">👁</span>'}</label>`).join('') || '<div class="item muted">—</div>'}</div>
+    <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${X.visible(true).some((x) => x.id === c.id) ? 'checked' : ''}><span class="grow t">${esc(c.name)}</span>${c.own ? '' : '<span class="small muted">👁</span>'}<button type="button" class="btn sm ghost" data-st="${esc(c.id)}" style="font-size:20px;padding:2px 6px;width:auto;flex:none">${X.isStar(c.id) ? '★' : '☆'}</button></label>`).join('') || '<div class="item muted">—</div>'}</div>
     <button class="btn" data-sync style="width:100%;margin-top:12px">⟳ Συγχρονισμός τώρα</button>`, (el, close) => {
     el.querySelector('[data-v]').onclick = (ev) => { const n = Number(ev.target.dataset.val); if (!n) return; X.setPrefs({ view: n }); start = fixStart(n === 7 ? start : start); close(); paint(); load(); };
     el.querySelector('[data-m]').onclick = (ev) => { if (ev.target.dataset.val == null) return; copyMode = ev.target.dataset.val === '1'; close(); paint(); };
     el.querySelectorAll('[data-c]').forEach((cb) => { cb.onchange = () => { X.toggle(cb.dataset.c); X.forget(); paint(); }; });
+    el.querySelectorAll('[data-st]').forEach((b) => { b.onclick = (ev) => { ev.preventDefault(); X.star(b.dataset.st); b.textContent = X.isStar(b.dataset.st) ? '★' : '☆'; paint(); }; });
     el.querySelector('[data-sync]').onclick = async () => { close(); try { await X.loadCals(); } catch (_) { /* */ } X.forget(); load(true); };
     el.parentElement.addEventListener('click', (ev) => { if (ev.target === el.parentElement) load(); });
   });
@@ -173,6 +176,7 @@ function bind() {
   di.onchange = () => { if (di.value) { start = fixStart(di.value); paint(); load(); } };
   q('[data-copycode]')?.addEventListener('click', async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } });
   q('[data-retry]')?.addEventListener('click', () => { X.forget(); load(true); });
+  root.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { X.quick(b.dataset.q); paint(); load(true); }; });
   const wrap = q('.cx-wrap'); if (!wrap) return;
   wrap.addEventListener('touchstart', onDown, { passive: true });
   wrap.addEventListener('mousedown', onDown);
