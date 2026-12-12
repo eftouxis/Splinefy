@@ -2,4 +2,8 @@
 <resources>
     <string name="widget_desc">Τα σημερινά μαθήματα και οι επόμενες υπενθυμίσεις</string>
     <string name="widget_cards_desc">Γρήγορο άνοιγμα των καρτών QR με 📌 1–3</string>
+    <string name="widget_add_desc">Νέο έξοδο με ένα πάτημα</string>
+    <string name="sc_exp">Νέο έξοδο</string>
+    <string name="sc_card1">Κάρτα 1</string>
+    <string name="sc_card2">Κάρτα 2</string>
 </resources>

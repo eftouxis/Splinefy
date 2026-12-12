@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="exp" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_exp">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eftouxis.splinefy"
+            android:targetClass="io.github.eftouxis.splinefy.MainActivity">
+            <extra android:name="hash" android:value="#/add/exp" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="card1" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_card1">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eftouxis.splinefy"
+            android:targetClass="io.github.eftouxis.splinefy.MainActivity">
+            <extra android:name="hash" android:value="#/cards/pin/1" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="card2" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_card2">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.eftouxis.splinefy"
+            android:targetClass="io.github.eftouxis.splinefy.MainActivity">
+            <extra android:name="hash" android:value="#/cards/pin/2" />
+        </intent>
+    </shortcut>
+</shortcuts>
