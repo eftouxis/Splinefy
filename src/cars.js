@@ -111,13 +111,41 @@ export const isPeriod = (r) => (r.kind ? r.kind === 'period' : !r.km && PERIOD_R
 /** η νέα περίοδος που προτείνεται στο «Ανανεώθηκε»: από τη λήξη της τρέχουσας, για όσους μήνες ορίζει (αλλιώς 12) */
 export function nextPeriod(r) {
   const from = r.next || r.until || (r.last && r.months ? addMonths(r.last, r.months) : today());
-  return { from, to: addMonths(from, r.months || 12) };
+  return { from, to: addMonths(from, r.months || r.dur || 12) };
+}
+/** «19/01/2027 – 19/01/2028» (ή 19.1.27-19.1.28) σε κείμενο → { from, to } */
+const DRX = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/g;
+export function periodIn(text) {
+  const ds = [...String(text || '').matchAll(DRX)].map((m) => {
+    const d = +m[1], mo = +m[2]; let y = +m[3]; if (y < 100) y += 2000;
+    return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
+  }).filter(Boolean).sort();
+  return ds.length >= 2 && ds[ds.length - 1] > ds[0] ? { from: ds[0], to: ds[ds.length - 1] } : null;
+}
+/** η πιο πρόσφατη περίοδος κάλυψης που γράφτηκε σε έξοδο (Περίοδος / σημείωση / περιγραφή) για αυτό το όχημα και αυτή την υπενθύμιση,
+ *  π.χ. έξοδο «Ασφάλεια Ρίχο» με Περίοδο «19/01/2027–19/01/2028» → η υπενθύμιση «Ασφάλεια» του Ρίχο ισχύει έως 19/01/2028 */
+function coverFromTx(r) {
+  const kw = norm(r.what).split(/[^a-zα-ω0-9]+/).find((w) => w.length >= 4)?.slice(0, 5); if (!kw) return null;
+  let best = null;
+  for (const x of records('tx').concat(records('rec'))) {
+    if (x.kind && x.kind !== 'Έξοδο') continue;
+    const txt = norm([x.desc, x.name, x.bill, x.note, x.cat].filter(Boolean).join(' '));
+    if (!txt.includes(kw)) continue;
+    if (x.car ? x.car !== r.car : carFromText(`${x.desc || x.name || ''} ${x.note || ''}`, x.cat) !== r.car) continue;
+    const p = periodIn(x.period) || periodIn(x.note) || periodIn(x.desc || x.name); if (!p) continue;
+    if (!best || p.to > best.to) best = { ...p, tx: x };
+  }
+  return best;
 }
 /** reminders with their next due date */
 export function reminders(carId) {
   const t = today(); const s = carId ? summary(carId) : null;
-  return records('crem', SP).filter((r) => !carId || r.car === carId).map((r) => {
-    const period = isPeriod(r);
+  return records('crem', SP).filter((r) => !carId || r.car === carId).map((r0) => {
+    const period = isPeriod(r0); let r = r0;
+    if (period) {                                     // η περίοδος από το έξοδο μετράει αν πάει πιο μακριά από ό,τι γράφει η υπενθύμιση
+      const cv = coverFromTx(r0); const end = r0.until || (r0.last && r0.months ? addMonths(r0.last, r0.months) : '');
+      if (cv && cv.to > end) r = { ...r0, last: cv.from, until: cv.to, months: null, dur: r0.months, fromTx: { d: cv.tx.d, desc: cv.tx.desc || cv.tx.name || '' } };
+    }
     const c = [];
     if (r.until) c.push(r.until);
     if (r.last && r.months) c.push(addMonths(r.last, r.months));

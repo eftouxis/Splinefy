@@ -43,7 +43,7 @@ function remRow(r, withCar) {
   // με km: «πέρασαν N km» όταν ξεπεράστηκαν (η ημερομηνία εκεί είναι μόνο εκτίμηση από τα km/μήνα)
   const when = r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${km(-r.kmLeft)} km${r.months || r.until ? ` · ${dd}` : ''}` : r.kmLeft != null && !r.months && !r.until ? `σε ${km(r.kmLeft)} km${r.next ? ` (περίπου ${dFull(r.next)})` : ''}` : dd;
   return `<div class="item" data-rem="${esc(r.id)}"><div class="dot">${ic}</div><div class="grow"><div class="t">${esc(r.what)}${withCar ? ' · ' + esc(K.car(r.car)?.name || '') : ''}</div>
-    <div class="s ${r.status === 'ok' || r.snoozed ? '' : cls}">${when}${r.kmLeft != null && r.kmLeft > 0 && (r.months || r.until) ? ` · μένουν ${km(r.kmLeft)} km` : ''}${r.snoozed ? ` · αργότερα (${dFull(r.snooze)})` : ''}</div></div><div class="muted">›</div></div>`;
+    <div class="s ${r.status === 'ok' || r.snoozed ? '' : cls}">${when}${r.kmLeft != null && r.kmLeft > 0 && (r.months || r.until) ? ` · μένουν ${km(r.kmLeft)} km` : ''}${r.snoozed ? ` · αργότερα (${dFull(r.snooze)})` : ''}${r.fromTx ? ` · από το έξοδο${r.fromTx.d ? ' ' + dFull(r.fromTx.d) : ''}` : ''}</div></div><div class="muted">›</div></div>`;
 }
 const listView = {
   html(p, ui, embed = false) {
@@ -129,7 +129,7 @@ export function remDone(ui, id) {
       <div class="grid2"><label class="f"><span>Από</span><input type="date" name="from" value="${p.from}"></label><label class="f"><span>Έως</span><input type="date" name="to" value="${p.to}"></label></div>
       <button class="btn primary" data-ok>✓ Ανανεώθηκε</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
       const from = el.querySelector('[name=from]'), to = el.querySelector('[name=to]');
-      from.addEventListener('change', () => { if (from.value) to.value = addMonths(from.value, r.months || 12); });
+      from.addEventListener('change', () => { if (from.value) to.value = addMonths(from.value, r.months || r.dur || 12); });
       el.querySelector('[data-no]').onclick = close;
       el.querySelector('[data-ok]').onclick = async () => {
         if (!from.value || !to.value || to.value <= from.value) { ui.toast('Διάλεξε από–έως'); return; }
