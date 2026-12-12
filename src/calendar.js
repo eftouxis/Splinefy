@@ -54,7 +54,7 @@ export const dayOf = (v, ad, end = false) => (ad ? (end ? addDays(v, -1) : v) : 
 export const keyOf = (e) => `${e.cal}|${e.id}|${e.a}`;
 export const days = (e) => { const a = dayOf(e.a, e.ad), b = dayOf(e.b, e.ad, true); const out = []; for (let d = a; d <= (b < a ? a : b) && out.length < 62; d = addDays(d, 1)) out.push(d); return out; };
 /** γεγονότα που πέφτουν μέσα στις μέρες from..to (ορατά ημερολόγια) */
-export function inRange(from, to, def = false) { const sh = def ? defHidden() : hidden(); return evs.filter((e) => !sh.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from); }
+export function inRange(from, to, def = false) { const sh = def ? defHidden() : hidden(); const hx = !!prefs().hideX; return evs.filter((e) => !sh.has(e.cal) && !(hx && isX(e)) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from); }
 export const loadedAt = (from, to) => { let m = Infinity; for (let d = from; d <= to; d = addDays(d, 1)) m = Math.min(m, got[d] || 0); return m; };
 let busy = null;
 /** φέρνει from..to από το Google (όλα τα ορατά ημερολόγια) */
@@ -76,7 +76,16 @@ export const forget = () => { got = {}; LS.set('calx.got', got); };
 
 // ---- αλλαγές: φαίνονται αμέσως, γράφονται στο Google από πίσω· αν αποτύχει, γυρνάνε πίσω
 const replace = (old, nu) => { const k = keyOf(old); const i = evs.findIndex((e) => keyOf(e) === k); if (i >= 0) { if (nu) evs[i] = nu; else evs.splice(i, 1); } else if (nu) evs.push(nu); persist(); };
-const fromSrv = (e, cal) => ({ cal, id: e.i, s: e.s || '', l: e.l || '', n: e.n || '', ad: e.ad ? 1 : 0, a: e.a, b: e.b, r: e.r ? 1 : 0, col: e.col || '' });
+const fromSrv = (e, cal) => ({ cal, id: e.i, s: e.s || '', l: e.l || '', n: e.n || '', ad: e.ad ? 1 : 0, a: e.a, b: e.b, r: e.r ? 1 : 0, col: e.col || '', ...(e.bt ? { bt: e.bt } : {}), ...(e.bp ? { bp: e.bp } : {}) });
+// ❌ «Ακυρώθηκε»: το γεγονός μένει, ο τίτλος στο Google παίρνει μπροστά «❌ » (φαίνεται παντού)· εδώ διαγραμμένο, ή κρυφό
+const XP = /^❌\s*/;
+export const isX = (e) => XP.test(e.s || '');
+export const title = (e) => e.bt || String(e.s || '').replace(XP, '') || '(χωρίς τίτλο)';
+export async function cancel(e, on) {
+  const s = on ? '❌ ' + String(e.s || '').replace(XP, '') : String(e.s || '').replace(XP, '');
+  const nu = { ...e, s, tmp: 1 }; replace(e, nu);
+  try { const j = await call('title', { cal: e.cal, id: e.id, a: e.a, s }); const done = fromSrv(j.e, e.cal); replace(nu, { ...done, ...(e.bt ? { bt: e.bt } : {}), ...(e.bp ? { bp: e.bp } : {}) }); return done; } catch (x) { replace(nu, e); throw x; }
+}
 export async function move(e, na, nb) {
   const nu = { ...e, a: na, b: nb, tmp: 1 }; replace(e, nu);
   try { const j = await call('move', { cal: e.cal, id: e.id, a: e.a, na, nb }); const done = fromSrv(j.e, e.cal); replace(nu, done); return done; } catch (x) { replace(nu, e); throw x; }
@@ -87,7 +96,7 @@ export async function copy(e, na, nb) {
 }
 /** νέο (e = null) ή αλλαγή: f = {cal, s, l, n, ad, a, b} */
 export async function save(e, f) {
-  const nu = { ...(e || {}), ...f, id: e?.id || 'tmp' + Date.now(), tmp: 1 }; if (e) replace(e, nu); else replace(nu, nu);
+  const nu = { ...(e || {}), ...f, n: f.n ?? e?.n ?? '', id: e?.id || 'tmp' + Date.now(), tmp: 1 }; if (e) replace(e, nu); else replace(nu, nu);
   try {
     const j = await call('save', { cal: e ? e.cal : f.cal, ncal: f.cal, id: e?.id || '', a: e?.a || '', s: f.s, l: f.l, n: f.n, ad: f.ad ? 1 : 0, na: f.a, nb: f.b });
     const done = fromSrv(j.e, f.cal); replace(nu, done); return done;

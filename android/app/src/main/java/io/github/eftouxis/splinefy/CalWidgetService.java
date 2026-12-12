@@ -22,7 +22,7 @@ import java.util.Map;
 public class CalWidgetService extends RemoteViewsService {
     @Override public RemoteViewsFactory onGetViewFactory(Intent intent) { return new Factory(getApplicationContext(), intent.getBooleanExtra("all", false)); }
 
-    static class Row { boolean head, item; String day, label, time, title, sub, loc, hash; int color; long sort; CharSequence text; }
+    static class Row { boolean head, item, x; String day, label, time, title, sub, loc, hash, photo; int color; long sort; CharSequence text; }
 
     static class Factory implements RemoteViewsFactory {
         private final Context c; private final boolean all; private final List<Row> rows = new ArrayList<>();
@@ -60,7 +60,6 @@ public class CalWidgetService extends RemoteViewsService {
         @Override public void onDataSetChanged() {
             rows.clear();
             try { events(); } catch (Exception ignored) { }
-            if (all) try { upcoming(); } catch (Exception ignored) { }
         }
 
         private void events() {
@@ -68,6 +67,7 @@ public class CalWidgetService extends RemoteViewsService {
             JSONArray cals = o.optJSONArray("cals"), ev = o.optJSONArray("ev");
             if (ev == null) return;
             if (all) last0 = 2;
+            boolean hideX = o.optInt("hideX") == 1;
             Map<String, Integer> colors = new HashMap<>(); Map<String, String> names = new HashMap<>(); java.util.Set<String> bdays = new java.util.HashSet<>();
             if (cals != null) for (int i = 0; i < cals.length(); i++) { JSONObject k = cals.optJSONObject(i); if (k == null) continue; colors.put(k.optString("id"), col(k.optString("col"), 0xFF5B8DEF)); names.put(k.optString("id"), k.optString("name")); if (k.optInt("bd") == 1) bdays.add(k.optString("id")); }
             ZoneId zone = ZoneId.systemDefault(); LocalDate today = LocalDate.now(); LocalDate last = today.plusDays(last0);
@@ -76,9 +76,13 @@ public class CalWidgetService extends RemoteViewsService {
             for (int i = 0; i < ev.length(); i++) {
                 JSONObject e = ev.optJSONObject(i); if (e == null) continue;
                 String cal = e.optString("cal"); if (!colors.containsKey(cal)) continue;
-                Row r = new Row(); r.title = e.optString("s"); if (r.title.isEmpty()) r.title = "(χωρίς τίτλο)";
+                Row r = new Row(); r.title = e.optString("s");
+                if (r.title.startsWith("❌")) { if (hideX) continue; r.x = true; r.title = r.title.replaceFirst("^❌\\s*", ""); }
+                if (!e.optString("bt").isEmpty()) r.title = e.optString("bt");
+                if (r.title.isEmpty()) r.title = "(χωρίς τίτλο)";
+                r.photo = e.optString("bp");
                 r.loc = e.optString("l"); r.color = e.optString("col").isEmpty() ? colors.get(cal) : col(e.optString("col"), colors.get(cal));
-                boolean bday = bdays.contains(cal) || names.getOrDefault(cal, "").toLowerCase().matches(".*(γενέθλια|birthday).*");
+                boolean bday = !e.optString("bt").isEmpty() || bdays.contains(cal) || names.getOrDefault(cal, "").toLowerCase().matches(".*(γενέθλια|birthday).*");
                 try {
                     if (e.optInt("ad") == 1) {
                         LocalDate a = LocalDate.parse(e.optString("a")), b = LocalDate.parse(e.optString("b"));
@@ -128,19 +132,33 @@ public class CalWidgetService extends RemoteViewsService {
                 return v;
             }
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.cal_row_ev);
-            v.setInt(R.id.sw, "setColorFilter", r.color);
+            android.graphics.Bitmap bmp = r.photo == null || r.photo.isEmpty() ? null : photo(r.photo);
+            if (bmp != null) { v.setImageViewBitmap(R.id.sw, bmp); r.time = ""; } else v.setInt(R.id.sw, "setColorFilter", r.color);
             String[] p = r.time.split(":");
             v.setTextViewText(R.id.tm, p.length == 2 ? big(String.valueOf(Integer.parseInt(p[0])), p[1]) : r.time.equals("24ω") ? big("24", "ω") : r.time);
             int lum = (int) (0.299 * ((r.color >> 16) & 255) + 0.587 * ((r.color >> 8) & 255) + 0.114 * (r.color & 255));
             v.setTextColor(R.id.tm, lum > 160 ? 0xFF1D2733 : 0xFFFFFFFF);
-            v.setTextViewText(R.id.title, r.title);
-            v.setTextViewText(R.id.sub, r.sub);
+            if (r.x) { android.text.SpannableString t = new android.text.SpannableString(r.title); t.setSpan(new android.text.style.StrikethroughSpan(), 0, t.length(), 0); v.setTextViewText(R.id.title, t); v.setTextViewText(R.id.sub, "Ακυρώθηκε · " + r.sub); }
+            else v.setTextViewText(R.id.title, r.title);
+            if (!r.x) v.setTextViewText(R.id.sub, r.sub);
             boolean hasLoc = r.loc != null && !r.loc.isEmpty();
             v.setViewVisibility(R.id.loc, hasLoc ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.map, hasLoc ? View.VISIBLE : View.GONE);
             if (hasLoc) { v.setTextViewText(R.id.loc, "📍 " + r.loc); v.setOnClickFillInIntent(R.id.map, new Intent().putExtra("geo", r.loc)); }
             v.setOnClickFillInIntent(R.id.row, new Intent().putExtra("hash", r.hash));
             return v;
+        }
+
+        /** contact photo for birthdays (from the script's People API), kept while the widget lives */
+        private final Map<String, android.graphics.Bitmap> photos = new HashMap<>();
+        private android.graphics.Bitmap photo(String url) {
+            if (photos.containsKey(url)) return photos.get(url);
+            android.graphics.Bitmap b = null;
+            try { java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection(); h.setConnectTimeout(8000); h.setReadTimeout(8000);
+                try (java.io.InputStream in = h.getInputStream()) { b = android.graphics.BitmapFactory.decodeStream(in); } finally { h.disconnect(); }
+                if (b != null) b = android.graphics.Bitmap.createScaledBitmap(b, 96, 96, true);
+            } catch (Exception ignored) { }
+            photos.put(url, b); return b;
         }
 
         @Override public int getCount() { return rows.size(); }

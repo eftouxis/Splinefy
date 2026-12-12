@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/it"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="62dp" android:paddingEnd="8dp" android:paddingTop="5dp" android:paddingBottom="5dp"
-    android:textSize="15sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="52dp" android:paddingEnd="8dp" android:paddingTop="3dp" android:paddingBottom="3dp"
+    android:textSize="13.5sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />

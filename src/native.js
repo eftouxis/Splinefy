@@ -120,7 +120,7 @@ export function calWidget() {
       const r = R.pref(); if (!r.url || !r.key || !X.cals.length) return;
       const t = U.today();
       const w = { url: r.url, key: r.key, cals: X.visible(true).map((c) => ({ id: c.id, col: c.col, name: X.nm(c), bd: /γενέθλια|birthday|contacts/i.test(c.name + c.id) ? 1 : 0 })),
-        ev: X.inRange(t, U.addDays(t, 14), true).map((e) => ({ cal: e.cal, s: e.s, l: e.l, ad: e.ad, a: e.a, b: e.b, col: e.col })) };
+        ev: X.inRange(t, U.addDays(t, 14), true).map((e) => ({ cal: e.cal, s: e.s, l: e.l, ad: e.ad, a: e.a, b: e.b, col: e.col, ...(e.bt ? { bt: e.bt } : {}), ...(e.bp ? { bp: e.bp } : {}) })), hideX: X.prefs().hideX ? 1 : 0 };
       const sig = JSON.stringify(w); if (sig === calWidget.last) return; calWidget.last = sig;
       N.calWidget(sig);
     } catch (e) { console.warn('calw', e); }

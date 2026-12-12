@@ -5,15 +5,15 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
         <LinearLayout android:id="@+id/dhead" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@+id/dnum" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textSize="44sp" android:textColor="#FFFFFFFF" android:includeFontPadding="false" android:fontFamily="sans-serif-light" />
+                android:textSize="36sp" android:textColor="#FFFFFFFF" android:includeFontPadding="false" android:fontFamily="sans-serif-light" />
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="8dp">
-                <TextView android:id="@+id/dwk" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#E6FFFFFF" android:includeFontPadding="false" />
-                <TextView android:id="@+id/dmon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:textColor="#FFFFFFFF" android:includeFontPadding="false" />
+                <TextView android:id="@+id/dwk" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#E6FFFFFF" android:includeFontPadding="false" />
+                <TextView android:id="@+id/dmon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="16sp" android:textColor="#FFFFFFFF" android:includeFontPadding="false" />
             </LinearLayout>
         </LinearLayout>
-        <ImageView android:id="@+id/add" android:layout_width="48dp" android:layout_height="48dp" android:padding="11dp" android:src="@drawable/ic_add" />
-        <ImageView android:id="@+id/refresh" android:layout_width="48dp" android:layout_height="48dp" android:padding="12dp" android:src="@drawable/ic_refresh" />
-        <ImageView android:id="@+id/opencal" android:layout_width="48dp" android:layout_height="48dp" android:padding="12dp" android:src="@drawable/ic_cal" />
+        <ImageView android:id="@+id/add" android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp" android:src="@drawable/ic_add" />
+        <ImageView android:id="@+id/refresh" android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp" android:src="@drawable/ic_refresh" />
+        <ImageView android:id="@+id/opencal" android:layout_width="42dp" android:layout_height="42dp" android:padding="10dp" android:src="@drawable/ic_cal" />
     </LinearLayout>
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#40FFFFFF" android:layout_marginTop="4dp" android:layout_marginEnd="6dp" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
@@ -21,6 +21,20 @@
         <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
             android:text="Άνοιξε το 📅 Ημερολόγιο στο Splinefy μία φορά" android:textSize="13sp" android:textColor="#CCFFFFFF" />
     </FrameLayout>
+    <LinearLayout android:id="@+id/up" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingEnd="6dp" android:visibility="gone">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#40FFFFFF" android:layout_marginBottom="4dp" />
+        <TextView android:id="@+id/uhead" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Προσεχώς" android:textSize="13sp" android:textColor="#CCFFFFFF" android:paddingStart="4dp" />
+        <TextView android:id="@+id/u0" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+            android:textSize="13.5sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+        <TextView android:id="@+id/u1" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+            android:textSize="13.5sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+        <TextView android:id="@+id/u2" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+            android:textSize="13.5sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+        <TextView android:id="@+id/u3" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+            android:textSize="13.5sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+        <TextView android:id="@+id/u4" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+            android:textSize="13.5sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
     <LinearLayout android:id="@+id/cards" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:gravity="center_vertical"
         android:paddingTop="6dp" android:paddingEnd="6dp" android:visibility="gone">
         <TextView android:id="@+id/e0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp"
