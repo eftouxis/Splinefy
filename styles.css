@@ -235,3 +235,4 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .cx-bar button { flex: 1; min-width: 0; border: 0; background: none; color: var(--muted); font: 600 15px system-ui; padding: 12px 6px 10px; border-bottom: 4px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .cx-bar button.on { color: var(--ink); border-bottom-color: var(--c); }
 @media (min-width: 900px) { .cx-bar { left: 210px; bottom: 0; } }
+#app:has(> .cx) { max-width: 1400px; }

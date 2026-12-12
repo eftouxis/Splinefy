@@ -16,6 +16,7 @@ const hm = (v) => { const d = new Date(v); return `${pad(d.getHours())}:${pad(d.
 const mins = (v) => { const d = new Date(v); return d.getHours() * 60 + d.getMinutes(); };
 const at = (day, m) => { const d = parseISO(day); d.setMinutes(m); return d.toISOString(); };
 const ink = (hex) => { const m = String(hex).match(/^#?([0-9a-f]{6})$/i); if (!m) return '#fff'; const n = parseInt(m[1], 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#1d2733' : '#fff'; };
+const isLong = (e) => !e.ad && X.dayOf(e.a, false) !== X.dayOf(e.b, false, true) && new Date(e.b) - new Date(e.a) >= 12 * 36e5;
 const range = () => { const d = []; for (let i = 0; i < nDays(); i++) d.push(addDays(start, i)); return d; };
 const mapUrl = (l) => (isApp ? `geo:0,0?q=${encodeURIComponent(l)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l)}`);
 const strip = (s) => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -42,11 +43,12 @@ function lay(day, list) {
 
 function grid() {
   const d = range(); const t = iso(new Date()); const evs = X.inRange(d[0], d[d.length - 1]);
-  const allDay = (day) => evs.filter((e) => (e.ad || X.dayOf(e.a, false) !== X.dayOf(e.b, false, true) && mins(e.a) === 0 && mins(e.b) === 0) && X.days(e).includes(day));
-  const timed = (day) => evs.filter((e) => !e.ad && !(mins(e.a) === 0 && mins(e.b) === 0 && X.dayOf(e.a, false) !== X.dayOf(e.b, false, true)) && X.days(e).includes(day));
+  const top = (e) => e.ad || isLong(e);                     // ολοήμερα και πολυήμερα με ώρα: στη σειρά πάνω
+  const allDay = (day) => evs.filter((e) => top(e) && X.days(e).includes(day));
+  const timed = (day) => evs.filter((e) => !top(e) && X.days(e).includes(day));
   const box = (e, extra = '') => { const c = X.color(e); return `data-k="${esc(X.keyOf(e))}" style="background:${esc(c)};color:${ink(c)};${extra}" class="cx-ev${e.tmp ? ' tmp' : ''}"`; };
-  const head = d.map((day) => { const x = parseISO(day); return `<div class="cx-dh${day === t ? ' now' : ''}" data-day="${day}">${nDays() === 7 ? DN[x.getDay()].slice(0, 3) : DN[x.getDay()]} <b>${x.getDate()}</b></div>`; }).join('');
-  const ad = d.map((day) => `<div class="cx-ac" data-day="${day}">${allDay(day).map((e) => `<div ${box(e)}>${/γενέθλια|birthday/i.test(X.cal(e.cal)?.name || '') ? '🎂 ' : ''}${esc(e.s || '(χωρίς τίτλο)')}</div>`).join('')}</div>`).join('');
+  const head = d.map((day) => { const x = parseISO(day); return `<div class="cx-dh${day === t ? ' now' : ''}" data-day="${day}">${nDays() >= 4 ? DN[x.getDay()].slice(0, 3) : DN[x.getDay()]} <b>${x.getDate()}</b></div>`; }).join('');
+  const ad = d.map((day) => `<div class="cx-ac" data-day="${day}">${allDay(day).map((e) => `<div ${box(e)}>${/γενέθλια|birthday/i.test(X.cal(e.cal)?.name || '') ? '🎂 ' : ''}${isLong(e) && X.dayOf(e.a, false) === day ? `<span class="tm">${hm(e.a)}</span> ` : ''}${esc(e.s || '(χωρίς τίτλο)')}</div>`).join('')}</div>`).join('');
   const nowM = mins(Date.now());
   const cols = d.map((day) => `<div class="cx-col${day === t ? ' now' : ''}" data-day="${day}">${lay(day, timed(day)).map((it) => {
     const h = ((it.en - it.s) * HH) / 60; const w = 100 / it.n;
@@ -78,7 +80,7 @@ function body() {
   return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}<div class="cx-wrap${st.length ? ' has-bar' : ''}">${grid()}</div>${bar}`;
 }
 
-function paint() { if (!root?.isConnected) return; root.classList.toggle('w7', nDays() === 7); root.innerHTML = topBar() + body(); bind(); }
+function paint() { if (!root?.isConnected) return; root.classList.toggle('w7', nDays() >= 5); root.innerHTML = topBar() + body(); bind(); }
 
 async function load(force = false) {
   if (!X.ready()) return;
@@ -122,6 +124,7 @@ function edit(e, base = null) {
   const day0 = src.a ? X.dayOf(src.a, src.ad) : start; const now = new Date(); const sm = src.a && !src.ad ? mins(src.a) : Math.min(23 * 60, (now.getHours() + 1) * 60);
   const em = src.b && !src.ad ? (mins(src.b) || 1440) : Math.min(1439, sm + 60);
   const t = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+  const span = src.a && !src.ad ? Math.round((parseISO(X.dayOf(src.b, false, true)) - parseISO(X.dayOf(src.a, false))) / 864e5) : 0;   // πολυήμερο με ώρα: κρατάει τις μέρες
   let ad = !!src.ad; const calId = src.cal || X.cals.find((c) => c.def)?.id || writable[0]?.id;
   sheet(`<div class="mid">${e ? 'Αλλαγή' : 'Νέο γεγονός'}</div>
     <label class="f" style="margin-top:10px"><span>Τίτλος</span><input name="s" value="${esc(src.s || '')}"></label>
@@ -141,7 +144,7 @@ function edit(e, base = null) {
       const d = f('d').value || day0; let a, b;
       if (ad) { a = d; b = addDays(f('de').value >= d ? f('de').value : d, 1); } else {
         const [ah, am] = (f('a').value || '09:00').split(':').map(Number), [bh, bm] = (f('b').value || '10:00').split(':').map(Number);
-        let s = ah * 60 + am, en = bh * 60 + bm; if (en <= s) en += 1440; a = at(d, s); b = at(d, en);
+        let s = ah * 60 + am, en = bh * 60 + bm + span * 1440; if (en <= s) en += 1440; a = at(d, s); b = at(d, en);
       }
       const val = { cal: f('cal').value, s: f('s').value.trim(), l: f('l').value.trim(), n: f('n').value, ad: ad ? 1 : 0, a, b };
       close(); start = fixStart(nDays() === 7 ? d : range().includes(d) ? start : d);
@@ -152,7 +155,7 @@ function edit(e, base = null) {
 
 function menu() {
   const v = nDays();
-  sheet(`<div class="seg" data-v style="margin-bottom:12px">${[[1, 'Ημέρα'], [3, '3 ημέρες'], [7, 'Εβδομάδα']].map(([n, l]) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+  sheet(`<div class="small muted" style="margin:0 2px 4px">Ημέρες στην οθόνη</div><div class="seg" data-v style="margin-bottom:12px">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${n === 7 ? '7 · Εβδ.' : n}</button>`).join('')}</div>
     <div class="seg" data-m style="margin-bottom:12px"><button type="button" data-val="0" class="${copyMode ? '' : 'on'}">✥ Μετακίνηση</button><button type="button" data-val="1" class="${copyMode ? 'on' : ''}">⧉ Αντιγραφή</button></div>
     <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${X.visible(true).some((x) => x.id === c.id) ? 'checked' : ''}><span class="grow t">${esc(c.name)}</span>${c.own ? '' : '<span class="small muted">👁</span>'}<button type="button" class="btn sm ghost" data-st="${esc(c.id)}" style="font-size:20px;padding:2px 6px;width:auto;flex:none">${X.isStar(c.id) ? '★' : '☆'}</button></label>`).join('') || '<div class="item muted">—</div>'}</div>
     <button class="btn" data-sync style="width:100%;margin-top:12px">⟳ Συγχρονισμός τώρα</button>`, (el, close) => {
