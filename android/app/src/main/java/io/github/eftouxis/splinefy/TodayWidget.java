@@ -69,21 +69,33 @@ public class TodayWidget extends AppWidgetProvider {
 
     private static String day(LocalDate d) { return WD[d.getDayOfWeek().getValue() - 1] + " " + d.getDayOfMonth() + "/" + d.getMonthValue(); }
 
+    private static CharSequence line(Context c, String pre, String text, boolean warn) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        if (!pre.isEmpty()) {
+            b.append(pre).append("  ");
+            int col = warn ? 0xFFC0392B : c.getColor(R.color.w_muted);
+            b.setSpan(new android.text.style.ForegroundColorSpan(col), 0, pre.length(), 0);
+            b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, pre.length(), 0);
+        }
+        b.append(text);
+        return b;
+    }
+
     private static RemoteViews render(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today);
         LocalDate today = LocalDate.now();
         String t = today.toString();
         long now = System.currentTimeMillis();
-        List<String> rows = new ArrayList<>();
-        boolean any = false;
+        List<CharSequence> rows = new ArrayList<>();
+        List<String> hashes = new ArrayList<>();
         JSONObject o = data(c);
         cardButtons(c, v, o);
+        boolean any = o.length() > 0;
         try {
-            any = o.length() > 0;
             if (o.optBoolean("lessons")) {
                 JSONArray ls = o.optJSONObject("days") == null ? null : o.optJSONObject("days").optJSONArray(t);
-                if (ls == null || ls.length() == 0) rows.add("📚 Κανένα μάθημα σήμερα");
-                else for (int i = 0; i < ls.length(); i++) rows.add("📚 " + ls.optString(i));
+                if (ls == null || ls.length() == 0) { rows.add(line(c, "", "📚 Κανένα μάθημα σήμερα", false)); hashes.add("#/lessons"); }
+                else for (int i = 0; i < ls.length(); i++) { rows.add(line(c, "", "📚 " + ls.optString(i), false)); hashes.add("#/lessons"); }
             }
             JSONArray it = o.optJSONArray("items");
             if (it != null) for (int i = 0; i < it.length(); i++) {
@@ -91,16 +103,21 @@ public class TodayWidget extends AppWidgetProvider {
                 String d = x.optString("d");
                 long at = x.optLong("at", 0);
                 if (at > 0 ? at < now - 3600_000L : (d.compareTo(t) < 0 && !x.optBoolean("keep"))) continue;
-                String pre = d.compareTo(t) < 0 ? "⚠ " : d.equals(t) ? "" : day(LocalDate.parse(d)) + " · ";
-                rows.add(pre + x.optString("t"));
+                boolean late = d.compareTo(t) < 0;
+                String pre = late ? "⚠" : d.equals(t) ? "" : day(LocalDate.parse(d));
+                rows.add(line(c, pre, x.optString("t"), late));
+                hashes.add(x.optString("h", "#/"));
             }
         } catch (Exception ignored) { }
         v.setTextViewText(R.id.head, "Σήμερα · " + day(today));
-        if (!any) rows.add("Άνοιξε το Splinefy μία φορά για να γεμίσει");
-        else if (rows.isEmpty()) rows.add("Τίποτα για σήμερα ✓");
+        if (!any) { rows.add("Άνοιξε το Splinefy μία φορά για να γεμίσει"); hashes.add("#/"); }
+        else if (rows.isEmpty()) { rows.add("Τίποτα για σήμερα ✓"); hashes.add("#/"); }
         for (int i = 0; i < ROWS.length; i++) {
-            if (i < rows.size()) { v.setTextViewText(ROWS[i], rows.get(i)); v.setViewVisibility(ROWS[i], View.VISIBLE); }
-            else v.setViewVisibility(ROWS[i], View.GONE);
+            if (i < rows.size()) {
+                v.setTextViewText(ROWS[i], rows.get(i)); v.setViewVisibility(ROWS[i], View.VISIBLE);
+                Intent go = new Intent(c, MainActivity.class).putExtra("hash", hashes.get(i)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                v.setOnClickPendingIntent(ROWS[i], PendingIntent.getActivity(c, 200 + i, go, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            } else v.setViewVisibility(ROWS[i], View.GONE);
         }
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
