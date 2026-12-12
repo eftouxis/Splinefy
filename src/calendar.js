@@ -76,7 +76,7 @@ const replace = (old, nu) => { const k = keyOf(old); const i = evs.findIndex((e)
 const fromSrv = (e, cal) => ({ cal, id: e.i, s: e.s || '', l: e.l || '', n: e.n || '', ad: e.ad ? 1 : 0, a: e.a, b: e.b, r: e.r ? 1 : 0, col: e.col || '' });
 export async function move(e, na, nb) {
   const nu = { ...e, a: na, b: nb, tmp: 1 }; replace(e, nu);
-  try { const j = await call('move', { cal: e.cal, id: e.id, a: e.a, na, nb }); replace(nu, fromSrv(j.e, e.cal)); return j; } catch (x) { replace(nu, e); throw x; }
+  try { const j = await call('move', { cal: e.cal, id: e.id, a: e.a, na, nb }); const done = fromSrv(j.e, e.cal); replace(nu, done); return done; } catch (x) { replace(nu, e); throw x; }
 }
 export async function copy(e, na, nb) {
   const nu = { ...e, id: 'tmp' + Date.now(), a: na, b: nb, tmp: 1 }; replace(nu, nu);
