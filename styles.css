@@ -230,3 +230,8 @@ svg.chart .s-prev { fill: var(--muted); opacity: .45; } .legend i.s-prev { backg
 body.cx-dragging { overflow: hidden; touch-action: none; }
 .cx-ttl .dfix { position: absolute; inset: 0; opacity: 0; pointer-events: none; overflow: hidden; }
 .cx.w7 .cx-ev { font-size: 10.5px; padding: 1px 2px; word-break: normal; overflow-wrap: anywhere; } .cx.w7 .cx-dh { font-size: 11px; padding: 4px 2px 6px; } .cx.w7 .cx-dh b { font-size: 13px; }
+.cx-wrap.has-bar { padding-bottom: 50px; }
+.cx-bar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav) + env(safe-area-inset-bottom)); z-index: 9; display: flex; background: var(--card); border-top: 1px solid var(--line); }
+.cx-bar button { flex: 1; min-width: 0; border: 0; background: none; color: var(--muted); font: 600 15px system-ui; padding: 12px 6px 10px; border-bottom: 4px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.cx-bar button.on { color: var(--ink); border-bottom-color: var(--c); }
+@media (min-width: 900px) { .cx-bar { left: 210px; bottom: 0; } }

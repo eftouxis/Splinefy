@@ -25,10 +25,17 @@ export const cal = (id) => cals.find((c) => c.id === id) || null;
 export async function loadCals() { const j = await call('cals'); cals = (j.cals || []).sort((a, b) => b.def - a.def || b.own - a.own || a.name.localeCompare(b.name)); LS.set('calx.cals', cals); return cals; }
 export const prefs = () => LS.get('calx.p', { view: 3, hide: null });
 export const setPrefs = (f) => LS.set('calx.p', { ...prefs(), ...f });
-const hidden = () => { const h = prefs().hide; return new Set(h || cals.filter((c) => c.hid).map((c) => c.id)); };
-export const visible = () => cals.filter((c) => !hidden().has(c.id));
+// ✓ στο ⋮ = φαίνεται από προεπιλογή · ☆ = κουμπί στην μπάρα κάτω, που το ανοιγοκλείνει για λίγο (ως το επόμενο άνοιγμα της εφαρμογής)
+const tmp = new Map();
+const defHidden = () => { const h = prefs().hide; return new Set(h || cals.filter((c) => c.hid).map((c) => c.id)); };
+const hidden = () => { const h = defHidden(); tmp.forEach((on, id) => { if (on) h.delete(id); else h.add(id); }); return h; };
+export const visible = (def = false) => { const h = def ? defHidden() : hidden(); return cals.filter((c) => !h.has(c.id)); };
+export const stars = () => { const s = prefs().star || []; return cals.filter((c) => s.includes(c.id)); };
+export const isStar = (id) => (prefs().star || []).includes(id);
+export function star(id) { const s = new Set(prefs().star || []); if (s.has(id)) s.delete(id); else s.add(id); setPrefs({ star: [...s] }); }
+export function quick(id) { tmp.set(id, !isShown(id)); if (isShown(id) === !defHidden().has(id)) tmp.delete(id); }
 export const isShown = (id) => !hidden().has(id);
-export function toggle(id) { const h = hidden(); if (h.has(id)) h.delete(id); else h.add(id); setPrefs({ hide: [...h] }); import('./native.js').then((n) => n.calWidget()).catch(() => {}); }
+export function toggle(id) { tmp.delete(id); const h = defHidden(); if (h.has(id)) h.delete(id); else h.add(id); setPrefs({ hide: [...h] }); import('./native.js').then((n) => n.calWidget()).catch(() => {}); }
 export const color = (e) => e.col || cal(e.cal)?.col || '#5b8def';
 
 // ---- γεγονότα: μία λίστα στη συσκευή + ποιες μέρες φορτώθηκαν πότε
@@ -44,7 +51,7 @@ export const dayOf = (v, ad, end = false) => (ad ? (end ? addDays(v, -1) : v) : 
 export const keyOf = (e) => `${e.cal}|${e.id}|${e.a}`;
 export const days = (e) => { const a = dayOf(e.a, e.ad), b = dayOf(e.b, e.ad, true); const out = []; for (let d = a; d <= (b < a ? a : b) && out.length < 62; d = addDays(d, 1)) out.push(d); return out; };
 /** γεγονότα που πέφτουν μέσα στις μέρες from..to (ορατά ημερολόγια) */
-export function inRange(from, to) { const sh = hidden(); return evs.filter((e) => !sh.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from); }
+export function inRange(from, to, def = false) { const sh = def ? defHidden() : hidden(); return evs.filter((e) => !sh.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from); }
 export const loadedAt = (from, to) => { let m = Infinity; for (let d = from; d <= to; d = addDays(d, 1)) m = Math.min(m, got[d] || 0); return m; };
 let busy = null;
 /** φέρνει from..to από το Google (όλα τα ορατά ημερολόγια) */
@@ -52,7 +59,7 @@ export async function fetchRange(from, to) {
   if (busy) await busy.catch(() => {});
   busy = (async () => {
     if (!cals.length) await loadCals();
-    const ids = visible().map((c) => c.id); if (!ids.length) return;
+    const ids = [...new Set([...visible(), ...visible(true)].map((c) => c.id))]; if (!ids.length) return;
     const j = await call('ev', null, { from, to, cals: ids.join(',') });
     const fresh = (j.ev || []).map((e) => fromSrv(e, ids[e.c]));
     const set = new Set(ids);
