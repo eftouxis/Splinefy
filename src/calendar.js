@@ -36,6 +36,9 @@ export function star(id) { const s = new Set(prefs().star || []); if (s.has(id))
 export function quick(id) { tmp.set(id, !isShown(id)); if (isShown(id) === !defHidden().has(id)) tmp.delete(id); }
 export const isShown = (id) => !hidden().has(id);
 export function toggle(id) { tmp.delete(id); const h = defHidden(); if (h.has(id)) h.delete(id); else h.add(id); setPrefs({ hide: [...h] }); import('./native.js').then((n) => n.calWidget()).catch(() => {}); }
+/** όνομα μόνο για την εφαρμογή (στο Google μένει το ίδιο) */
+export const nm = (c) => (c && (prefs().names || {})[c.id]) || c?.name || '';
+export function rename(id, name) { const n = { ...(prefs().names || {}) }; if (name && name !== cal(id)?.name) n[id] = name; else delete n[id]; setPrefs({ names: n }); import('./native.js').then((x) => x.calWidget()).catch(() => {}); }
 export const color = (e) => e.col || cal(e.cal)?.col || '#5b8def';
 
 // ---- γεγονότα: μία λίστα στη συσκευή + ποιες μέρες φορτώθηκαν πότε

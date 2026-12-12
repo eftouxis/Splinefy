@@ -108,7 +108,7 @@ export function calWidget() {
       const [X, R, U] = await Promise.all([import('./calendar.js'), import('./remind.js'), import('./util.js')]);
       const r = R.pref(); if (!r.url || !r.key || !X.cals.length) return;
       const t = U.today();
-      const w = { url: r.url, key: r.key, cals: X.visible(true).map((c) => ({ id: c.id, col: c.col, name: c.name })),
+      const w = { url: r.url, key: r.key, cals: X.visible(true).map((c) => ({ id: c.id, col: c.col, name: X.nm(c), bd: /γενέθλια|birthday|contacts/i.test(c.name + c.id) ? 1 : 0 })),
         ev: X.inRange(t, U.addDays(t, 14), true).map((e) => ({ cal: e.cal, s: e.s, l: e.l, ad: e.ad, a: e.a, b: e.b, col: e.col })) };
       const sig = JSON.stringify(w); if (sig === calWidget.last) return; calWidget.last = sig;
       N.calWidget(sig);

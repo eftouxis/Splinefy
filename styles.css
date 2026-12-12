@@ -236,3 +236,7 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .cx-bar button.on { color: var(--ink); border-bottom-color: var(--c); }
 @media (min-width: 900px) { .cx-bar { left: 210px; bottom: 0; } }
 #app:has(> .cx) { max-width: 1400px; }
+.cx-hs { overflow: hidden; } .cx-hs .cx-strip { display: flex; } .cx-strip > * { flex: 1 1 0; min-width: 0; }
+.cx-bs { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .cx-bs::-webkit-scrollbar { display: none; }
+.cx-bs.free { scroll-snap-type: none; } .cx-bs .cx-strip { display: flex; } .cx-bs .cx-col { scroll-snap-align: start; }
+.cx-pg { display: none; } @media (hover: hover) and (pointer: fine) { .cx-pg { display: inline-flex; } }

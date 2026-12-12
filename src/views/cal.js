@@ -7,7 +7,8 @@ import { sheet, askScope } from './lessons/ui.js';
 
 const HH = 52;                                  // ύψος μιας ώρας (px)
 const DN = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
-let ui = null, start = null, copyMode = false, loading = false, err = '', root = null;
+let ui = null, start = null, from = null, copyMode = false, loading = false, err = '', root = null, cw = 100, scrolling = 0, pending = false;
+const STRIP = 42;                               // μέρες που ζωγραφίζονται δεξιά-αριστερά (κύλιση συνεχής)
 const nDays = () => Number(X.prefs().view) || 3;
 const monday = (d) => { const x = parseISO(d); return addDays(d, -((x.getDay() + 6) % 7)); };
 const fixStart = (d) => (nDays() === 7 ? monday(d) : d);
@@ -18,6 +19,9 @@ const at = (day, m) => { const d = parseISO(day); d.setMinutes(m); return d.toIS
 const ink = (hex) => { const m = String(hex).match(/^#?([0-9a-f]{6})$/i); if (!m) return '#fff'; const n = parseInt(m[1], 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#1d2733' : '#fff'; };
 const isLong = (e) => !e.ad && X.dayOf(e.a, false) !== X.dayOf(e.b, false, true) && new Date(e.b) - new Date(e.a) >= 12 * 36e5;
 const range = () => { const d = []; for (let i = 0; i < nDays(); i++) d.push(addDays(start, i)); return d; };
+const stripDays = () => { const d = []; for (let i = 0; i < STRIP; i++) d.push(addDays(from, i)); return d; };
+const diff = (a, b) => Math.round((parseISO(a) - parseISO(b)) / 864e5);
+const recentre = () => { from = addDays(start, -14); };
 const mapUrl = (l) => (isApp ? `geo:0,0?q=${encodeURIComponent(l)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l)}`);
 const strip = (s) => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const fmtErr = (e) => (e.message === 'old' ? 'χρειάζεται νέα έκδοση του script' : e.message === 'noscript' ? 'δεν έχει ρυθμιστεί το script' : e.message);
@@ -42,7 +46,8 @@ function lay(day, list) {
 }
 
 function grid() {
-  const d = range(); const t = iso(new Date()); const evs = X.inRange(d[0], d[d.length - 1]);
+  if (!from || diff(start, from) < 7 || diff(start, from) > STRIP - nDays() - 7) recentre();
+  const d = stripDays(); const t = iso(new Date()); const evs = X.inRange(d[0], d[d.length - 1]);
   const top = (e) => e.ad || isLong(e);                     // ολοήμερα και πολυήμερα με ώρα: στη σειρά πάνω
   const allDay = (day) => evs.filter((e) => top(e) && X.days(e).includes(day));
   const timed = (day) => evs.filter((e) => !top(e) && X.days(e).includes(day));
@@ -55,9 +60,10 @@ function grid() {
     return `<div ${box(it.e, `top:${(it.s * HH) / 60}px;height:${h - 2}px;left:calc(${it.lane * w}% + 1px);width:calc(${w}% - 3px)`)}><span class="tm">${hm(it.e.a)}</span> ${esc(it.e.s || '(χωρίς τίτλο)')}${it.e.l && h > 44 ? `<div class="lc">${esc(it.e.l)}</div>` : ''}</div>`;
   }).join('')}${day === t ? `<i class="cx-now" style="top:${(nowM * HH) / 60}px"></i>` : ''}</div>`).join('');
   const hours = Array.from({ length: 24 }, (_, h) => `<div style="top:${h * HH}px">${h ? pad(h) : ''}</div>`).join('');
-  return `<div class="cx-sticky"><div class="cx-row cx-heads"><div class="cx-g"></div>${head}</div>
-      ${ad.replace(/<div class="cx-ac"[^>]*><\/div>/g, '') ? `<div class="cx-row cx-alls"><div class="cx-g"></div>${ad}</div>` : ''}</div>
-    <div class="cx-row cx-body" style="height:${24 * HH}px"><div class="cx-g cx-hours">${hours}</div>${cols}</div>`;
+  const W = `width:${STRIP * cw}px`;
+  return `<div class="cx-sticky"><div class="cx-row"><div class="cx-g"></div><div class="cx-hs" data-hs><div class="cx-strip" style="${W}">${head}</div>
+      ${ad.replace(/<div class="cx-ac"[^>]*><\/div>/g, '') ? `<div class="cx-strip cx-alls" style="${W}">${ad}</div>` : ''}</div></div></div>
+    <div class="cx-row cx-body" style="height:${24 * HH}px"><div class="cx-g cx-hours">${hours}</div><div class="cx-bs" data-bs><div class="cx-strip" style="${W};height:100%">${cols}</div></div></div>`;
 }
 
 function topBar() {
@@ -65,7 +71,7 @@ function topBar() {
   return `<div class="cx-top"><button class="btn sm ghost" data-back>‹</button>
     <button class="cx-ttl" data-goto><b>${esc(a)}</b><span>${esc(b)}${loading ? ' · ⟳' : ''}</span><input type="date" data-date value="${start}"></button>
     <button class="btn sm ${copyMode ? 'primary' : 'ghost'}" data-mode title="${copyMode ? 'Αντιγραφή με σύρσιμο' : 'Μετακίνηση με σύρσιμο'}">${copyMode ? '⧉ Αντιγραφή' : '✥'}</button>
-    <button class="btn sm ghost" data-today title="Σήμερα">📅</button><button class="btn sm ghost" data-new style="font-size:20px">＋</button><button class="btn sm ghost" data-menu style="font-size:18px">⋮</button></div>`;
+    <button class="btn sm ghost cx-pg" data-pg="-1">‹</button><button class="btn sm ghost cx-pg" data-pg="1">›</button><button class="btn sm ghost" data-today style="font-weight:700">Σήμερα</button><button class="btn sm ghost" data-new style="font-size:20px">＋</button><button class="btn sm ghost" data-menu style="font-size:18px">⋮</button></div>`;
 }
 
 function body() {
@@ -76,21 +82,41 @@ function body() {
     <li>Ανάπτυξη → Διαχείριση αναπτύξεων → ✎ → Έκδοση: «Νέα έκδοση» → Ανάπτυξη (αν ζητήσει άδεια, δώσ' την).</li><li>Γύρνα εδώ και πάτα «Ξανά».</li></ol>
     <div class="grid2"><button class="btn primary" data-copycode>📋 Αντιγραφή κώδικα</button><button class="btn" data-retry>Ξανά</button></div></div>`;
   const st = X.stars();
-  const bar = st.length ? `<div class="cx-bar">${st.map((c) => `<button data-q="${esc(c.id)}" class="${X.isShown(c.id) ? 'on' : ''}" style="--c:${esc(c.col)}">${esc(c.name)}</button>`).join('')}</div>` : '';
+  const bar = st.length ? `<div class="cx-bar">${st.map((c) => `<button data-q="${esc(c.id)}" class="${X.isShown(c.id) ? 'on' : ''}" style="--c:${esc(c.col)}">${esc(X.nm(c))}</button>`).join('')}</div>` : '';
   return `${err ? `<div class="small" style="color:var(--red);margin:4px 2px">⚠ ${esc(err)}</div>` : ''}<div class="cx-wrap${st.length ? ' has-bar' : ''}">${grid()}</div>${bar}`;
 }
 
-function paint() { if (!root?.isConnected) return; root.classList.toggle('w7', nDays() >= 5); root.innerHTML = topBar() + body(); bind(); }
+function paint() {
+  if (!root?.isConnected) return;
+  if (drag || Date.now() - scrolling < 350) { pending = true; return; }            // όχι στη μέση μιας κύλισης / ενός συρσίματος
+  pending = false;
+  cw = Math.max(40, ((root.getBoundingClientRect().width || innerWidth) - 30) / nDays());
+  root.classList.toggle('w7', nDays() >= 5); root.innerHTML = topBar() + body(); bind();
+  const bs = root.querySelector('[data-bs]'); if (bs) { bs.scrollLeft = diff(start, from) * cw; root.querySelector('[data-hs]').scrollLeft = bs.scrollLeft; }
+}
+function retitle() { const [a, b] = title(); const t = root.querySelector('.cx-ttl'); if (t) { t.querySelector('b').textContent = a; t.querySelector('span').textContent = b + (loading ? ' · ⟳' : ''); } }
+/** συνεχής κύλιση: η πρώτη ορατή μέρα αλλάζει με το δάχτυλο· κοντά στην άκρη ζωγραφίζονται κι άλλες */
+function onScroll(bs, hs) {
+  hs.scrollLeft = bs.scrollLeft; scrolling = Date.now();
+  const s = addDays(from, Math.round(bs.scrollLeft / cw)); if (s !== start) { start = s; retitle(); }
+  clearTimeout(onScroll.t); onScroll.t = setTimeout(() => {
+    scrolling = 0; if (drag) return;
+    const i = diff(start, from); if (i < 7 || i > STRIP - nDays() - 7) { recentre(); pending = true; }
+    if (pending) paint(); load();
+  }, 380);
+}
+const goTo = (d, smooth = true) => { const bs = root.querySelector('[data-bs]'); const i = diff(d, from);
+  if (bs && i >= 0 && i <= STRIP - nDays()) { bs.scrollTo({ left: i * cw, behavior: smooth ? 'smooth' : 'auto' }); return; }
+  start = d; recentre(); paint(); load(); };
 
 async function load(force = false) {
   if (!X.ready()) return;
-  const d = range(); const from = addDays(d[0], -nDays()), to = addDays(d[d.length - 1], nDays());
-  if (!force && Date.now() - X.loadedAt(d[0], d[d.length - 1]) < 90000) return;
-  loading = true; paint();
-  try { await X.fetchRange(from, to); err = ''; } catch (e) { err = X.scriptOld ? '' : fmtErr(e); }
-  loading = false; paint();
+  const d = range(); const a = addDays(d[0], -7), b = addDays(d[d.length - 1], 7);
+  if (!force && Date.now() - X.loadedAt(a, b) < 90000) return;
+  loading = true; retitle();
+  try { await X.fetchRange(a, b); err = ''; } catch (e) { err = X.scriptOld ? '' : fmtErr(e); }
+  loading = false; paint(); if (pending) retitle();
 }
-const shift = (n) => { start = addDays(start, n); paint(); load(); };
 
 // ---------- λεπτομέρειες / νέο / αλλαγή
 const whenTxt = (e) => {
@@ -99,7 +125,7 @@ const whenTxt = (e) => {
   return `${DN[a.getDay()]} ${a.getDate()} ${MONTHS_GEN[a.getMonth()]} · ${hm(e.a)}–${hm(e.b)}${db !== da ? ` (${parseISO(db).getDate()}/${parseISO(db).getMonth() + 1})` : ''}`;
 };
 function details(e) {
-  const c = X.color(e); const cn = X.cal(e.cal)?.name || '';
+  const c = X.color(e); const cn = X.nm(X.cal(e.cal));
   sheet(`<div style="display:flex;gap:10px;align-items:flex-start"><i style="width:14px;height:14px;border-radius:4px;background:${esc(c)};margin-top:6px;flex:none"></i>
       <div class="grow"><div class="mid" style="word-break:break-word">${esc(e.s || '(χωρίς τίτλο)')}</div><div class="small muted">${esc(whenTxt(e))}${e.r ? ' · ↻' : ''}</div><div class="small muted">${esc(cn)}</div></div></div>
     ${e.l ? `<a class="item" href="${esc(mapUrl(e.l))}" style="margin:12px -16px 0;text-decoration:none;color:inherit;border-top:1px solid var(--line)"><span class="grow" style="white-space:normal">📍 ${esc(e.l)}</span><span style="font-size:22px">🗺️</span></a>` : ''}
@@ -132,7 +158,7 @@ function edit(e, base = null) {
       <label class="f"><span>&nbsp;</span><label class="row" style="height:46px;gap:8px"><input type="checkbox" name="ad" style="width:auto" ${ad ? 'checked' : ''}> Ολοήμερο</label></label></div>
     <div class="grid2" data-times ${ad ? 'hidden' : ''}><label class="f"><span>Από</span><input type="time" name="a" value="${t(sm)}"></label><label class="f"><span>Έως</span><input type="time" name="b" value="${t(em % 1440)}"></label></div>
     <div data-days ${ad ? '' : 'hidden'}><label class="f"><span>Έως (μέρα)</span><input type="date" name="de" value="${src.ad ? addDays(src.b, -1) : day0}"></label></div>
-    <label class="f"><span>Ημερολόγιο</span><select name="cal">${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === calId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Ημερολόγιο</span><select name="cal">${writable.map((c) => `<option value="${esc(c.id)}" ${c.id === calId ? 'selected' : ''}>${esc(X.nm(c))}</option>`).join('')}</select></label>
     <label class="f"><span>Τοποθεσία</span><input name="l" value="${esc(src.l || '')}"></label>
     <label class="f"><span>Σημειώσεις</span><textarea name="n" rows="2">${esc(strip(src.n || ''))}</textarea></label>
     ${e?.r ? '<div class="small muted" style="margin:-4px 2px 10px">↻ Αλλάζει μόνο αυτή τη φορά.</div>' : ''}
@@ -157,14 +183,24 @@ function menu() {
   const v = nDays();
   sheet(`<div class="small muted" style="margin:0 2px 4px">Ημέρες στην οθόνη</div><div class="seg" data-v style="margin-bottom:12px">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" data-val="${n}" class="${n === v ? 'on' : ''}">${n === 7 ? '7 · Εβδ.' : n}</button>`).join('')}</div>
     <div class="seg" data-m style="margin-bottom:12px"><button type="button" data-val="0" class="${copyMode ? '' : 'on'}">✥ Μετακίνηση</button><button type="button" data-val="1" class="${copyMode ? 'on' : ''}">⧉ Αντιγραφή</button></div>
-    <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${X.visible(true).some((x) => x.id === c.id) ? 'checked' : ''}><span class="grow t">${esc(c.name)}</span>${c.own ? '' : '<span class="small muted">👁</span>'}<button type="button" class="btn sm ghost" data-st="${esc(c.id)}" style="font-size:20px;padding:2px 6px;width:auto;flex:none">${X.isStar(c.id) ? '★' : '☆'}</button></label>`).join('') || '<div class="item muted">—</div>'}</div>
+    <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${X.visible(true).some((x) => x.id === c.id) ? 'checked' : ''}><span class="grow t">${esc(X.nm(c))}</span>${c.own ? '' : '<span class="small muted">👁</span>'}<button type="button" class="btn sm ghost" data-rn="${esc(c.id)}" style="padding:2px 6px;width:auto;flex:none">✎</button><button type="button" class="btn sm ghost" data-st="${esc(c.id)}" style="font-size:20px;padding:2px 6px;width:auto;flex:none">${X.isStar(c.id) ? '★' : '☆'}</button></label>`).join('') || '<div class="item muted">—</div>'}</div>
     <button class="btn" data-sync style="width:100%;margin-top:12px">⟳ Συγχρονισμός τώρα</button>`, (el, close) => {
     el.querySelector('[data-v]').onclick = (ev) => { const n = Number(ev.target.dataset.val); if (!n) return; X.setPrefs({ view: n }); start = fixStart(n === 7 ? start : start); close(); paint(); load(); };
     el.querySelector('[data-m]').onclick = (ev) => { if (ev.target.dataset.val == null) return; copyMode = ev.target.dataset.val === '1'; close(); paint(); };
     el.querySelectorAll('[data-c]').forEach((cb) => { cb.onchange = () => { X.toggle(cb.dataset.c); X.forget(); paint(); }; });
+    el.querySelectorAll('[data-rn]').forEach((b) => { b.onclick = (ev) => { ev.preventDefault(); close(); renameSheet(b.dataset.rn); }; });
     el.querySelectorAll('[data-st]').forEach((b) => { b.onclick = (ev) => { ev.preventDefault(); X.star(b.dataset.st); b.textContent = X.isStar(b.dataset.st) ? '★' : '☆'; paint(); }; });
     el.querySelector('[data-sync]').onclick = async () => { close(); try { await X.loadCals(); } catch (_) { /* */ } X.forget(); load(true); };
     el.parentElement.addEventListener('click', (ev) => { if (ev.target === el.parentElement) load(); });
+  });
+}
+
+function renameSheet(id) {
+  const c = X.cal(id); if (!c) return;
+  sheet(`<div class="mid">Όνομα στην εφαρμογή</div><div class="small muted" style="margin:2px 2px 10px">Στο Google: ${esc(c.name)}</div>
+    <input data-n value="${esc(X.nm(c))}"><button class="btn primary" data-ok style="width:100%;margin-top:12px">Αποθήκευση</button>`, (el, close) => {
+    const i = el.querySelector('[data-n]'); setTimeout(() => i.focus(), 60);
+    el.querySelector('[data-ok]').onclick = () => { X.rename(id, i.value.trim()); close(); paint(); setTimeout(menu, 350); };
   });
 }
 
@@ -173,12 +209,14 @@ let drag = null;
 function bind() {
   const q = (s) => root.querySelector(s);
   q('[data-back]').onclick = () => ui.back();
-  q('[data-today]').onclick = () => { start = fixStart(iso(new Date())); paint(); load(); scrollToHour(); };
+  q('[data-today]').onclick = () => { goTo(fixStart(iso(new Date()))); scrollToHour(); };
+  root.querySelectorAll('[data-pg]').forEach((b) => { b.onclick = () => goTo(addDays(start, Number(b.dataset.pg) * nDays())); });
+  const bs = q('[data-bs]'), hs = q('[data-hs]'); if (bs) bs.addEventListener('scroll', () => onScroll(bs, hs), { passive: true });
   q('[data-new]').onclick = () => edit(null);
   q('[data-menu]').onclick = () => { if (X.cals.length) menu(); else X.loadCals().then(menu).catch((e) => ui.toast(fmtErr(e))); };
   q('[data-mode]').onclick = () => { copyMode = !copyMode; ui.toast(copyMode ? '⧉ Σύρσιμο = αντιγραφή' : '✥ Σύρσιμο = μετακίνηση', 1500); paint(); };
   const di = q('[data-date]'); q('[data-goto]').onclick = (ev) => { if (ev.target !== di) { try { di.showPicker(); } catch (_) { di.focus(); di.click(); } } };
-  di.onchange = () => { if (di.value) { start = fixStart(di.value); paint(); load(); } };
+  di.onchange = () => { if (di.value) goTo(fixStart(di.value), false); };
   q('[data-copycode]')?.addEventListener('click', async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } });
   q('[data-retry]')?.addEventListener('click', () => { X.forget(); load(true); });
   root.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { X.quick(b.dataset.q); paint(); load(true); }; });
@@ -230,10 +268,10 @@ function onMove(ev) {
   drag.lx = p.clientX; drag.ly = p.clientY; place();
   // κοντά στις άκρες: κύλιση πάνω/κάτω, ή αλλαγή ημερών (δεξιά/αριστερά)
   clearInterval(drag.auto); const H = innerHeight, W = innerWidth;
-  if (p.clientY < 140 || p.clientY > H - 90 || p.clientX < 18 || p.clientX > W - 18) drag.auto = setInterval(() => {
+  if (p.clientY < 140 || p.clientY > H - 90 || p.clientX < 30 || p.clientX > W - 30) drag.auto = setInterval(() => {
     if (!drag) return;
     if (drag.ly < 140) scrollBy(0, -12); else if (drag.ly > H - 90) scrollBy(0, 12);
-    if (drag.lx < 18 || drag.lx > W - 18) { if (!drag.edge) drag.edge = Date.now(); else if (Date.now() - drag.edge > 650) { drag.edge = 0; start = addDays(start, drag.lx < 18 ? -1 : 1); paint(); drag.el = root.querySelector(`[data-k="${CSS.escape(X.keyOf(drag.e))}"]`) || drag.el; load(); } } else drag.edge = 0;
+    if (drag.lx < 30 || drag.lx > W - 30) { const bs = root.querySelector('[data-bs]'); bs.classList.add('free'); bs.scrollLeft += drag.lx < 30 ? -Math.max(6, cw / 12) : Math.max(6, cw / 12); }
     place();
   }, 30);
 }
@@ -249,14 +287,10 @@ function place() {
 function end() {
   if (!drag) return; clearTimeout(drag.timer); clearInterval(drag.auto); drag.g?.remove(); if (drag.el) drag.el.style.opacity = '';
   document.body.classList.remove('cx-dragging'); document.removeEventListener('touchmove', onMove); document.removeEventListener('mousemove', onMove); drag = null;
+  const bs = root?.querySelector('[data-bs].free'); if (bs) { bs.classList.remove('free'); bs.scrollTo({ left: Math.round(bs.scrollLeft / cw) * cw, behavior: 'smooth' }); }
+  if (pending) setTimeout(paint, 400);
 }
 function onUp(ev) {
-  const p = pt(ev);
-  if (sw && !drag?.live && ev.type === 'touchend') {           // σύρσιμο αριστερά/δεξιά: επόμενες/προηγούμενες μέρες
-    const dx = p.clientX - sw.x, dy = p.clientY - sw.y;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - sw.t < 700) { sw = null; end(); shift(dx < 0 ? nDays() : -nDays()); return; }
-  }
-  sw = null;
   if (!drag) return; const d = drag; const live = d.live; const to = d.to; end();
   if (!live || !to) return;
   onClick.block = Date.now();
