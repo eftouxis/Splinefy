@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#1f3a4d</item>
-        <item name="android:navigationBarColor">#f4f6f8</item>
+    <!-- follows the phone's light / dark mode; the page then picks its colours (prefers-color-scheme) and sends the bar colours -->
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">#1f3a4d</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/brand</item>
     </style>
 </resources>

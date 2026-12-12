@@ -26,6 +26,17 @@ if (N) {
       N.shareText([d.title && !d.text ? d.title : '', d.text || '', d.url || ''].filter(Boolean).join('\n'));
     } });
   }
+  // Android's top and bottom bars in the page's background colour (light / dark theme, also when changed in Ρυθμίσεις)
+  const bars = () => {
+    if (typeof N.bars !== 'function') return;                       // older apk
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const m = bg.match(/^#([0-9a-f]{6})$/i); if (!m) return;
+    const n = parseInt(m[1], 16); const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+    N.bars(bg, lum < 128);
+  };
+  bars(); addEventListener('DOMContentLoaded', bars);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', bars);
+  new MutationObserver(bars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   if (!('wakeLock' in navigator)) {
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
       N.keepAwake(true); const s = { released: false, type: 'screen', addEventListener() {}, removeEventListener() {}, release: async () => { s.released = true; N.keepAwake(false); } }; return s;

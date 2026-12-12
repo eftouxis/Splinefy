@@ -107,8 +107,26 @@ public class MainActivity extends Activity {
             getPreferences(MODE_PRIVATE).edit().putBoolean("askCam", false).apply();
             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_NOTIF);
         }
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        bars(night ? 0xFF10161C : 0xFFF4F6F8, night);
         Notifier.reschedule(this);
         Updater.check(this);
+    }
+
+    /** status bar + Android's bottom bar in the page's background colour, with dark or light icons to match */
+    void bars(int color, boolean dark) {
+        runOnUiThread(() -> {
+            getWindow().setStatusBarColor(color);
+            getWindow().setNavigationBarColor(color);
+            if (Build.VERSION.SDK_INT >= 30) {
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
+            } else {
+                int f = getWindow().getDecorView().getSystemUiVisibility();
+                int light = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(dark ? f & ~light : f | light);
+            }
+        });
     }
 
     private static String hashOf(Intent i) {
