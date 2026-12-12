@@ -61,7 +61,7 @@ const home = {
     const t = today();
     const act = L.students().filter((s) => L.isActive(s) || L.balance(s.id) > 0.005);
     if (!L.students().length) {
-    return `<div class="top"><h1>Μαθήματα</h1>${syncBadge()}</div>${confirmCard()}
+    return `<div class="top" style="justify-content:flex-end">${syncBadge()}</div>${confirmCard()}
       <div class="card center"><div class="mid" style="margin-bottom:8px">Δεν υπάρχουν ακόμα μαθητές</div>
       <div class="small muted" style="margin-bottom:12px">Πρόσθεσε μαθητή ή φέρε τα δεδομένα από το Excel (Ρυθμίσεις → Εισαγωγή).</div>
       <a class="btn primary" href="#/lessons/edit/new">+ Νέος μαθητής</a></div>`;
@@ -92,17 +92,17 @@ const home = {
       days += `<div class="day ${d === t ? 'today' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
       days += ls.map((l) => {
         const st = L.student(l.stu); const past = L.started(l);
-        const status = !l.h ? (l.mvTo ? `<span class="muted small" style="text-align:right;display:block">μεταφέρθηκε<br>→ ${dShort(l.mvTo)}</span>` : `<span class="neg">${l.d >= t ? '✖ ακυρώθηκε' : 'δεν έγινε'}</span>`) : past ? '<span class="pos">✓ έγινε</span>' : '';
+        const status = !l.h ? (l.mvTo ? `<span class="muted small" style="text-align:right;display:block">μεταφέρθηκε<br>→ ${dShort(l.mvTo)}</span>` : `<span class="neg">${l.d >= t ? '✖ ακυρώθηκε' : 'δεν έγινε'}</span>`) : past ? '<span class="pos" title="έγινε">✓</span>' : '';
         const b = l.h ? L.balance(l.stu) : 0; const after = !past && l.h ? L.balance(l.stu, l.d, true) : null;
         return `<div class="item" data-lesson="${esc(l.stu)}|${l.d}" style="${l.h ? '' : 'opacity:.6'}">
           <div class="dot" style="font-size:12px;font-weight:700">${esc((l.time || '').split(/[–-]/)[0] || '•')}</div>
           <div class="grow"><div class="t" style="${l.h ? '' : 'text-decoration:line-through'}">${esc(L.label(st))}${L.openNotes(l.stu).length && l.d >= t ? ' 📌' : ''}</div>
-          <div class="s">${l.h ? hoursTxt(l.h) : hoursTxt(l.sched)}${l.mv && l.h ? ` · μεταφορά από ${dShort(l.mv)}` : !l.h && l.mvTo ? '' : l.ov && l.sched && l.h ? ' · αλλαγή' : !l.sched ? ' · έκτακτο' : ''}${l.h && L.online(l.stu, l.d) ? ' · 💻 διαδικτυακό' : ''}${b > 0.005 ? ` · <b class="neg">χρωστάει ${eur(b)}</b>` : b < -0.005 ? ` · <span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(l.stu); return pp ? ` (${pp.n} μαθ.)` : ''; })()}</span>` : ''}${after != null && Math.abs(b) > 0.005 && after > 0.005 ? ` · μετά ${eur(after)}` : ''}</div></div>
+          <div class="s">${l.h ? hoursTxt(l.h) : hoursTxt(l.sched)}${l.h && l.sched && Math.abs(l.h - l.sched) > 1e-9 ? ` <span class="muted">(αντί ${hoursTxt(l.sched)})</span>` : ''}${l.mv && l.h ? ` · μεταφορά από ${dShort(l.mv)}` : !l.h && l.mvTo ? '' : !l.sched ? ' · έκτακτο' : ''}${l.h && L.online(l.stu, l.d) ? ' · 💻 διαδικτυακό' : ''}${b > 0.005 ? ` · <b class="neg">χρωστάει ${eur(b)}</b>` : b < -0.005 ? ` · <span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(l.stu); return pp ? ` (${pp.n} μαθ.)` : ''; })()}</span>` : ''}${after != null && Math.abs(b) > 0.005 && after > 0.005 ? ` · μετά ${eur(after)}` : ''}</div></div>
           <div class="right"><div class="amt">${l.h ? eur(l.v) : ''}</div><div class="small">${status}</div></div></div>`;
       }).join('') || '';
     }
     const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
-    return `<div class="top"><h1>Μαθήματα</h1>${syncBadge()}</div>${confirmCard()}
+    return `<div class="top" style="justify-content:flex-end">${syncBadge()}</div>${confirmCard()}
     ${messagesCard()}
     ${(() => {
 
