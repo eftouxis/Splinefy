@@ -187,7 +187,8 @@ function menu() {
     <div class="seg" data-m style="margin-bottom:12px"><button type="button" data-val="0" class="${copyMode ? '' : 'on'}">✥ Μετακίνηση</button><button type="button" data-val="1" class="${copyMode ? 'on' : ''}">⧉ Αντιγραφή</button></div>
     <div class="list">${X.cals.map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-c="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${X.visible(true).some((x) => x.id === c.id) ? 'checked' : ''}><span class="grow t">${esc(X.nm(c))}</span>${c.own ? '' : '<span class="small muted">👁</span>'}<button type="button" class="btn sm ghost" data-rn="${esc(c.id)}" style="padding:2px 6px;width:auto;flex:none">✎</button><button type="button" class="btn sm ghost" data-st="${esc(c.id)}" style="font-size:20px;padding:2px 6px;width:auto;flex:none">${X.isStar(c.id) ? '★' : '☆'}</button></label>`).join('') || '<div class="item muted">—</div>'}</div>
     <label class="row" style="gap:10px;margin:12px 4px 0"><input type="checkbox" data-hx style="width:22px;height:22px" ${X.prefs().hideX ? 'checked' : ''}> Απόκρυψη ακυρωμένων</label>
-    <button class="btn" data-sync style="width:100%;margin-top:12px">⟳ Συγχρονισμός τώρα</button>`, (el, close) => {
+    <div class="grid2" style="margin-top:12px"><button class="btn" data-sync>⟳ Συγχρονισμός</button><button class="btn" data-code>📋 Κώδικας script</button></div>`, (el, close) => {
+    el.querySelector('[data-code]').onclick = async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε ο κώδικας του script'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } };
     el.querySelector('[data-hx]').onchange = (ev) => { X.setPrefs({ hideX: ev.target.checked }); paint(); import('../native.js').then((n) => n.calWidget()).catch(() => {}); };
     el.querySelector('[data-v]').onclick = (ev) => { const n = Number(ev.target.dataset.val); if (!n) return; X.setPrefs({ view: n }); start = fixStart(n === 7 ? start : start); close(); paint(); load(); };
     el.querySelector('[data-m]').onclick = (ev) => { if (ev.target.dataset.val == null) return; copyMode = ev.target.dataset.val === '1'; close(); paint(); };
@@ -319,7 +320,7 @@ export default {
     return '<div class="cx" data-sw></div>';
   },
   mount(el, params, u) {
-    ui = u; root = el.querySelector('.cx'); paint(); scrollToHour();
+    ui = u; root = el.querySelector('.cx'); X.adopt(); paint(); scrollToHour();
     if (params.length) history.replaceState(null, '', '#/cal');                  // από το widget: μία φορά
     if (this.isNew) { const d = params.find((p) => /^\d{4}-/.test(p)) || iso(new Date()); const m = d === iso(new Date()) ? Math.min(23 * 60, (new Date().getHours() + 1) * 60) : 9 * 60; edit(null, { a: at(d, m), b: at(d, m + 60), ad: 0, s: '' }); }
     if (X.ready() && !X.cals.length) X.loadCals().then(() => load(true)).catch((e) => { err = X.scriptOld ? '' : fmtErr(e); paint(); }); else load();

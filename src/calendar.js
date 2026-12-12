@@ -23,8 +23,20 @@ async function call(op, o = null, params = {}) {
 export let cals = LS.get('calx.cals', []);
 export const cal = (id) => cals.find((c) => c.id === id) || null;
 export async function loadCals() { const j = await call('cals'); cals = (j.cals || []).sort((a, b) => b.def - a.def || b.own - a.own || a.name.localeCompare(b.name)); LS.set('calx.cals', cals); return cals; }
-export const prefs = () => LS.get('calx.p', { view: 3, hide: null });
-export const setPrefs = (f) => LS.set('calx.p', { ...prefs(), ...f });
+// ρυθμίσεις (ονόματα, ☆, ορατά, απόκρυψη ακυρωμένων): στον προσωπικό χώρο, ώστε να συγχρονίζονται σε κινητό, εφαρμογή και υπολογιστή.
+// Πόσες μέρες φαίνονται μένει ανά συσκευή (άλλο στο κινητό, άλλο στον υπολογιστή).
+import * as store from './store.js';
+const mine = () => store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || null;
+const synced = () => (mine() ? store.records('pref', [mine()]).find((r) => r.id === 'calx') : null) || null;
+export const prefs = () => { const loc = LS.get('calx.p', { view: 3, hide: null }); const sy = synced(); return sy ? { ...loc, ...sy, view: loc.view || 3 } : loc; };
+export function setPrefs(f) {
+  LS.set('calx.p', { ...LS.get('calx.p', {}), ...f });
+  const sp = mine(); if (!sp) return;
+  const { view, ...rest } = { ...prefs(), ...f }; delete rest.type; delete rest.id; Object.keys(rest).forEach((k) => { if (k.startsWith('_')) delete rest[k]; });
+  store.put(sp, 'calx', { type: 'pref', ...rest }).catch(() => {});
+}
+// μία φορά: ό,τι είχε μείνει μόνο σε αυτή τη συσκευή ανεβαίνει στον συγχρονισμό
+export function adopt() { const loc = LS.get('calx.p', null); if (loc && mine() && !synced() && (loc.names || loc.star || loc.hide || loc.hideX)) setPrefs({}); }
 // ✓ στο ⋮ = φαίνεται από προεπιλογή · ☆ = κουμπί στην μπάρα κάτω, που το ανοιγοκλείνει για λίγο (ως το επόμενο άνοιγμα της εφαρμογής)
 const tmp = new Map();
 const defHidden = () => { const h = prefs().hide; return new Set(h || cals.filter((c) => c.hid).map((c) => c.id)); };
