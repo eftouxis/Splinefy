@@ -43,9 +43,12 @@
             android:paddingTop="3dp" android:visibility="gone" />
     </LinearLayout>
     <LinearLayout android:id="@+id/cards" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
-        android:paddingTop="6dp" android:visibility="gone">
+        android:paddingTop="6dp">
+        <TextView android:id="@+id/e0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
+            android:background="@drawable/exp_btn" android:gravity="center" android:text="＋ Έξοδο"
+            android:textSize="13sp" android:textColor="#ffffff" android:textStyle="bold" android:maxLines="1" />
         <TextView android:id="@+id/c1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
-            android:layout_marginStart="0dp" android:background="@drawable/card_btn" android:gravity="center"
+            android:layout_marginStart="6dp" android:background="@drawable/card_btn" android:gravity="center"
             android:textSize="13sp" android:textColor="#ffffff" android:maxLines="1" android:ellipsize="end" android:paddingStart="6dp" android:paddingEnd="6dp" android:visibility="gone" />
         <TextView android:id="@+id/c2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp"
             android:layout_marginStart="6dp" android:background="@drawable/card_btn" android:gravity="center"

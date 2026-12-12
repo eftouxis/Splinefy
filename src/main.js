@@ -171,7 +171,7 @@ export function refreshSyncBadge() {
 }
 export function syncBadge() {
   const s = syncState;
-  if (s.busy && Date.now() - (s.since || 0) > 12000) return `<button class="sync sync-alert" data-syncbadge><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> συγχρονισμός…${s.msg ? ' ' + String(s.msg).replace(/[<>&"]/g, '') : ''}</button>`;
+  if (s.busy && Date.now() - (s.since || 0) > 12000) return `<button class="sync sync-alert" data-syncbadge><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> ${s.msg ? String(s.msg).replace(/[<>&"]/g, '') : 'συγχρονισμός…'}</button>`;
   // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
   if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()">🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
   if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()" title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;

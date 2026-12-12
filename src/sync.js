@@ -162,8 +162,12 @@ export async function syncAll(onStatus = () => {}) {
         // όλα τα αρχεία πρώτα, μετά μία εφαρμογή: η οθόνη δεν δείχνει ενδιάμεσες καταστάσεις (εμφανίζεται-εξαφανίζεται)
         const seen = new Set((await store.kv.get(`seen:${sp.id}`)) || []);
         const files = (await P.list(opsF)).filter((x) => x.name.endsWith('.json') && !seen.has(x.name) && !x.name.startsWith(store.state.device + '-'));
+        // 8 at a time (the first sync of a new device has hundreds of files); order kept for applying
+        const res2 = new Array(files.length); let next = 0, done = 0;
+        const worker = async () => { while (next < files.length) { const k = next++; res2[k] = await P.get(opsF, files[k].name); done++; if (files.length > 20 && done % 10 === 0) onStatus(`Συγχρονισμός: ${sp.name} ${done}/${files.length}…`); } };
+        await Promise.all(Array.from({ length: Math.min(8, files.length) }, worker));
         const got = [];
-        for (const fl of files) { const j = await P.get(opsF, fl.name); if (j && j.ops) got.push(...j.ops); seen.add(fl.name); }
+        files.forEach((fl, k) => { const j = res2[k]; if (j && j.ops) got.push(...j.ops); seen.add(fl.name); });
         if (got.length) { await store.applyRemote(sp.id, got, true); res.down += got.length; dirty = true; }
         await store.kv.set(`seen:${sp.id}`, [...seen]);
         try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
