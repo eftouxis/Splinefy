@@ -45,7 +45,7 @@ const listView = {
   html() {
     const ps = P.people().map((p) => ({ p, b: P.balance(p.id) }));
     const owed = ps.reduce((s, x) => s + (x.b > 0.005 ? x.b : 0), 0), owe = ps.reduce((s, x) => s + (x.b < -0.005 ? -x.b : 0), 0);
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Χρωστούμενα</h1><button class="btn sm primary" data-new>+ Άτομο</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new>+ Άτομο</button></div>
     <div class="grid2"><div class="card kpi"><div class="label">Μου χρωστάνε</div><div class="mid pos">${eur(owed)}</div></div>
       <div class="card kpi"><div class="label">Χρωστάω</div><div class="mid neg">${eur(owe)}</div></div></div>
     <div class="list">${ps.map(({ p, b }) => `<div class="item" data-go="#/people/${esc(p.id)}"><div class="dot">${esc(p.name.slice(0, 1))}</div>

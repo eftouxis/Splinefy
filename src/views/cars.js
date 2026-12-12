@@ -49,7 +49,7 @@ const listView = {
   html(p, ui, embed = false) {
     const cs = K.cars(); const rems = K.reminders().filter((r) => !K.car(r.car)?.sold);
     const urgent = rems.filter((r) => (r.status === 'late' || r.status === 'soon') && !r.snoozed);
-    return `${embed ? `<div class="row" style="margin-bottom:8px"><div class="grow"></div><button class="btn sm" data-addcar>+ Όχημα</button></div>` : `<div class="top">${back('#/stats/cars')}<h1>Οχήματα</h1><button class="btn sm" data-addcar>+ Όχημα</button></div>`}
+    return `${embed ? `<div class="row" style="margin-bottom:8px"><div class="grow"></div><button class="btn sm" data-addcar>+ Όχημα</button></div>` : `<div class="top">${back('#/stats/cars')}<span class="grow"></span><button class="btn sm" data-addcar>+ Όχημα</button></div>`}
     ${urgent.length ? `<div class="list" style="margin-bottom:12px">${urgent.map((r) => remRow(r, true)).join('')}</div>` : ''}
     ${cs.map((c) => { const s = K.summary(c.id); return `<div class="card" data-go="#/cars/${esc(c.id)}" style="cursor:pointer;${c.sold ? 'opacity:.6' : ''}">
       <div class="row"><div class="grow"><div class="mid">${K.icon(c)} ${esc(c.name)}</div><div class="small muted">${[c.model, c.plate, c.vk === 'bike' ? '' : c.fuel ? 'συνήθως ' + c.fuel : ''].filter(Boolean).map(esc).join(' · ')}${c.sold ? ' · πουλήθηκε' : ''}</div></div><div class="muted">›</div></div>

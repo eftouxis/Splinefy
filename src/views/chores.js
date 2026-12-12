@@ -159,7 +159,7 @@ const view = (office) => ({
     const sec = (title, list) => (list.length ? `<h2>${title}</h2><div class="list">${list.map(row).join('')}</div>` : '');
     const tabs = all.length ? `<div class="seg" data-tabs style="margin-bottom:10px"><button type="button" data-tab="due" class="${tab === 'due' ? 'on' : ''}">Εκκρεμότητες</button><button type="button" data-tab="hist" class="${tab === 'hist' ? 'on' : ''}">🕘 Ιστορικό</button></div>` : '';
     const chipRow = chips ? `<div class="chips" style="margin-bottom:6px">${[['', `Όλες (${all.length})`], ['shared', `👥 Κοινές (${all.length - nMine})`], ['mine', `👤 Προσωπικές (${nMine})`]].map(([v, lb]) => `<button class="chip ${showF === v ? 'on' : ''}" data-showf="${v}">${lb}</button>`).join('')}</div>` : '';
-    const top = `<div class="top">${office ? '' : '<button class="btn sm ghost" data-back>‹</button>'}<h1>Εργασίες${office ? ' γραφείου' : ''}</h1><button class="btn sm primary" data-new>+ Εργασία</button></div>${tabs}`;
+    const top = `<div class="top">${office ? '' : '<button class="btn sm ghost" data-back>‹</button>'}<span class="grow"></span><button class="btn sm primary" data-new>+ Εργασία</button></div>${tabs}`;
     if (tab === 'hist' && all.length) {
       const one = hOne && all.find((c) => c.id === hOne); if (!one) hOne = null;
       return `${top}<div class="h-search" style="margin-bottom:8px"><input data-hq value="${esc(hq)}" placeholder="Αναζήτηση: εργασία, ομάδα, σημείωση, μήνας…" autocomplete="off" enterkeyhint="search" style="width:100%"></div>

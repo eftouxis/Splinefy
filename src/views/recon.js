@@ -16,7 +16,7 @@ export default {
     const actual = accts.reduce((s, a) => s + (num(vals[a]) || 0), 0); const filled = accts.some((a) => vals[a] != null && vals[a] !== '');
     const diff = e && filled ? Math.round((actual - e.total) * 100) / 100 : null;
     const ms = e ? [...e.months.entries()].sort((x, y) => (x[0] < y[0] ? 1 : -1)) : [];
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow">🧮 Έλεγχος υπολοίπου</h1><button class="btn sm ghost" data-accts>Λογαριασμοί</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm ghost" data-accts>Λογαριασμοί</button></div>
     ${!b ? `<div class="card">Χρειάζεται αφετηρία: βάλε <a href="#/settings">αρχικό υπόλοιπο στις Ρυθμίσεις</a>, ή γράψε παρακάτω τι έχεις σήμερα και πάτα «Αποδέχομαι — νέα αφετηρία».</div>` : ''}
     <div class="card"><div class="small muted" style="margin-bottom:6px">Τι έχεις σήμερα</div>
       ${accts.map((a) => `<label class="f"><span>${esc(a)}</span><input data-acct="${esc(a)}" inputmode="decimal" value="${esc(vals[a] ?? '')}" placeholder="0,00"></label>`).join('')}

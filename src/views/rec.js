@@ -71,7 +71,7 @@ const listView = {
         <div class="amt ${r.kind === 'Έσοδο' ? 'pos' : ''}">${eur(r.a)}</div></div>`;
     };
     const sum = (l) => l.filter((r) => !r.start || r.start <= addMonths(t, 1)).reduce((s, r) => s + monthly(r) * (r.for === 'Κοινό' ? 0.5 : 1), 0);
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Επαναλαμβανόμενα</h1><a class="btn sm primary" href="#/rec/new">+ Νέο</a></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><a class="btn sm primary" href="#/rec/new">+ Νέο</a></div>
     <div class="card small muted">🔁 Αυτόματα: μπαίνουν μόνα τους την ημέρα τους. 🧾 Πληρώνω εγώ: περιμένουν ✓ στην αρχική και μπαίνουν την ημέρα που πλήρωσες.
       <div style="margin-top:6px">Περίπου <b>${eur(sum(act))}</b> τον μήνα (το δικό σου μερίδιο).</div></div>
     ${sugCard(act)}

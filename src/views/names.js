@@ -31,7 +31,7 @@ export default {
     const gs = groups().slice(0, 60);
     const all = new Map(); for (const it of items()) { const s = it.v.trim(); all.set(s, (all.get(s) || 0) + 1); }
     const n = key1(q); const found = n ? [...all.entries()].filter(([s]) => key1(s).includes(n)).sort((a, b) => b[1] - a[1]).slice(0, 40) : [];
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Ενιαία ονόματα</h1></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     <div class="note small" style="margin-bottom:12px">Για να γράφεται κάθε έξοδο πάντα με τον ίδιο τρόπο. Αλλάζει μόνο το όνομα (περιγραφή) — ποσά, ημερομηνίες και κατηγορίες μένουν ίδια. Από εδώ και πέρα, όσο γράφεις, η εφαρμογή σού προτείνει τα ονόματα που ήδη υπάρχουν.</div>
     <h2>Μετονομασία</h2>
     <input type="search" name="q" placeholder="🔍 Βρες ένα όνομα (π.χ. cosmote)" value="${esc(q)}" style="margin-bottom:8px">

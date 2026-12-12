@@ -50,7 +50,7 @@ function listHtml() {
       ${tab === 'want' ? `<div class="chips" style="margin-bottom:8px">${[['', 'Όλα'], ...B.WANT].map(([k, l2]) => `<button class="chip ${wantF === k ? 'on' : ''}" data-wf="${k}">${k ? l2.replace('να το ', '') : l2}</button>`).join('')}</div>` : ''}
       ${l.length ? `<div class="list">${l.map((b) => item(b)).join('')}</div>` : `<div class="card muted">${tab === 'now' ? 'Τίποτα αυτή τη στιγμή — πάτα «+ Βιβλίο»' : 'Κανένα βιβλίο'}</div>`}`;
   }
-  return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>📚 Βιβλία</h1><button class="btn sm primary" data-add>+ Βιβλίο</button></div>
+  return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-add>+ Βιβλίο</button></div>
     <input name="bq" value="${esc(q)}" placeholder="🔍 Τίτλος, συγγραφέας, σημειώσεις…" style="margin-bottom:10px" autocomplete="off">
     ${q.trim() ? '' : `<div class="tabs">${[['now', `Τώρα${n('now') ? ' ' + n('now') : ''}`], ['want', `Θέλω${n('want') ? ' ' + n('want') : ''}`], ['done', 'Τελείωσα'], ['all', 'Όλα'], ['star', '⭐']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`}
     ${body}`;

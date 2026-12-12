@@ -98,7 +98,7 @@ export const schedView = {
     const tot = sl.reduce((a, s) => a + L.valueOf(L.student(s.stu), t, s.h), 0), th = sl.reduce((a, s) => a + s.h, 0);
     const act = L.students().filter((s) => L.isActive(s));
     const ml = L.lessons({ from: t.slice(0, 7) + '-01', to: L.eom(t.slice(0, 7)) }); const mh = ml.reduce((a, l) => a + l.h, 0), mv = ml.reduce((a, l) => a + l.v, 0);   // μήνας: προγραμματισμένα + έκτακτα, χωρίς ακυρωμένα
-    return `<div class="top">${back()}<h1>Πρόγραμμα εβδομάδας</h1></div>
+    return `<div class="top">${back()}<span class="grow"></span></div>
     <div class="grid2"><div class="card kpi"><div class="label">Κάθε εβδομάδα</div><div class="mid">${hoursTxt(th)}</div><div class="small">${eur(tot)}</div></div>
       <div class="card kpi"><div class="label">${MONTHS[Number(t.slice(5, 7)) - 1]} (όλος ο μήνας)</div><div class="mid">${hoursTxt(mh)}</div><div class="small">${eur(mv)}</div></div></div>
     ${byDay.map((list, i) => list.length ? `<h2>${L.DAYNAMES[i]}</h2><div class="list">${list.map((s) => {
@@ -144,7 +144,7 @@ export const salView = {
         + (r.salPend ? ex : []).map((x) => `<div class="item" data-sal="${esc(x.id)}" style="opacity:.75"><div class="dot">⏳</div><div class="grow"><div class="t">Αναμενόμενος · ${esc(x.src)}</div>
           <div class="s">${r.salLate ? 'δεν έχει καταχωριστεί ακόμα — μετράει μέχρι να τον περάσεις' : 'για τις προβλέψεις'}</div></div><div class="amt muted">${eur(x.a)}</div></div>`).join('');
     }).join('');
-    return `<div class="top">${back()}<h1>Μισθοί</h1></div>
+    return `<div class="top">${back()}<span class="grow"></span></div>
     <div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">Χρονιά ${L.yLabel(salY)}</div><button class="btn sm ghost" data-y="1">▶</button></div>
     <div class="grid2"><div class="card kpi"><div class="label">Πήρες μέχρι τώρα</div><div class="mid pos">${eur(months.reduce((a, r) => a + r.salGot, 0))}</div></div>
       <div class="card kpi"><div class="label">Όλη η χρονιά (με τους αναμενόμενους)</div><div class="mid">${eur(st.sal)}</div></div></div>
@@ -209,7 +209,7 @@ export const statsView = {
         <td class="r"><b>${r.total ? n0(r.total) : ''}</b></td><td class="r muted">${py ? n0(py) : ''}</td><td class="r">${r.recv ? n0(r.recv) : ''}</td></tr>`;
     }).join('');
     const maxY = Math.max(...hist.map((h) => h.total), 1);
-    return `<div class="top">${back()}<h1>Στατιστικά μαθημάτων</h1></div>
+    return `<div class="top">${back()}<span class="grow"></span></div>
     <div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">Χρονιά ${L.yLabel(statY)}</div><button class="btn sm ghost" data-y="1">▶</button></div>
     <div class="grid3">
       <div class="card kpi"><div class="label">Σύνολο χρονιάς</div><div class="mid">${eur0(s.total)}</div></div>
@@ -244,7 +244,7 @@ export const holView = {
   html() {
     holY = holY ?? L.yearOf(today());
     const list = L.holidays(holY);
-    return `<div class="top">${back()}<h1>Αργίες</h1></div>
+    return `<div class="top">${back()}<span class="grow"></span></div>
     <div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">Χρονιά ${L.yLabel(holY)}</div><button class="btn sm ghost" data-y="1">▶</button></div>
     <div class="list">${list.map((h) => `<div class="item" data-hol="${esc(h.id)}" style="${h.off ? 'opacity:.5' : ''}">
       <div class="dot">${h.kind === 'αργία' ? '🏖' : h.kind === 'γιορτή' ? '🎌' : '⭐'}</div>
@@ -295,7 +295,7 @@ export const allView = {
     const row = (s) => { const b = L.balance(s.id); return `<div class="item" data-go="#/lessons/s/${esc(s.id)}"><div class="dot">${esc(L.label(s).slice(0, 1))}</div>
       <div class="grow"><div class="t">${esc(L.label(s))}</div><div class="s">${s.start ? 'από ' + dFull(s.start) : ''}${s.end ? ' έως ' + dFull(s.end) : ''} · ${eur(L.priceAt(s, t).price)}/${hoursTxt(L.priceAt(s, t).dur)}</div></div>
       <div class="amt ${b > 0.005 ? 'neg' : ''}">${Math.abs(b) < 0.005 ? '✓' : eur(b)}</div></div>`; };
-    return `<div class="top">${back()}<h1>Όλοι οι μαθητές</h1><a class="btn sm" href="#/lessons/edit/new">+ Νέος</a></div>
+    return `<div class="top">${back()}<span class="grow"></span><a class="btn sm" href="#/lessons/edit/new">+ Νέος</a></div>
     <h2>Τώρα (${act.length})</h2><div class="list">${act.map(row).join('') || '<div class="item muted">—</div>'}</div>
     ${(() => {   // όσοι σταμάτησαν: ανά σχολική χρονιά (Ιούνιος → Ιούνιος), η πιο πρόσφατη ανοιχτή
       if (!old.length) return '';
@@ -320,7 +320,7 @@ export { lessonSheet, addDays, DSHORT };
 export const helpView = {
   html() {
     const Q = (q, a) => `<details class="card help"><summary><b>${q}</b></summary><div style="margin-top:8px">${a}</div></details>`;
-    return `<div class="top">${back()}<h1>Οδηγίες</h1></div>
+    return `<div class="top">${back()}<span class="grow"></span></div>
     ${Q('Έγινε το μάθημα όπως κάθε εβδομάδα', 'Δεν κάνεις τίποτα. Τα μαθήματα του προγράμματος μετράνε μόνα τους (εκτός από τις αργίες).')}
     ${Q('Δεν έγινε / έγινε με άλλες ώρες', 'Πάτα το μάθημα (στην αρχική των μαθημάτων ή στο ημερολόγιο της καρτέλας). Άλλες ώρες → Αποθήκευση· δεν έγινε → 🗑 Διαγραφή. Ρωτάει: μόνο αυτό, αυτό και τα επόμενα, ή όλα.')}
     ${Q('Έκτακτο μάθημα / αναπλήρωση', '«+ Μάθημα» → μαθητής, ημερομηνία, ώρες. Ή πάτα μια κενή μέρα στο ημερολόγιο του μαθητή.')}

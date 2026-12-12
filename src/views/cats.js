@@ -11,7 +11,7 @@ export default {
     const block = (kind) => cats.map((c, i) => [c, i]).filter(([c]) => c.kind === kind).map(([c, i]) => `<div class="item" style="${c.hidden ? 'opacity:.45' : ''}">
       <div class="dot">${ICON[c.name] || '•'}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${(n.get(c.name) || 0).toLocaleString('el-GR')} κινήσεις${c.hidden ? ' · κρυμμένη' : ''}</div></div>
       <button class="btn sm" data-hide="${i}">${c.hidden ? 'Εμφάνιση' : 'Απόκρυψη'}</button></div>`).join('');
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Κατηγορίες</h1></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     <h2>Έξοδα</h2><div class="list">${block('Έξοδο')}</div>
     <h2>Έσοδα</h2><div class="list">${block('Έσοδο')}</div>
     <div class="card" style="margin-top:12px"><div class="mid" style="margin-bottom:8px">Νέα κατηγορία</div>

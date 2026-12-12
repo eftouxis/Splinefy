@@ -68,7 +68,7 @@ const home = {
     const upcoming = O.expenses(true).filter((r) => r.d > t && r.d <= addMonths(t, 1).slice(0, 10)).reverse().slice(0, 6);
     const pend = O.pendingReceipts();
     const odebts = O.officeDebts().filter((x) => x.owed > 0.004);
-    return `<div class="top"><h1>Γραφείο</h1>${syncBadge()}</div>
+    return `${syncBadge()}
     <span class="ac" style="margin-bottom:10px"><input type="search" name="find" placeholder="🔍 Πελάτης (όνομα)" autocomplete="off"><span class="ac-list" data-ac hidden></span></span>
     <div class="grid2 quick" style="margin-bottom:12px"><a class="btn green" href="#/office/in/new">+ Έσοδο γραφείου</a><a class="btn red" href="#/office/ex/new">− Έξοδο γραφείου</a></div>
     <div class="card">
@@ -171,7 +171,7 @@ const list = {
     let html = '', last = '';
     for (const { r, k } of all.slice(0, 400)) { if (r.d !== last) { html += `<div class="day">${dShort(r.d)}${n ? ' ' + r.d.slice(0, 4) : ''}</div>`; last = r.d; } html += k === 'in' ? payRow(r) : expRow(r); }
     const [y, mo] = m.split('-').map(Number); const nav = (d) => (isY ? String(y + d) : addMonths(`${m}-01`, d).slice(0, 7)) + (flt ? '/' + flt : '');
-    return `<div class="top">${back('#/office')}<h1>Κινήσεις γραφείου</h1></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span></div>
     <input type="search" name="q" placeholder="🔍 Πελάτης, υπηρεσία, έξοδο…" value="${esc(listQ)}" style="margin-bottom:10px">
     ${n ? '' : `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-mm="${esc(nav(-1))}">◀</button><div class="grow center mid">${isY ? y : `${MONTHS[mo - 1]} ${y}`}</div><button class="btn sm ghost" data-mm="${esc(nav(1))}">▶</button></div>`}
     ${flt && !n ? `<div class="note row" style="margin-bottom:8px"><span class="grow">${esc(O.FILTER_LABEL(flt))}</span><button class="btn sm ghost" data-mm="${esc(m)}">✕</button></div>` : ''}
@@ -192,7 +192,7 @@ const clientsView = {
     const n = norm(clQ).trim(); const t = today();
     const all = O.clients(); const cs = all.filter((c) => !n || norm(c.name).includes(n) || (c.card?.phone || '').includes(n)).sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : a.name.localeCompare(b.name, 'el')));
     const act = cs.filter((c) => c.last && c.last >= addMonths(t, -2)); const noPay = all.filter((c) => !c.n).length;
-    return `<div class="top">${back('#/office')}<h1>Πελάτες</h1><button class="btn sm primary" data-newcl>+ Πελάτης</button></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span><button class="btn sm primary" data-newcl>+ Πελάτης</button></div>
     <input type="search" name="q" placeholder="🔍 Όνομα ή τηλέφωνο" value="${esc(clQ)}" style="margin-bottom:8px">
     <div class="small muted" style="margin:0 4px 8px">${cs.length} πελάτες · ${act.length} με επίσκεψη τους τελευταίους 2 μήνες${noPay && !n ? ` · ${noPay} χωρίς πληρωμές (από τη λίστα πελατών)` : ''}</div>
     <div class="list">${cs.slice(0, 300).map((c) => `<div class="item" data-go="#/office/c/${encodeURIComponent(c.name)}"><div class="dot">${esc(c.name.slice(0, 1))}</div>
@@ -247,7 +247,7 @@ function clientSheet(ui, c, name = '') {
 const partnersView = {
   html() {
     const ps = O.partners().map((p) => ({ p, c: O.partnerClients(p.id) })).sort((a, b) => (a.p.active === false) - (b.p.active === false) || b.c.n - a.c.n || a.p.name.localeCompare(b.p.name, 'el')).map((x) => x.p);
-    return `<div class="top">${back('#/office')}<h1>Συνεργάτες</h1><button class="btn sm primary" data-new>+ Συνεργάτης</button></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span><button class="btn sm primary" data-new>+ Συνεργάτης</button></div>
     <div class="small muted" style="margin:-4px 4px 10px">Χώροι και επιχειρήσεις που σου στέλνουν πελάτες (στούντιο, γυμναστήρια, φαρμακεία, γιατροί…). Μπαίνουν και μόνοι τους όταν γράφεις νέο πελάτη «από συνεργαζόμενο χώρο». Πάτα έναν για στατιστικά, έκπτωση και αμοιβή.</div>
     <div class="list">${ps.map((p) => { const s = O.partnerStatus(p.id); return `<div class="item" style="display:block;${p.active === false ? 'opacity:.6' : ''}">
       <div class="row" data-go="#/office/p/${esc(p.id)}" style="cursor:pointer"><div class="grow"><div class="t">${esc(p.name)} <span class="small muted">· ${p.pct ? `αμοιβή ${fmtPct(p.pct)}` : 'χωρίς αμοιβή'}${p.disc ? ` · έκπτωση πελάτη ${Math.round(p.disc * 100)}%` : ''}${p.active === false ? ' · ανενεργός' : ''}</span></div>
@@ -316,7 +316,7 @@ const sourcesView = {
         </div>` : `<div class="small muted center" style="margin-top:4px">πάτα για λεπτομέρειες ▾</div>`}</div>`;
     };
     const noSrc = S.list.find((x) => x.src === O.NO_SRC);
-    return `<div class="top">${back('#/office/stats')}<h1>Πηγές πελατών</h1></div>
+    return `<div class="top">${back('#/office/stats')}<span class="grow"></span></div>
     <div class="chips" style="margin-bottom:8px">${[['m', 'Αυτός ο μήνας'], ['m3', '3 μήνες'], ['m6', '6 μήνες'], ['y', 'Φέτος'], ['ly', 'Πέρσι'], ['all', 'Από την αρχή'], ['c', 'Διάστημα…']].map(([k, l]) => `<button class="chip ${SR.p === k ? 'on' : ''}" data-srp="${k}">${l}</button>`).join('')}</div>
     ${SR.p === 'c' ? `<div class="grid2" style="margin-bottom:8px"><label class="f" style="margin:0"><span>Από</span><input type="date" name="srf" value="${from}"></label><label class="f" style="margin:0"><span>Έως</span><input type="date" name="srt" value="${to}"></label></div>` : ''}
     <div class="card grid3 center" style="padding:10px 6px"><div><div class="small muted">Νέοι πελάτες</div><b>${S.n}</b></div><div><div class="small muted">Πλήρωσαν</div><b class="pos">${eur(S.sum)}</b></div><div><div class="small muted">Κόστος</div><b class="neg">${eur(S.cost)}</b></div></div>
@@ -369,7 +369,7 @@ const statsView = {
     const top = O.clients().map((c) => ({ ...c, y: O.clientPays(c.name).filter((r) => r.d.startsWith(String(statY))).reduce((s, r) => s + (r.a || 0), 0) })).filter((c) => c.y > 0).sort((a, b) => b.y - a.y).slice(0, 10);
     const parts = O.partners().map((p) => ({ p, v: O.incomes().filter((r) => r.part === p.id && r.d.startsWith(String(statY))).reduce((s, r) => s + (r.fee || 0), 0) })).filter((x) => x.v > 0.004);
     const bar = (l, tot, fk) => l.map(([k, v]) => `<div style="margin:6px 0;cursor:pointer" data-go="${L(statY, `${fk}:${k}`)}"><div class="row"><span class="grow">${esc(k)}</span><b>${eur(v)}</b><span class="small muted" style="width:44px;text-align:right">${tot ? Math.round((v / tot) * 100) : 0}%</span></div><div class="bar" style="margin-top:3px"><i style="width:${tot ? Math.round((v / l[0][1]) * 100) : 0}%"></i></div></div>`).join('');
-    return `<div class="top">${back('#/office')}<h1>Στατιστικά γραφείου</h1></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span></div>
     <div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">${statY}</div><button class="btn sm ghost" data-y="1" ${statY >= Number(t.slice(0, 4)) ? 'disabled' : ''}>▶</button></div>
     <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Μήνας</th><th class="r">Έσοδα</th><th class="r">🧾</th><th class="r">Καθαρά</th><th class="r">Έξοδα</th>${hasSal ? '<th class="r">Μισθός</th>' : ''}<th class="r">Μένουν</th></tr>
       ${rows.slice().reverse().map((r) => `<tr class="click"><td data-go="#/office/list/${r.m}">${MSHORT[Number(r.m.slice(5)) - 1]}</td><td class="r pos" data-go="${L(r.m, 'in')}">${k0(r.inc)}</td><td class="r muted" data-go="${L(r.m, 'rcpt')}">${k0(r.rcpt)}</td><td class="r" data-go="${L(r.m, 'in')}">${k0(r.net)}</td><td class="r" data-go="${L(r.m, 'ex')}">${k0(r.exp)}</td>${hasSal ? `<td class="r" data-go="${L(r.m, 'sal')}">${k0(r.sal)}</td>` : ''}<td class="r ${r.res < 0 ? 'neg' : 'pos'}" data-go="#/office/list/${r.m}">${k0(r.res)}</td></tr>`).join('')}
@@ -415,7 +415,7 @@ const fixedView = {
   html() {
     const fx = O.fixed(); const tot = fx.reduce((s, x) => s + (x.m || 0), 0); const t = today();
     let avg = 0; for (let i = 1; i <= 3; i++) { const m = addMonths(`${t.slice(0, 7)}-01`, -i).slice(0, 7); avg += O.monthTotals(m).inc; } avg /= 3;
-    return `<div class="top">${back('#/office')}<h1>Πάγια γραφείου</h1><button class="btn sm primary" data-new>+ Πάγιο</button></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span><button class="btn sm primary" data-new>+ Πάγιο</button></div>
     <div class="grid2"><div class="card kpi"><div class="label">Χρειάζεσαι τον μήνα</div><div class="mid">${eur(tot)}</div><div class="small muted">${eur(tot * 12)} τον χρόνο</div></div>
       <div class="card kpi"><div class="label">Έσοδα (μ.ο. 3 μηνών)</div><div class="mid ${avg < tot ? 'neg' : 'pos'}">${eur(avg)}</div><div class="small muted">${avg >= tot ? `περισσεύουν ${eur(avg - tot)}` : `λείπουν ${eur(tot - avg)}`}</div></div></div>
     <div class="list">${fx.map((x) => `<div class="item" data-fx="${esc(x.id)}"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.note || '')}</div></div><div class="right"><div class="amt">${eur(x.m || 0)}</div><div class="small muted">${eur((x.m || 0) * 12)}/έτος</div></div></div>`).join('') || '<div class="item muted">Κανένα</div>'}</div>
@@ -440,7 +440,7 @@ const recView = {
   html() {
     const t = today();
     const defs = store.records('rec', [O.OSP]).filter((r) => r.biz || r.salary).sort((a, b) => (a.end && a.end < t ? 1 : 0) - (b.end && b.end < t ? 1 : 0) || (a.name || '').localeCompare(b.name || '', 'el'));
-    return `<div class="top">${back('#/office')}<h1>Επαναλαμβανόμενα γραφείου</h1></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span></div>
     <div class="list">${defs.map((r) => `<div class="item" data-go="#/rec/${esc(r._sp)}/${esc(r.id)}" style="${r.end && r.end < t ? 'opacity:.55' : ''}"><div class="dot">${r.salary ? '👩‍⚕️' : '↻'}</div>
       <div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${esc(r.cat || '')} · από ${dFull(r.start)}${r.end ? ' έως ' + dFull(r.end) : ''}</div></div><div class="amt">${eur(r.a)}</div></div>`).join('') || '<div class="item muted">Κανένα — φτιάχνονται από «− Έξοδο γραφείου» με ↻ Επαναλαμβάνεται</div>'}</div>`;
   },
@@ -452,7 +452,7 @@ const cashView = {
     const bal = O.balance(); const pr = O.pref(); const sal = O.salaryDef(); const t = today();
     const odebts = O.officeDebts().filter((x) => x.owed > 0.004);
     const owed = O.partners().map((p) => ({ p, ...O.partnerStatus(p.id) })).filter((x) => Math.abs(x.owed) > 0.004);
-    return `<div class="top">${back('#/office')}<h1>Ταμείο & μισθός</h1></div>
+    return `<div class="top">${back('#/office')}<span class="grow"></span></div>
     <div class="card" data-goal style="cursor:pointer"><div class="row"><b class="grow">🏦 Ταμείο γραφείου</b><b class="${bal < 0 ? 'neg' : 'pos'}" style="font-size:20px">${eur(bal)}</b></div>
       <div class="small muted" style="margin-top:4px">Πόσα χρήματα έχει η επιχείρηση${pr.asOf ? ` σήμερα: όσα είχε ο λογαριασμός στις ${dFull(pr.asOf)} + έσοδα − έξοδα − μισθοί από τότε` : ': όλα τα έσοδα − όλα τα έξοδα − οι μισθοί σου από την αρχή'}. Τα έξοδα που πλήρωσε άλλος για το γραφείο αφαιρούνται όταν του τα επιστρέψεις.</div>
       ${pr.asOf ? '' : '<div class="small neg" style="margin-top:4px">⚠ Πάτα εδώ και γράψε πόσα έχει πραγματικά ο λογαριασμός του γραφείου σήμερα, για να είναι σωστό.</div>'}

@@ -10,7 +10,7 @@ export default {
   live: true,
   html() {
     const list = TR.recent();
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Πρόσφατα διαγραμμένα</h1></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     ${list.length ? `<div class="list">${list.map((t) => {
       const n = (t.items || []).length;
       return `<div class="item" style="display:block"><div class="row"><div class="grow"><b>${esc(TR.title(t))}</b>

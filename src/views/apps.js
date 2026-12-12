@@ -16,8 +16,7 @@ export default {
     const me = store.state.user;
     const meds = M.active(); const nx = meds.map((m) => M.status(m).next).filter(Boolean).sort((a, b) => a.at - b.at)[0];
     const due = C.dueNow(); const odue = due.filter((c) => c.office); const hdue = due.filter((c) => !c.office);
-    return `<div class="top"><h1>Εφαρμογές</h1></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       ${tile('#/health', '🩺', esc(healthTitle()), 'Πυρετός, φάρμακα, επισκέψεις, εξετάσεις, εμβόλια', healthBadge(), healthBadge() ? '#e9a23b' : '')}
       ${tile('#/meds', '💊', 'Φάρμακα', 'Ώρες, συνταγές, ειδοποίηση στην ώρα τους', nx ? `Επόμενη δόση ${M.when(nx.at)}` : '', nx ? '#5b8def' : '')}
       ${tile('#/cards', '💳', 'Κάρτες: QR και barcode', 'QR και barcodes: δικές μας και κοινές')}

@@ -156,7 +156,7 @@ export default {
     const add = tab === 'pr' ? ['data-newp', '+ Ρεκόρ'] : ['data-neww', '+ Προπόνηση'];
     if (tab === 'timer' && !q && T.phase !== 'setup') return `<div data-body>${timerBody()}</div>`;   // τρέχει: μόνο το χρονόμετρο, μεγάλο
     const nw = G.workouts().length;
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>🏋️ Γυμναστική</h1>${tab === 'str' || tab === 'run' ? '' : `<button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button>`}</div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span>${tab === 'str' || tab === 'run' ? '' : `<button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button>`}</div>
       ${nw || G.prs().length ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση: άσκηση, WOD, ρεκόρ, μήνας…" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}
       <div class="tabs" data-tabs ${q ? 'style="opacity:.5"' : ''}>${TABS.map(([k, l]) => `<button class="${!q && k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div data-body>${q ? search() : tab === 'str' ? S531.body() : tab === 'run' ? RUN.body() : tab === 'pr' ? prBody() : tab === 'timer' ? timerBody() : logBody()}</div>`;
