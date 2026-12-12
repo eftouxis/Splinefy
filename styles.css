@@ -245,3 +245,10 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .cx-ev.x { text-decoration: line-through; opacity: .45; }
 .cx-ev { font-size: 11.5px; } .cx-dh { font-size: 12px; } .cx-dh b { font-size: 13.5px; }
 .cx-ev.past { opacity: .5; } .cx-ev.past.x { opacity: .3; }
+/* ημερολόγιο: επιλογή (παρατεταμένο πάτημα) */
+.cx-ev.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); z-index: 3; touch-action: none; filter: brightness(.9); }
+.cx-h { position: absolute; width: 26px; height: 26px; z-index: 4; border-radius: 6px; background: var(--ink); box-shadow: 0 1px 5px rgba(0, 0, 0, .45); touch-action: none; cursor: ns-resize; }
+.cx-h::after { content: ''; position: absolute; inset: 8px 6px; border-top: 2px solid var(--bg); border-bottom: 2px solid var(--bg); }
+.cx-selbar { background: var(--card); }
+.cx-selbar .cx-ttl { flex: 1; min-width: 0; }
+.cx-selbar .btn[disabled] { opacity: .35; }
