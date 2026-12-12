@@ -191,8 +191,8 @@ export function addLessonSheet(ui, stu0 = null, d0 = today()) {
   const list = L.students().filter((s) => L.isActive(s, d0));
   let stu = stu0 || list[0]?.id, d = d0;
   if (!stu) { ui.toast('Πρόσθεσε πρώτα μαθητή'); return; }
-  sheet(`<div class="mid">Νέο μάθημα</div><div class="small muted" style="margin-bottom:10px">έκτακτο ή μεταφορά (τα κανονικά μπαίνουν μόνα τους από το πρόγραμμα)</div>
-    ${studentChips(list, stu)}
+  sheet(`<div class="mid">Νέο μάθημα${stu0 ? ' · ' + esc(L.label(L.student(stu0))) : ''}</div><div class="small muted" style="margin-bottom:10px">έκτακτο ή μεταφορά (τα κανονικά μπαίνουν μόνα τους από το πρόγραμμα)</div>
+    ${stu0 ? '' : studentChips(list, stu)}
     <div class="grid2" style="margin-top:12px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${d}"></label>
     <label class="f"><span>Ώρες</span><input name="h" inputmode="decimal" value="${fmtH(L.student(stu)?.dur || 1)}"></label></div>
     <button class="btn primary" data-ok>Προσθήκη</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
