@@ -9,17 +9,17 @@ android {
         applicationId 'io.github.eftouxis.splinefy'
         minSdk 29
         targetSdk 34
-        versionCode 2
-        versionName '2'
+        versionCode 3
+        versionName '3'
     }
     signingConfigs {
         release {
-            // A personal, sideloaded app: the key lives in the repo so every CI build is signed the same way
-            // and installs as an update over the previous one. It protects nothing secret (no Play Store, no data in the apk).
-            storeFile file('splinefy.jks')
-            storePassword 'splinefy'
+            // The key is in the repo only encrypted (splinefy.jks.enc); CI decrypts it with the secret APK_KEY_PASS,
+            // which is also the keystore password. Never replace the key: the phone accepts updates only with the same one.
+            storeFile file(System.getenv('APK_KEYSTORE') ?: 'splinefy.jks')
+            storePassword System.getenv('APK_KEY_PASS') ?: ''
             keyAlias 'splinefy'
-            keyPassword 'splinefy'
+            keyPassword System.getenv('APK_KEY_PASS') ?: ''
         }
     }
     buildTypes {
