@@ -3,6 +3,7 @@
 import { esc } from '../util.js';
 import * as store from '../store.js';
 import * as M from '../meds.js';
+import { pref as rpref } from '../remind.js';
 import * as H from '../health.js';
 import * as P from '../pet.js';
 import { sheet } from './lessons/ui.js';
@@ -42,7 +43,7 @@ const notifyPick = (m) => { const ch = !m ? 'mail' : !(m.mailTo || []).length ? 
     <div class="small muted" data-chhint style="margin:6px 2px 0"></div></div>`; };
 function bindNotify(el) {
   let ch = el.querySelector('[data-ch] .on')?.dataset.val || 'mail';
-  const hint = () => { el.querySelector('[data-chwho]').hidden = ch === 'none'; el.querySelector('[data-chlead]').hidden = ch === 'none'; el.querySelector('[data-chhint]').textContent = ch === 'cal' ? 'Ειδοποίηση στο κινητό μέσω Google Ημερολογίου (ημερολόγιο «Splinefy») — από το ίδιο script των υπενθυμίσεων.' : ch === 'mail' ? 'Email για κάθε δόση.' : 'Χωρίς ειδοποίηση — φαίνεται μόνο στην εφαρμογή.'; };
+  const hint = () => { el.querySelector('[data-chwho]').hidden = ch === 'none'; el.querySelector('[data-chlead]').hidden = ch === 'none'; el.querySelector('[data-chhint]').textContent = ch === 'cal' ? rpref().app ? 'Ειδοποίηση της εφαρμογής Splinefy στο κινητό (στον άλλο: μέσω του δικού του script).' : 'Ειδοποίηση στο κινητό μέσω Google Ημερολογίου (ημερολόγιο «Splinefy») — από το ίδιο script των υπενθυμίσεων.' : ch === 'mail' ? 'Email για κάθε δόση.' : 'Χωρίς ειδοποίηση — φαίνεται μόνο στην εφαρμογή.'; };
   const lx = () => { el.querySelector('[data-leadx]').hidden = el.querySelector('[name=lead]').value !== 'x'; }; el.querySelector('[name=lead]').addEventListener('change', lx);
   el.querySelectorAll('[data-ch] button').forEach((b) => b.addEventListener('click', () => { ch = b.dataset.val; el.querySelectorAll('[data-ch] button').forEach((x) => x.classList.toggle('on', x === b)); hint(); })); hint();
   return () => { const to = ch === 'none' ? [] : ['Άλκης', 'Χαρά'].filter((u) => el.querySelector(`[name=mail_${u}]`).checked); const lv = el.querySelector('[name=lead]').value; const lead = lv === 'x' ? Math.round((Number(String(el.querySelector('[name=leadN]').value).replace(',', '.')) || 0) * Number(el.querySelector('[name=leadU]').value)) : Number(lv);

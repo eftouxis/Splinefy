@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { CONFIG } from './config.js';
+import * as native from './native.js';
 import home from './views/home.js';
 import form from './views/form.js';
 import list from './views/list.js';
@@ -142,7 +143,7 @@ export function render() {
 let syncTimer = null;
 async function syncNow(manual = false) {
   if (!store.state.user) return;
-  if (!CONFIG.devServer && !(await sync.signedIn())) { syncState.fresh = true; if (manual) ui.go('#/settings'); return; }
+  if (!CONFIG.devServer && !(await sync.signedIn())) { syncState.fresh = true; native.update(); if (manual) ui.go('#/settings'); return; }
   syncState.busy = true; syncState.err = ''; refreshSyncBadge();
   try {
     const r = await sync.syncAll((m) => { syncState.msg = m; refreshSyncBadge(); });
@@ -156,7 +157,7 @@ async function syncNow(manual = false) {
     if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
-  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
+  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
     import('./lessons.js').then((L) => { if (L.hasLessons()) import('./views/lessons/ui.js').then((U) => U.gcalAuto(ui)); }).catch(() => {});   // ημερολόγιο μαθημάτων σε κάθε άνοιγμα
   }
 }
@@ -246,7 +247,7 @@ async function start() {
   store.on((v) => {
     if (current?.live && v !== lastV) { lastV = v; render(); }
     scheduleSync(5000);
-    if (syncState.fresh) import('./remind.js').then((R) => R.push()).catch(() => {});      // reminders by email: the list when it changes
+    if (syncState.fresh) { import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); }      // reminders by email: the list when it changes
   });
   render();
   syncNow(false);

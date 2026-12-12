@@ -44,6 +44,10 @@ function items() {
 async function post(url, body) {
   await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...body, k: pref().key || '' }) });
 }
+// «🔔 Κινητό» (ch:'cal') for me: once I use the Android app (pref.app) the app itself notifies, so these no longer go to the script's Google Calendar
+const mineCal = (i) => i.ch === 'cal' && (!i.to || !i.to.length || i.to.includes('me'));
+export const appItems = () => items().filter(mineCal);
+const forScript = () => (pref().app ? items().filter((i) => !mineCal(i)) : items());
 let timer = null;
 /** send the list when it changed (called after every change; quiet and cheap) */
 export function push(force = false) {
@@ -51,10 +55,10 @@ export function push(force = false) {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     try {
-      const it = items(); const sig = JSON.stringify([url, it]);
+      const it = forScript(); const sig = JSON.stringify([url, it]);
       if (!force && localStorage.getItem('remindSig') === sig) return;
       await post(url, { items: it }); localStorage.setItem('remindSig', sig);
     } catch (_) { /* offline: next time */ }
   }, force ? 0 : 3000);
 }
-export async function test(url) { await post(url, { test: 1, items: items() }); try { localStorage.setItem('remindSig', JSON.stringify([url, items()])); } catch (_) { /* */ } }
+export async function test(url) { await post(url, { test: 1, items: forScript() }); try { localStorage.setItem('remindSig', JSON.stringify([url, forScript()])); } catch (_) { /* */ } }

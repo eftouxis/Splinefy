@@ -2,6 +2,7 @@
 import { esc, today, dFull, dShort, monthLabel, norm } from '../util.js';
 import * as store from '../store.js';
 import * as C from '../chores.js';
+import { pref as rpref } from '../remind.js';
 import { sheet } from './lessons/ui.js';
 
 // κοινή (στον κοινό χώρο, τη βλέπουν όλοι του) ή προσωπική (στον δικό μου χώρο — δεν φτάνει καν στη συσκευή του άλλου)
@@ -76,7 +77,7 @@ export function choreSheet(ui, c = null, office = false) {
     <label class="f"><span>Σημειώσεις (προαιρετικά)</span><textarea name="notes" rows="3" placeholder="π.χ. ποιο φάρμακο, τηλέφωνο τεχνικού, link">${esc(c?.notes || '')}</textarea></label>
     ${c?.notes && /https?:\/\//.test(c.notes) ? `<div class="small" style="margin:-6px 2px 10px">${[...c.notes.matchAll(/https?:\/\/\S+/g)].map((m) => `<a href="${esc(m[0])}" target="_blank" rel="noopener" style="color:var(--brand)">🔗 Άνοιγμα συνδέσμου</a>`).join(' · ')}</div>` : ''}
     <label class="row small" style="margin:0 2px 12px;gap:6px"><input type="checkbox" name="home" style="width:auto" ${c?.home === false ? '' : 'checked'}> <span>🏠 Στην Αρχική όταν λήγει, μέχρι να πατήσεις ✓ Έγινε</span></label>
-    <label class="f"><span>Ειδοποίηση όταν λήγει (σε μένα)</span><select name="mail">${[['none', 'Καμία'], ['mail', '📧 Email'], ['cal', '🔔 Στο κινητό (Google Ημερολόγιο)']].map(([v, l]) => `<option value="${v}" ${v === (!c ? 'mail' : !(c.mailTo || []).includes(store.state.user) ? 'none' : c.ch === 'cal' ? 'cal' : 'mail') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="f"><span>Ειδοποίηση όταν λήγει (σε μένα)</span><select name="mail">${[['none', 'Καμία'], ['mail', '📧 Email'], ['cal', rpref().app ? '🔔 Ειδοποίηση στο κινητό' : '🔔 Στο κινητό (Google Ημερολόγιο)']].map(([v, l]) => `<option value="${v}" ${v === (!c ? 'mail' : !(c.mailTo || []).includes(store.state.user) ? 'none' : c.ch === 'cal' ? 'cal' : 'mail') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <div class="grid2" data-rmd><label class="f"><span>Πότε</span><select name="rmdD">${[['', 'Το πρωί της ημέρας'], ['0', 'Την ίδια μέρα, σε ώρα…'], ['1', '1 μέρα πριν'], ['2', '2 μέρες πριν'], ['3', '3 μέρες πριν'], ['7', '1 εβδομάδα πριν'], ['14', '2 εβδομάδες πριν'], ['30', '1 μήνα πριν']].map(([v, l]) => `<option value="${v}" ${v === (c?.rmdD != null ? String(c.rmdD) : c?.rmdT ? '0' : '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f" data-rmdt><span>Ώρα</span><input type="time" name="rmdT" value="${esc(c?.rmdT || '20:00')}"></label></div>
     ${office || !C.mySpace() ? '' : `<label class="f"><span>Ποιος τη βλέπει</span><div class="seg" data-spseg><button type="button" data-val="shared" class="${spSel === 'shared' ? 'on' : ''}">👥 Κοινή</button><button type="button" data-val="${C.mySpace()}" class="${spSel !== 'shared' ? 'on' : ''}">👤 Προσωπική</button></div></label>

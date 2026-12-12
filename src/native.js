@@ -1,0 +1,78 @@
+// Inside the Android app (android/, a thin shell that loads this same site): window.SplinefyApp is the bridge to the phone.
+// Here: what the WebView lacks (file downloads, share, screen-on) and what only the phone can do (notifications, home-screen widget).
+// In the browser this file does nothing.
+const N = window.SplinefyApp || null;
+export const isApp = !!N;
+export const appVersion = () => { try { return N ? N.version() : 0; } catch (_) { return 0; } };
+
+if (N) {
+  document.documentElement.classList.add('in-app');
+  const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+  const save = async (blob, name, share) => { N.saveFile(name || 'Splinefy', blob.type || 'application/octet-stream', await b64(blob), !!share); };
+  // <a download href="blob:…">.click() → a file in «Λήψεις» (the WebView ignores it otherwise)
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.hasAttribute('download') && /^(blob|data):/.test(this.href)) { fetch(this.href).then((r) => r.blob()).then((bl) => save(bl, this.getAttribute('download'), false)).catch(() => {}); return; }
+    return click.call(this);
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[download]'); if (!a || !/^(blob|data):/.test(a.href)) return;
+    e.preventDefault(); fetch(a.href).then((r) => r.blob()).then((bl) => save(bl, a.getAttribute('download'), false)).catch(() => {});
+  }, true);
+  if (!navigator.share) {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d = {}) => {
+      if (d.files?.length) { for (const f of d.files) await save(f, f.name, true); return; }
+      N.shareText([d.title && !d.text ? d.title : '', d.text || '', d.url || ''].filter(Boolean).join('\n'));
+    } });
+  }
+  if (!('wakeLock' in navigator)) {
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
+      N.keepAwake(true); const s = { released: false, type: 'screen', addEventListener() {}, removeEventListener() {}, release: async () => { s.released = true; N.keepAwake(false); } }; return s;
+    } } });
+  }
+}
+
+const H = 36e5;
+const at9 = (d) => new Date(`${d}T09:00`).getTime();
+
+/** notifications + widget from the current data (after each sync / change; cheap, sends only when something changed) */
+let timer = null;
+export function update() {
+  if (!N) return;
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try {
+      const [store, R, K, M, C, L, U] = await Promise.all([import('./store.js'), import('./remind.js'), import('./cars.js'), import('./meds.js'), import('./chores.js'), import('./lessons.js'), import('./util.js')]);
+      const dayAfter = U.addDays;
+      if (!store.state.user) return;
+      if (R.available() && !R.pref().app) await R.setPref({ app: 1 });     // «🔔 Κινητό» = notification of this app from now on (no more Google Calendar events)
+      const now = Date.now(); const t = U.today();
+      // ---- notifications: whatever is set to «🔔 Κινητό» + vehicle reminders (a week before and on the day, 09:00)
+      const ns = R.appItems().map((i) => {
+        const when = i.at ? new Date(i.at).getTime() : at9(i.show);
+        return { id: `${i.id}|${i.at || i.show}`, at: when, title: `${i.icon || '✅'} ${i.who}`, text: [i.text, i.next].filter(Boolean).join(' · '), hash: i.id.startsWith('md:') ? '#/meds' : i.id.startsWith('ch:') ? '#/chores' : '#/' };
+      });
+      for (const r of K.reminders()) {
+        if (!r.next || r.snoozed || K.car(r.car)?.sold) continue;
+        const name = `🔧 ${r.what} · ${K.car(r.car)?.name || ''}`;
+        const wk = dayAfter(r.next, -7);
+        if (wk >= t) ns.push({ id: `cr:${r.id}|${wk}`, at: at9(wk), title: name, text: `${r.period ? 'λήγει' : 'έρχεται'} σε μια εβδομάδα (${r.next.split('-').reverse().join('/')})`, hash: '#/cars' });
+        if (r.next >= t) ns.push({ id: `cr:${r.id}|${r.next}`, at: at9(r.next), title: name, text: r.period ? 'λήγει σήμερα' : 'σήμερα', hash: '#/cars' });
+      }
+      const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
+      // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
+      const days = {};
+      if (L.hasLessons()) for (const l of L.lessons({ from: t, to: dayAfter(t, 7) })) (days[l.d] = days[l.d] || []).push(`${l.time ? l.time + ' ' : ''}${L.label(L.student(l.stu)) || ''}`);
+      const items = [];
+      for (const m of M.active()) for (const d of M.status(m).ds) if (d.given == null && !d.missed && d.at >= now - H && d.at < now + 48 * H) items.push({ d: M.local(d.at).slice(0, 10), at: d.at, t: `💊 ${M.hm(d.at)} ${m.name}${m.who ? ' · ' + m.who : ''}` });
+      for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 7) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, t: `✅ ${c.name}` });
+      for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
+      items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
+      const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40) };
+      const sig = JSON.stringify([sched, w]);
+      if (sig === update.last) return; update.last = sig;
+      N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));
+    } catch (e) { console.warn('app', e); }
+  }, 1500);
+}
