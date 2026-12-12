@@ -9,6 +9,7 @@ import { VERSION, LOG } from './changelog.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
 import * as RM from '../remind.js';
+import { isApp } from '../native.js';
 import { hasLessons } from '../lessons.js';
 import { sheet, gcalRun } from './lessons/ui.js';
 let bkInfo = null;
@@ -96,6 +97,9 @@ export default {
       <label class="f"><span>Ημερολόγιο</span><input name="gcal" value="${esc(g.cal || 'Εργασία')}"></label>
       <label class="f"><span>Να κοιτάει από</span><input type="date" name="gfrom" value="${esc(g.from || today())}"></label>
       <button class="btn sm primary" data-gconnect>${g.client && g.from ? 'Αποθήκευση & δοκιμή' : 'Σύνδεση'}</button>${g.client && g.from ? ' <span class="small pos">✓ ενεργό</span>' : ''}</div>`; })() : ''}
+    ${isApp && RM.available() ? (() => { const r = RM.pref(); const tg = (k, l) => `<label class="row" style="gap:10px;margin:6px 0"><input type="checkbox" data-appn="${k}" style="width:auto" ${r[k] === false ? '' : 'checked'}> ${l}</label>`; return `<h2>Ειδοποιήσεις κινητού</h2>
+    <div class="card small">${tg('appMeds', '💊 Φάρμακα και ✅ Εργασίες με «🔔 Κινητό»')}${tg('appCars', '🔧 Οχήματα: μια εβδομάδα πριν λήξουν και τη μέρα (9:00)')}${tg('appKm', '🚲 «Γράψε τα km» όταν δεν έχεις γράψει εδώ και 2 εβδομάδες (19:00)')}
+      <div class="muted" style="margin-top:6px">Πατώντας την ειδοποίηση ανοίγει το σωστό σημείο. Ποιο φάρμακο / ποια εργασία: στο καθένα, «Ειδοποίηση» → «🔔 Κινητό».</div></div>`; })() : ''}
     ${RM.available() ? (() => { const r = RM.pref(); return `<h2>Υπενθυμίσεις με email</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Οι ✅ Εργασίες (το πρωί που λήγουν), τα 💊 Φάρμακα (στην ώρα κάθε δόσης)${hasLessons() ? ' και οι σημειώσεις 📌 των μαθητών' : ''} σου έρχονται με email — ή, όπου διάλεξες «🔔 Στο κινητό», σαν ειδοποίηση από το Google Ημερολόγιο «Splinefy». Μέσα από το δικό σου Google (Apps Script) — φεύγουν μόνο το κείμενο και η μέρα, τίποτα οικονομικό.</div>
       <label class="f"><span>Διεύθυνση του script (…/exec)</span><input name="rmurl" value="${esc(r.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
@@ -207,6 +211,7 @@ export default {
     root.querySelector('[data-sbal]')?.addEventListener('click', () => sbalSheet(ui));
     root.querySelector('[data-xlsx]')?.addEventListener('click', () => exportSheet(ui));
     root.querySelector('[data-json]')?.addEventListener('click', () => { const n = EX.json(); ui.toast(`Αντίγραφο ${n.toLocaleString('el-GR')} εγγραφών ✓`); });
+    root.querySelectorAll('[data-appn]').forEach((b) => b.addEventListener('change', async () => { await RM.setPref({ [b.dataset.appn]: b.checked }); import('../native.js').then((N) => N.update()); }));
     root.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
       const v = b.dataset.theme;
       if (v === 'auto') { delete document.documentElement.dataset.theme; localStorage.removeItem('theme'); }

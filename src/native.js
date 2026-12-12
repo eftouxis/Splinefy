@@ -60,28 +60,36 @@ export function update() {
       if (R.available() && !R.pref().app) await R.setPref({ app: 1 });     // «🔔 Κινητό» = notification of this app from now on (no more Google Calendar events)
       const now = Date.now(); const t = U.today();
       // ---- notifications: whatever is set to «🔔 Κινητό» + vehicle reminders (a week before and on the day, 09:00)
-      const ns = R.appItems().map((i) => {
+      const P = R.pref();
+      const ns = (P.appMeds === false ? [] : R.appItems()).map((i) => {
         const when = i.at ? new Date(i.at).getTime() : at9(i.show);
         return { id: `${i.id}|${i.at || i.show}`, at: when, title: `${i.icon || '✅'} ${i.who}`, text: [i.text, i.next].filter(Boolean).join(' · '), hash: i.id.startsWith('md:') ? '#/meds' : i.id.startsWith('ch:') ? '#/chores' : '#/' };
       });
-      for (const r of K.reminders()) {
+      if (P.appCars !== false) for (const r of K.reminders()) {
         if (!r.next || r.snoozed || K.car(r.car)?.sold) continue;
         const name = `🔧 ${r.what} · ${K.car(r.car)?.name || ''}`;
         const wk = dayAfter(r.next, -7);
-        if (wk >= t) ns.push({ id: `cr:${r.id}|${wk}`, at: at9(wk), title: name, text: `${r.period ? 'λήγει' : 'έρχεται'} σε μια εβδομάδα (${r.next.split('-').reverse().join('/')})`, hash: '#/cars' });
-        if (r.next >= t) ns.push({ id: `cr:${r.id}|${r.next}`, at: at9(r.next), title: name, text: r.period ? 'λήγει σήμερα' : 'σήμερα', hash: '#/cars' });
+        if (wk >= t) ns.push({ id: `cr:${r.id}|${wk}`, at: at9(wk), title: name, text: `${r.period ? 'λήγει' : 'έρχεται'} σε μια εβδομάδα (${r.next.split('-').reverse().join('/')})`, hash: `#/cars/${r.car}` });
+        if (r.next >= t) ns.push({ id: `cr:${r.id}|${r.next}`, at: at9(r.next), title: name, text: r.period ? 'λήγει σήμερα' : 'σήμερα', hash: `#/cars/${r.car}` });
+      }
+      // «Γράψε τα km» (two-wheelers with a km reminder): 19:00 when it is 2 weeks without km, then weekly — tap → the km sheet
+      if (P.appKm !== false) for (const x of K.kmStale(14)) {
+        const due = x.d ? dayAfter(x.d, 14) : t; let first = due > t ? due : t;
+        if (new Date(`${first}T19:00`).getTime() < now) first = dayAfter(first, 1);
+        for (let k = 0; k < 3; k++) { const d = dayAfter(first, 7 * k); ns.push({ id: `km:${x.c.id}|${d}`, at: new Date(`${d}T19:00`).getTime(), title: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}`, text: x.d ? `τελευταία πριν ${x.days} μέρες — πάτα για να τα γράψεις` : 'πάτα για να τα γράψεις', hash: `#/cars/${x.c.id}/km` }); }
       }
       const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
       // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
       const days = {};
       if (L.hasLessons()) for (const l of L.lessons({ from: t, to: dayAfter(t, 7) })) (days[l.d] = days[l.d] || []).push(`${l.time ? l.time + ' ' : ''}${L.label(L.student(l.stu)) || ''}`);
       const items = [];
-      for (const m of M.active()) for (const d of M.status(m).ds) if (d.given == null && !d.missed && d.at >= now - H && d.at < now + 48 * H) items.push({ d: M.local(d.at).slice(0, 10), at: d.at, t: `💊 ${M.hm(d.at)} ${m.name}${m.who ? ' · ' + m.who : ''}` });
-      for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 7) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, t: `✅ ${c.name}` });
-      for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
+      for (const m of M.active()) for (const d of M.status(m).ds) if (d.given == null && !d.missed && d.at >= now - H && d.at < now + 48 * H) items.push({ d: M.local(d.at).slice(0, 10), at: d.at, h: '#/meds', t: `💊 ${M.hm(d.at)} ${m.name}${m.who ? ' · ' + m.who : ''}` });
+      for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 14) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, h: '#/chores', t: `✅ ${c.name}` });
+      for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, h: `#/cars/${r.car}`, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
+      for (const x of K.kmStale(14)) items.push({ d: t, keep: 1, h: `#/cars/${x.c.id}/km`, t: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}` });
       items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
       // 📌 1–3 cards (QR): quick buttons on the widgets
-      const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : '📇 '}${x.c.name || 'Κάρτα ' + x.n}` }));
+      const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : ''}${x.c.name || 'Κάρτα ' + x.n}` }));
       const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards };
       const sig = JSON.stringify([sched, w]);
       if (sig === update.last) return; update.last = sig;
