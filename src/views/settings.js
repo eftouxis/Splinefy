@@ -91,8 +91,8 @@ export default {
       <div class="grid2"><button class="btn" data-xlsx>⬇ Excel (επιλογή)</button><button class="btn" data-json>⬇ Πλήρες αντίγραφο</button></div></div>
     ${hasLessons() ? (() => { const g = GC.pref(); return `<h2>Google Calendar (μαθήματα)</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Διαβάζει (μόνο διαβάζει) τα ιδιαίτερα από το ημερολόγιό σου. Αλλαγές ώρας, ημέρας και διάρκειας περνάνε μόνες τους· για νέο μάθημα ή μάθημα που λείπει σε ρωτάει στα Μαθήματα.</div>
-      <div class="row small" style="margin-bottom:10px"><span class="grow">${GC.viaScript() ? '✓ Αυτόματα σε κάθε άνοιγμα, μέσω του script' : GC.scriptIsOld() ? '⚠ Το script απαντά με την παλιά έκδοση — ξανά «Νέα έκδοση» στην ανάπτυξη· ως τότε με σύνδεση Google' : 'Με σύνδεση Google (λήγει σε ~1 ώρα) — βάλε το script παρακάτω για αυτόματο έλεγχο'}${GC.last.at ? `<br><span class="muted">τελευταίος έλεγχος ${new Date(GC.last.at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })} · ${GC.last.via === 'script' ? 'μέσω script' : 'μέσω Google'}</span>` : ''}</span><button class="btn sm" data-gcnow style="width:auto">🔄 Έλεγχος τώρα</button></div>
-      <label class="f"><span>Client ID (από το Google Cloud)</span><input name="gcid" value="${esc(g.client || '')}" placeholder="…apps.googleusercontent.com"></label>
+      <div class="row small" style="margin-bottom:10px"><span class="grow">${GC.viaScript() ? '✓ Αυτόματα σε κάθε άνοιγμα, μέσω του script' : GC.scriptIsOld() ? '⚠ Το script απαντά με την παλιά έκδοση — ξανά «Νέα έκδοση» στην ανάπτυξη· ως τότε με σύνδεση Google' : !RM.pref().url ? 'Με σύνδεση Google (λήγει σε ~1 ώρα) — βάλε τη διεύθυνση του script στις «Υπενθυμίσεις με email» παρακάτω για αυτόματο έλεγχο' : '⚠ Λείπει το «Κλειδί» στις «Υπενθυμίσεις με email» παρακάτω (στο script: εκτέλεση «showKey», έρχεται με email) — ως τότε με σύνδεση Google'}${GC.last.at ? `<br><span class="muted">τελευταίος έλεγχος ${new Date(GC.last.at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })} · ${GC.last.via === 'script' ? 'μέσω script' : 'μέσω Google'}</span>` : ''}</span><button class="btn sm" data-gcnow style="width:auto">🔄 Έλεγχος τώρα</button></div>
+      ${GC.viaScript() ? '<details class="small" style="margin-bottom:8px"><summary class="muted" style="cursor:pointer">Σύνδεση Google (δεν χρειάζεται με το script) ▾</summary>' : ''}<label class="f"><span>Client ID (από το Google Cloud)</span><input name="gcid" value="${esc(g.client || '')}" placeholder="…apps.googleusercontent.com"></label>${GC.viaScript() ? '</details>' : ''}
       <label class="f"><span>Ημερολόγιο</span><input name="gcal" value="${esc(g.cal || 'Εργασία')}"></label>
       <label class="f"><span>Να κοιτάει από</span><input type="date" name="gfrom" value="${esc(g.from || today())}"></label>
       <button class="btn sm primary" data-gconnect>${g.client && g.from ? 'Αποθήκευση & δοκιμή' : 'Σύνδεση'}</button>${g.client && g.from ? ' <span class="small pos">✓ ενεργό</span>' : ''}</div>`; })() : ''}
@@ -143,6 +143,9 @@ export default {
       if (cc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cc)) { ui.toast('Το email δεν είναι σωστό'); return; }
       await RM.setPref({ url, cc: cc || null, key: root.querySelector('[name=rmkey]').value.trim() || null });
       try { await RM.test(url); ui.toast('✓ Στάλθηκε — κοίτα το email σου σε λίγο', 5000); } catch (e) { ui.toast('Δεν στάλθηκε: ' + e.message, 5000); }
+      if (hasLessons() && GC.pref().from && GC.viaScript()) {          // και δοκιμή του ημερολογίου μέσω script
+        const r = await gcalRun(ui); if (r) setTimeout(() => ui.toast(r.err ? 'Ημερολόγιο μέσω script: ' + r.err : '✓ Το ημερολόγιο διαβάζεται μέσω script — αυτόματα σε κάθε άνοιγμα', 6000), 2500);
+      }
       ui.render();
     });
     root.querySelector('[data-rmcopy]')?.addEventListener('click', async () => {
