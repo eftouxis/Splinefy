@@ -8,7 +8,14 @@ export const mySpace = () => store.state.spaces.find((s) => s.owner === store.st
 export const people = () => (store.DEFAULT_SPACES.find((s) => s.id === 'shared')?.members || []).slice();
 export const all = () => store.records('card');
 /** η σειρά: ⭐ πρώτες, μετά όσες άνοιξες πιο πρόσφατα */
-export const sorted = (l = all()) => l.slice().sort((a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || (b.used || 0) - (a.used || 0) || (a.name || '').localeCompare(b.name || '', 'el'));
+// σειρά: ⭐ πάντα πρώτα, μετά «freq» (όσες ανοίγω πιο συχνά, μετράει ο καθένας για τον εαυτό του) · «name» (Α→Ω) · «added» (νεότερες πρώτα) · «used» (τελευταία ανοιγμένη)
+export const SORTS = [['freq', 'Συχνές'], ['name', 'Α→Ω'], ['added', 'Νεότερες'], ['used', 'Τελευταίες']];
+export const uses = (c) => Number((c.uses || {})[store.state.user] || 0);
+const addedAt = (c) => c.added || Object.values(c._t || {}).sort()[0] || '';
+const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'el');
+export const sorted = (l = all(), mode = 'freq') => l.slice().sort((a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0)
+  || (mode === 'name' ? byName(a, b) : mode === 'added' ? String(addedAt(b)).localeCompare(String(addedAt(a))) : mode === 'used' ? (b.used || 0) - (a.used || 0) : uses(b) - uses(a) || (b.used || 0) - (a.used || 0))
+  || byName(a, b));
 export const isPrivate = (c) => c._sp !== 'shared';
 /** πού μένει: δική μου → προσωπικός χώρος (δεν φτάνει καν στη συσκευή του άλλου)· κοινή ή του άλλου → κοινός */
 export const spaceFor = (who) => (who && who === store.state.user && mySpace() ? mySpace() : 'shared');
@@ -23,7 +30,7 @@ export async function fixPrivate() {
 export const pinOf = (c) => (c.pin || {})[store.state.user] || null;
 export const byPin = (n) => all().find((c) => Number(pinOf(c)) === Number(n)) || null;
 export const nrm = (x) => norm(x).replace(/ς/g, 'σ');
-export async function opened(c) { await store.put(c._sp, c.id, { used: Date.now() }); }
+export async function opened(c) { await store.put(c._sp, c.id, { used: Date.now(), uses: { ...(c.uses || {}), [store.state.user]: uses(c) + 1 } }); }
 /** ένα «📌 N» ανά άτομο: όποια άλλη το είχε, το χάνει */
 export async function setPin(c, n) {
   const me = store.state.user;
