@@ -1,0 +1,195 @@
+package io.github.eftouxis.splinefy;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.util.Arrays;
+
+/** A thin shell: the live Splinefy site in a WebView, plus a bridge (window.SplinefyApp) for notifications, widget and files. */
+public class MainActivity extends Activity {
+    static final String SITE = "https://eftouxis.github.io/Splinefy/";
+    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3;
+
+    WebView web;
+    private ValueCallback<Uri[]> fileCb;
+    private Uri photoUri;
+    private PermissionRequest pendingPerm;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.addJavascriptInterface(new Bridge(this), "SplinefyApp");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                String scheme = u.getScheme() == null ? "" : u.getScheme();
+                String host = u.getHost() == null ? "" : u.getHost();
+                if (scheme.equals("http") || scheme.equals("https")) {
+                    // the app itself and the Microsoft sign-in (it comes back to the app) stay inside; other links open outside
+                    if (host.equals("eftouxis.github.io") || host.endsWith("login.microsoftonline.com") || host.endsWith("login.live.com")
+                            || host.endsWith("microsoft.com") || host.endsWith("live.com") || host.endsWith("msauth.net") || host.endsWith("msftauth.net")) return false;
+                }
+                openExternal(u);
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent pick = p.createIntent();
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent chooser = Intent.createChooser(pick, null);
+                boolean images = Arrays.stream(p.getAcceptTypes()).anyMatch(a -> a.startsWith("image") || a.isEmpty());
+                photoUri = null;
+                if (images && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    try {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Splinefy_" + System.currentTimeMillis() + ".jpg");
+                        cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        photoUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                    } catch (Exception ignored) { photoUri = null; }
+                }
+                try { startActivityForResult(chooser, REQ_FILE); } catch (ActivityNotFoundException e) { fileCb = null; return false; }
+                return true;
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest req) {
+                if (!Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { req.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    pendingPerm = req;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+                }
+            }
+        });
+        if (saved != null) web.restoreState(saved);
+        else web.loadUrl(SITE + hashOf(getIntent()));
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA}, REQ_NOTIF);
+        } else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED && getPreferences(MODE_PRIVATE).getBoolean("askCam", true)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askCam", false).apply();
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_NOTIF);
+        }
+        Notifier.reschedule(this);
+        Updater.check(this);
+    }
+
+    private static String hashOf(Intent i) {
+        String h = i == null ? null : i.getStringExtra("hash");
+        return h != null && h.startsWith("#") ? h : "";
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String h = hashOf(intent);
+        if (!h.isEmpty()) web.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(h), null);
+    }
+
+    void openExternal(Uri u) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, u);
+            if ("intent".equals(u.getScheme())) i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME);
+            startActivity(i);
+        } catch (Exception ignored) { }
+    }
+
+    void keepAwake(boolean on) {
+        runOnUiThread(() -> {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FILE || fileCb == null) return;
+        Uri[] out = null;
+        if (res == RESULT_OK) {
+            if (data != null && data.getClipData() != null) {
+                out = new Uri[data.getClipData().getItemCount()];
+                for (int k = 0; k < out.length; k++) out[k] = data.getClipData().getItemAt(k).getUri();
+            } else if (data != null && data.getData() != null) {
+                out = new Uri[]{data.getData()};
+            } else if (photoUri != null) {
+                out = new Uri[]{photoUri};
+            }
+        }
+        if (out == null && photoUri != null) { try { getContentResolver().delete(photoUri, null, null); } catch (Exception ignored) { } }
+        fileCb.onReceiveValue(out);
+        fileCb = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == REQ_CAM && pendingPerm != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else pendingPerm.deny();
+            pendingPerm = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // the site handles its own back (open sheets, previous page); at the start page leave the app
+        web.evaluateJavascript("(function(){var s=document.querySelector('.sheet-bg');if(s){s.click();return 1}if(location.hash&&location.hash!=='#/'&&location.hash!=='#'){history.back();return 1}return 0})()",
+                v -> { if (!"1".equals(v)) moveTaskToBack(true); });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+}

@@ -1,0 +1,61 @@
+package io.github.eftouxis.splinefy;
+
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.widget.Toast;
+
+import java.io.OutputStream;
+
+/** window.SplinefyApp — what the web app (src/native.js) may ask of the phone. */
+public class Bridge {
+    private final MainActivity a;
+    Bridge(MainActivity a) { this.a = a; }
+
+    @JavascriptInterface public int version() { return BuildConfig.VERSION_CODE; }
+
+    /** [{id, at (ms), title, text, hash}] — replaces the whole list of planned notifications */
+    @JavascriptInterface public void schedule(String json) { Notifier.save(a, json); }
+
+    /** {lessons, days: {date: [rows]}, items: [{d, at?, keep?, t}]} */
+    @JavascriptInterface public void widget(String json) { TodayWidget.save(a, json); }
+
+    @JavascriptInterface public void keepAwake(boolean on) { a.keepAwake(on); }
+
+    @JavascriptInterface public void shareText(String text) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        a.runOnUiThread(() -> a.startActivity(Intent.createChooser(i, null)));
+    }
+
+    @JavascriptInterface public void openUrl(String url) { a.runOnUiThread(() -> a.openExternal(Uri.parse(url))); }
+
+    /** a file from the page (export, backup, document): into «Λήψεις», then share it or open it */
+    @JavascriptInterface public void saveFile(String name, String mime, String b64, boolean share) {
+        try {
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            cv.put(MediaStore.Downloads.MIME_TYPE, mime);
+            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri u = a.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (u == null) throw new Exception("no uri");
+            try (OutputStream os = a.getContentResolver().openOutputStream(u)) { os.write(bytes); }
+            a.runOnUiThread(() -> {
+                try {
+                    if (share) {
+                        Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        a.startActivity(Intent.createChooser(i, name));
+                    } else {
+                        Toast.makeText(a, "Αποθηκεύτηκε στις Λήψεις: " + name, Toast.LENGTH_LONG).show();
+                    }
+                } catch (Exception ignored) { }
+            });
+        } catch (Exception e) {
+            a.runOnUiThread(() -> Toast.makeText(a, "Δεν αποθηκεύτηκε το αρχείο", Toast.LENGTH_LONG).show());
+        }
+    }
+}

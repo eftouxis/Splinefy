@@ -1,0 +1,89 @@
+package io.github.eftouxis.splinefy;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.view.View;
+import android.widget.RemoteViews;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Home-screen widget «Σήμερα»: today's lessons, then what is coming up. Data comes from the page each time the app syncs. */
+public class TodayWidget extends AppWidgetProvider {
+    private static final int[] ROWS = {R.id.r0, R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5, R.id.r6, R.id.r7, R.id.r8, R.id.r9, R.id.r10, R.id.r11};
+    private static final String[] WD = {"Δευ", "Τρί", "Τετ", "Πέμ", "Παρ", "Σάβ", "Κυρ"};
+
+    static void save(Context c, String json) {
+        c.getSharedPreferences("widget", Context.MODE_PRIVATE).edit().putString("data", json).apply();
+        refresh(c);
+    }
+
+    static void refresh(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        int[] ids = m.getAppWidgetIds(new ComponentName(c, TodayWidget.class));
+        if (ids.length > 0) for (int id : ids) m.updateAppWidget(id, render(c));
+        planMidnight(c);
+    }
+
+    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) m.updateAppWidget(id, render(c));
+        planMidnight(c);
+    }
+
+    private static String day(LocalDate d) { return WD[d.getDayOfWeek().getValue() - 1] + " " + d.getDayOfMonth() + "/" + d.getMonthValue(); }
+
+    private static RemoteViews render(Context c) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today);
+        LocalDate today = LocalDate.now();
+        String t = today.toString();
+        long now = System.currentTimeMillis();
+        List<String> rows = new ArrayList<>();
+        boolean any = false;
+        try {
+            JSONObject o = new JSONObject(c.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("data", "{}"));
+            any = o.length() > 0;
+            if (o.optBoolean("lessons")) {
+                JSONArray ls = o.optJSONObject("days") == null ? null : o.optJSONObject("days").optJSONArray(t);
+                if (ls == null || ls.length() == 0) rows.add("📚 Κανένα μάθημα σήμερα");
+                else for (int i = 0; i < ls.length(); i++) rows.add("📚 " + ls.optString(i));
+            }
+            JSONArray it = o.optJSONArray("items");
+            if (it != null) for (int i = 0; i < it.length(); i++) {
+                JSONObject x = it.getJSONObject(i);
+                String d = x.optString("d");
+                long at = x.optLong("at", 0);
+                if (at > 0 ? at < now - 3600_000L : (d.compareTo(t) < 0 && !x.optBoolean("keep"))) continue;
+                String pre = d.compareTo(t) < 0 ? "⚠ " : d.equals(t) ? "" : day(LocalDate.parse(d)) + " · ";
+                rows.add(pre + x.optString("t"));
+            }
+        } catch (Exception ignored) { }
+        v.setTextViewText(R.id.head, "Σήμερα · " + day(today));
+        if (!any) rows.add("Άνοιξε το Splinefy μία φορά για να γεμίσει");
+        else if (rows.isEmpty()) rows.add("Τίποτα για σήμερα ✓");
+        for (int i = 0; i < ROWS.length; i++) {
+            if (i < rows.size()) { v.setTextViewText(ROWS[i], rows.get(i)); v.setViewVisibility(ROWS[i], View.VISIBLE); }
+            else v.setViewVisibility(ROWS[i], View.GONE);
+        }
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        return v;
+    }
+
+    /** redraw just after midnight so «today» moves on even if the app is not opened */
+    private static void planMidnight(Context c) {
+        long at = LocalDateTime.of(LocalDate.now().plusDays(1), java.time.LocalTime.of(0, 1)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        PendingIntent pi = PendingIntent.getBroadcast(c, 1, new Intent(c, AlarmReceiver.class).setAction("widget"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, at, pi);
+    }
+}

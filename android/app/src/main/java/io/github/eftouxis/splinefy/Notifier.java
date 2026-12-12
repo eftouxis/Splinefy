@@ -1,0 +1,85 @@
+package io.github.eftouxis.splinefy;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/** Planned notifications: the page sends the list, one alarm wakes us at the next one, we show what is due and plan the next. */
+public class Notifier {
+    static final String CH = "reminders";
+    private static final long LATE = 3 * 3600_000L;     // shown up to 3 hours late (phone was off), never older ones
+
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("notif", Context.MODE_PRIVATE); }
+
+    static void save(Context c, String json) {
+        prefs(c).edit().putString("list", json).apply();
+        reschedule(c);
+    }
+
+    static void channel(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(CH) == null) {
+            NotificationChannel ch = new NotificationChannel(CH, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Φάρμακα, Εργασίες, οχήματα");
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    /** show what is due now, then set the alarm for the next one */
+    static synchronized void reschedule(Context c) {
+        channel(c);
+        SharedPreferences p = prefs(c);
+        Set<String> fired = new HashSet<>(p.getStringSet("fired", new HashSet<>()));
+        long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
+        Set<String> keep = new HashSet<>();
+        try {
+            JSONArray list = new JSONArray(p.getString("list", "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                String id = o.optString("id"); long at = o.optLong("at");
+                if (fired.contains(id)) { keep.add(id); continue; }
+                if (at <= now + 30_000) {
+                    if (at > now - LATE) show(c, o);
+                    keep.add(id);
+                } else if (at < next) next = at;
+            }
+        } catch (Exception ignored) { }
+        p.edit().putStringSet("fired", keep).apply();      // only ids still in the list (so the set stays small)
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 0, new Intent(c, AlarmReceiver.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        am.cancel(pi);
+        if (next == Long.MAX_VALUE) return;
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+    }
+
+    private static void show(Context c, JSONObject o) {
+        String id = o.optString("id");
+        Intent open = new Intent(c, MainActivity.class).putExtra("hash", o.optString("hash", "#/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(c, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(c, CH)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setColor(0xFF1F3A4D)
+                .setContentTitle(o.optString("title"))
+                .setContentText(o.optString("text"))
+                .setStyle(new Notification.BigTextStyle().bigText(o.optString("text")))
+                .setWhen(o.optLong("at"))
+                .setShowWhen(true)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build();
+        try { c.getSystemService(NotificationManager.class).notify(id.hashCode(), n); } catch (SecurityException ignored) { }
+    }
+}

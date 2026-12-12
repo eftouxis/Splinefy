@@ -1,0 +1,39 @@
+name: Android apk
+
+# Builds the Android shell (android/) and publishes it as a GitHub release «apk-vN» with Splinefy.apk.
+# Runs only when android/ changes: web changes reach the app live, with no new apk.
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'versionCode\s+\K\d+' android/app/build.gradle)
+          cp android/app/build/outputs/apk/release/app-release.apk Splinefy.apk
+          if gh release view "apk-v$V" >/dev/null 2>&1; then
+            gh release upload "apk-v$V" Splinefy.apk --clobber
+          else
+            gh release create "apk-v$V" Splinefy.apk --title "Splinefy για Android (έκδοση $V)" --notes "Εγκατάσταση: άνοιξε το Splinefy.apk από το κινητό. Οι αλλαγές της εφαρμογής έρχονται μόνες τους· νέο apk μόνο για αλλαγές στις ειδοποιήσεις / στο widget." --latest
+          fi
