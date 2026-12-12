@@ -144,15 +144,18 @@ let syncTimer = null;
 async function syncNow(manual = false) {
   if (!store.state.user) return;
   if (!CONFIG.devServer && !(await sync.signedIn())) { syncState.fresh = true; native.update(); if (manual) ui.go('#/settings'); return; }
-  syncState.busy = true; syncState.err = ''; refreshSyncBadge();
+  if (syncState.busy) { if (manual) ui.toast('Συγχρονίζει ήδη…'); return; }        // όχι δύο συγχρονισμοί μαζί
+  syncState.busy = true; syncState.since = Date.now(); syncState.err = ''; refreshSyncBadge();
+  setTimeout(refreshSyncBadge, 12500);                                              // αν αργεί, φαίνεται τι κάνει
+  const idle = () => { syncState.busy = false; syncState.msg = ''; refreshSyncBadge(); };
   try {
     const r = await sync.syncAll((m) => { syncState.msg = m; refreshSyncBadge(); });
     syncState.last = Date.now(); syncState.err = r.errors.join(' · '); syncState.signin = !!r.signin;
     if (r.signin) {
       // Microsoft lets a web app keep a sign-in for 24 hours only; renew it by itself (the Microsoft account is remembered, so usually no password)
-      if (manual) { sync.signIn(false); return; }
+      if (manual) { idle(); sync.signIn(false); return; }
       const last = Number((await store.kv.get('silentAt')) || 0); const busy = /#\/(add|edit)/.test(location.hash) || document.querySelector('.sheet-bg');
-      if (!busy && Date.now() - last > 30 * 60000) { await store.kv.set('silentAt', Date.now()); sync.signIn(true); return; }
+      if (!busy && Date.now() - last > 30 * 60000) { await store.kv.set('silentAt', Date.now()); idle(); sync.signIn(true); return; }
     }
     if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
   } catch (e) { syncState.err = e.message; }
@@ -168,6 +171,7 @@ export function refreshSyncBadge() {
 }
 export function syncBadge() {
   const s = syncState;
+  if (s.busy && Date.now() - (s.since || 0) > 12000) return `<button class="sync sync-alert" data-syncbadge><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> συγχρονισμός…${s.msg ? ' ' + String(s.msg).replace(/[<>&"]/g, '') : ''}</button>`;
   // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
   if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()">🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
   if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()" title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;
