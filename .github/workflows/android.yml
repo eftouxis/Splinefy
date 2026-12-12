@@ -23,9 +23,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Signing key
+        env:
+          APK_KEY_PASS: ${{ secrets.APK_KEY_PASS }}
+        run: |
+          if [ -z "$APK_KEY_PASS" ]; then echo "::error::Λείπει το secret APK_KEY_PASS (Settings → Secrets and variables → Actions)"; exit 1; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/app/splinefy.jks.enc -out "$RUNNER_TEMP/k.jks" -pass env:APK_KEY_PASS
       - name: Build
         working-directory: android
-        run: gradle --no-daemon assembleRelease
+        env:
+          APK_KEY_PASS: ${{ secrets.APK_KEY_PASS }}
+        run: APK_KEYSTORE="$RUNNER_TEMP/k.jks" gradle --no-daemon assembleRelease
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
