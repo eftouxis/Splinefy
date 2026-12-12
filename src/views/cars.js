@@ -1,8 +1,8 @@
 // #/cars — cars: summary per car, reminders, per-year table, services, fill-ups
-import { esc, eur, eur0, today, dFull, parseAmount } from '../util.js';
+import { esc, eur, eur0, today, dFull, parseAmount, addMonths, addDays } from '../util.js';
 import * as store from '../store.js';
 import * as K from '../cars.js';
-import { sheet } from './lessons/ui.js';
+import { sheet, afterSheet } from './lessons/ui.js';
 
 const k0 = (x) => eur0(x).replace(' €', '');
 const n1 = (x, d = 1) => (x == null ? '–' : x.toFixed(d).replace('.', ','));
@@ -37,17 +37,18 @@ function cmpCard(id, t, hasP, hasG) {
 const back = (h) => `<button class="btn sm ghost" data-back="${h}">‹</button>`;
 const STATUS = { late: ['⚠', 'neg', 'πέρασε'], soon: ['⏰', 'neg', ''], ok: ['✓', 'pos', 'εντάξει'] };
 function remRow(r, withCar) {
-  const [ic, cls] = STATUS[r.status] || ['•', 'muted'];
-  const dd = !r.next ? 'χωρίς ημερομηνία' : r.days < 0 ? `πέρασε ${dFull(r.next)}` : r.days === 0 ? 'σήμερα' : r.days <= 30 ? `σε ${r.days} μέρες (${dFull(r.next)})` : dFull(r.next);
+  const [ic0, cls] = STATUS[r.status] || ['•', 'muted']; const ic = r.snoozed ? '💤' : ic0;
+  const dd = !r.next ? 'χωρίς ημερομηνία' : r.period ? (r.days < 0 ? `έληξε ${dFull(r.next)}` : r.days === 0 ? 'λήγει σήμερα' : r.days <= 30 ? `λήγει σε ${r.days} μέρες (${dFull(r.next)})` : `ισχύει έως ${dFull(r.next)}`)
+    : r.days < 0 ? `πέρασε ${dFull(r.next)}` : r.days === 0 ? 'σήμερα' : r.days <= 30 ? `σε ${r.days} μέρες (${dFull(r.next)})` : dFull(r.next);
   // με km: «πέρασαν N km» όταν ξεπεράστηκαν (η ημερομηνία εκεί είναι μόνο εκτίμηση από τα km/μήνα)
   const when = r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${km(-r.kmLeft)} km${r.months || r.until ? ` · ${dd}` : ''}` : r.kmLeft != null && !r.months && !r.until ? `σε ${km(r.kmLeft)} km${r.next ? ` (περίπου ${dFull(r.next)})` : ''}` : dd;
   return `<div class="item" data-rem="${esc(r.id)}"><div class="dot">${ic}</div><div class="grow"><div class="t">${esc(r.what)}${withCar ? ' · ' + esc(K.car(r.car)?.name || '') : ''}</div>
-    <div class="s ${r.status === 'ok' ? '' : cls}">${when}${r.kmLeft != null && r.kmLeft > 0 && (r.months || r.until) ? ` · μένουν ${km(r.kmLeft)} km` : ''}</div></div><div class="muted">›</div></div>`;
+    <div class="s ${r.status === 'ok' || r.snoozed ? '' : cls}">${when}${r.kmLeft != null && r.kmLeft > 0 && (r.months || r.until) ? ` · μένουν ${km(r.kmLeft)} km` : ''}${r.snoozed ? ` · αργότερα (${dFull(r.snooze)})` : ''}</div></div><div class="muted">›</div></div>`;
 }
 const listView = {
   html(p, ui, embed = false) {
     const cs = K.cars(); const rems = K.reminders().filter((r) => !K.car(r.car)?.sold);
-    const urgent = rems.filter((r) => r.status === 'late' || r.status === 'soon');
+    const urgent = rems.filter((r) => (r.status === 'late' || r.status === 'soon') && !r.snoozed);
     return `${embed ? `<div class="row" style="margin-bottom:8px"><div class="grow"></div><button class="btn sm" data-addcar>+ Όχημα</button></div>` : `<div class="top">${back('#/stats/cars')}<h1>Οχήματα</h1><button class="btn sm" data-addcar>+ Όχημα</button></div>`}
     ${urgent.length ? `<div class="list" style="margin-bottom:12px">${urgent.map((r) => remRow(r, true)).join('')}</div>` : ''}
     ${cs.map((c) => { const s = K.summary(c.id); return `<div class="card" data-go="#/cars/${esc(c.id)}" style="cursor:pointer;${c.sold ? 'opacity:.6' : ''}">
@@ -68,7 +69,7 @@ ${c.vk === 'bike' ? '' : `      <div class="grid3" style="margin-top:10px">
   mount(root, p, ui) {
     root.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.back)));
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
-    root.querySelectorAll('[data-rem]').forEach((b) => b.addEventListener('click', () => remSheet(ui, store.records('crem', ['shared']).find((r) => r.id === b.dataset.rem))));
+    root.querySelectorAll('[data-rem]').forEach((b) => b.addEventListener('click', () => remSheet(ui, remRec(b.dataset.rem))));
     root.querySelector('[data-addrem]')?.addEventListener('click', () => remSheet(ui, null));
     root.querySelector('[data-addcar]')?.addEventListener('click', () => carSheet(ui, null));
   },
@@ -106,7 +107,7 @@ const detail = {
     root.querySelector('[data-cmpd]')?.addEventListener('change', (e) => { try { localStorage.setItem(cmpKey(id), e.target.value); } catch (_) { /* */ } ui.render(); });
     root.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.back)));
     root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => ui.go(`#/edit/${b.dataset.edit}`)));
-    root.querySelectorAll('[data-rem]').forEach((b) => b.addEventListener('click', () => remSheet(ui, store.records('crem', ['shared']).find((r) => r.id === b.dataset.rem))));
+    root.querySelectorAll('[data-rem]').forEach((b) => b.addEventListener('click', () => remSheet(ui, remRec(b.dataset.rem))));
     root.querySelector('[data-editcar]')?.addEventListener('click', () => carSheet(ui, K.car(id)));
     root.querySelector('[data-odo]')?.addEventListener('click', () => sheet(`<div class="mid">Χιλιόμετρα ${esc(K.car(id).name)}</div>
       <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${today()}"></label><label class="f"><span>Κοντέρ (km)</span><input name="km" inputmode="numeric" placeholder="${km(K.lastKm(id))}"></label></div>
@@ -116,24 +117,88 @@ const detail = {
     }));
   },
 };
+const remRec = (id) => store.records('crem', ['shared']).find((x) => x.id === id);
+const remFull = (id) => K.reminders().find((x) => x.id === id);
+/** ✓ — περίοδος ισχύος: νέα περίοδος από τη λήξη της τρέχουσας (όχι από την πληρωμή) · αλλιώς: πότε έγινε και στα πόσα km */
+export function remDone(ui, id) {
+  const r = remFull(id); if (!r) return;
+  const num = (x) => (x ? parseAmount(String(x).replace(/\./g, '')) : null);
+  if (r.period) {
+    const p = K.nextPeriod(r);
+    sheet(`<div class="mid">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')}</div><div class="small muted" style="margin-bottom:10px">Νέα περίοδος ισχύος</div>
+      <div class="grid2"><label class="f"><span>Από</span><input type="date" name="from" value="${p.from}"></label><label class="f"><span>Έως</span><input type="date" name="to" value="${p.to}"></label></div>
+      <button class="btn primary" data-ok>✓ Ανανεώθηκε</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+      const from = el.querySelector('[name=from]'), to = el.querySelector('[name=to]');
+      from.addEventListener('change', () => { if (from.value) to.value = addMonths(from.value, r.months || 12); });
+      el.querySelector('[data-no]').onclick = close;
+      el.querySelector('[data-ok]').onclick = async () => {
+        if (!from.value || !to.value || to.value <= from.value) { ui.toast('Διάλεξε από–έως'); return; }
+        await store.put('shared', id, { kind: 'period', last: from.value, until: to.value, renewed: today(), snooze: null }); close(); ui.toast(`Ισχύει έως ${dFull(to.value)} ✓`);
+      };
+    });
+    return;
+  }
+  const bike = K.car(r.car)?.vk === 'bike';
+  sheet(`<div class="mid">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')}</div>
+    <div class="grid2" style="margin-top:10px"><label class="f"><span>Πότε έγινε</span><input type="date" name="d" value="${today()}" max="${today()}"></label>${bike && !r.km ? '' : `<label class="f"><span>Κοντέρ (km)</span><input name="km" inputmode="numeric" value="${esc(K.lastKm(r.car) ?? '')}"></label>`}</div>
+    <button class="btn primary" data-ok>✓ Έγινε</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-ok]').onclick = async () => {
+      const d = el.querySelector('[name=d]').value || today(); const k = num(el.querySelector('[name=km]')?.value);
+      await store.put('shared', id, { last: d, lastKm: k ?? K.lastKm(r.car), until: null, snooze: null }); close(); ui.toast('Σημειώθηκε ✓');
+    };
+  });
+}
+/** «Αργότερα»: κρύβεται από την αρχική (και τα επείγοντα) μέχρι τότε — η υπενθύμιση μένει όπως είναι */
+export function remSnooze(ui, id) {
+  const r = remFull(id); if (!r) return;
+  const t = today(); const opts = [[7, '1 εβδομάδα'], [14, '2 εβδομάδες'], [30, '1 μήνα']];
+  const near = r.next && r.days > 1 ? addDays(r.next, -1) : null;        // ή μέχρι την προηγούμενη μέρα της λήξης
+  sheet(`<div class="mid">Αργότερα · ${esc(r.what)}</div><div class="small muted" style="margin-bottom:10px">Να μην εμφανίζεται στην αρχική για</div>
+    ${opts.map(([n, l]) => `<button class="btn" data-n="${addDays(t, n)}">${l}</button>`).join('')}
+    ${near && !opts.some(([n]) => addDays(t, n) === near) ? `<button class="btn" data-n="${near}">Μέχρι ${dFull(near)} (μια μέρα πριν)</button>` : ''}
+    <button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', async () => { await store.put('shared', id, { snooze: b.dataset.n }); close(); ui.toast(`Ξανά στις ${dFull(b.dataset.n)}`); }));
+  });
+}
 function remSheet(ui, r) {
   const list = K.cars().filter((c) => !c.sold);
+  const full = r ? remFull(r.id) : null;
+  let kind = r ? (K.isPeriod(r) ? 'period' : 'every') : 'every';
   sheet(`<div class="mid">${r ? esc(r.what) : 'Νέα υπενθύμιση'}</div>
-    ${r ? `<button class="btn green" data-done>✓ Έγινε σήμερα</button>` : ''}
+    ${r ? `<div class="grid2"><button class="btn green" data-done>${kind === 'period' ? '✓ Ανανεώθηκε…' : '✓ Έγινε…'}</button><button class="btn" data-snz>💤 Αργότερα</button></div>` : ''}
+    ${full?.snoozed ? `<button class="btn ghost" data-unsnz>Κρυμμένη έως ${dFull(full.snooze)} · εμφάνιση ξανά</button>` : ''}
     <label class="f" style="margin-top:10px"><span>Όχημα</span><select name="car">${list.map((c) => `<option value="${esc(c.id)}" ${r?.car === c.id ? 'selected' : ''}>${K.icon(c)} ${esc(c.name)}</option>`).join('')}</select></label>
     <label class="f"><span>Τι</span><input name="what" value="${esc(r?.what || '')}" placeholder="π.χ. ΚΤΕΟ, Ασφάλεια, Σέρβις, Αλυσίδα, Λάστιχα"></label>
-    <div class="grid2"><label class="f"><span>Τελευταία φορά</span><input type="date" name="last" value="${esc(r?.last || '')}"></label><label class="f"><span>km τότε</span><input name="lastKm" inputmode="numeric" value="${esc(r?.lastKm ?? '')}"></label></div>
-    <div class="grid3"><label class="f"><span>Κάθε (μήνες)</span><input name="months" inputmode="numeric" value="${esc(r?.months ?? '')}"></label><label class="f"><span>Κάθε (km)</span><input name="km" inputmode="numeric" value="${esc(r?.km ?? '')}"></label>
-    <label class="f"><span>Ή μέχρι</span><input type="date" name="until" value="${esc(r?.until || '')}"></label></div>
+    <label class="f"><span>Είδος</span><div class="seg" data-seg="kind"><button type="button" data-val="every">Κάθε τόσο (σέρβις)</button><button type="button" data-val="period">Ισχύει έως (ασφάλεια)</button></div></label>
+    <div class="grid2"><label class="f"><span data-l="last"></span><input type="date" name="last" value="${esc(r?.last || '')}"></label><label class="f" data-every><span>km τότε</span><input name="lastKm" inputmode="numeric" value="${esc(r?.lastKm ?? '')}"></label><label class="f" data-period><span>Ισχύει έως</span><input type="date" name="until2" value="${esc(r?.until || '')}"></label></div>
+    <div class="grid3"><label class="f"><span data-l="months"></span><input name="months" inputmode="numeric" value="${esc(r?.months ?? '')}"></label><label class="f" data-every><span>Κάθε (km)</span><input name="km" inputmode="numeric" value="${esc(r?.km ?? '')}"></label>
+    <label class="f" data-every><span>Ή μέχρι</span><input type="date" name="until" value="${esc(r?.until || '')}"></label></div>
     <button class="btn primary" data-ok>Αποθήκευση</button>${r ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const g = (n) => el.querySelector(`[name=${n}]`).value.trim();
+    const paint = () => {
+      const P = kind === 'period';
+      el.querySelectorAll('[data-seg=kind] button').forEach((b) => b.classList.toggle('on', b.dataset.val === kind));
+      el.querySelectorAll('[data-every]').forEach((x) => { x.hidden = P; }); el.querySelectorAll('[data-period]').forEach((x) => { x.hidden = !P; });
+      el.querySelector('[data-l=last]').textContent = P ? 'Ισχύει από' : 'Τελευταία φορά';
+      el.querySelector('[data-l=months]').textContent = P ? 'Διάρκεια (μήνες)' : 'Κάθε (μήνες)';
+    };
+    paint();
+    el.querySelector('[data-seg=kind]').addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.val; if (v) { kind = v; paint(); } });
+    // περίοδος: «από» + μήνες → συμπληρώνεται το «έως»
+    const fill = () => { if (kind === 'period' && g('last') && g('months') && !g('until2')) el.querySelector('[name=until2]').value = addMonths(g('last'), parseAmount(g('months')) || 12); };
+    el.querySelector('[name=last]').addEventListener('change', fill); el.querySelector('[name=months]').addEventListener('change', fill);
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-done]')?.addEventListener('click', async () => { await store.put('shared', r.id, { last: today(), lastKm: K.lastKm(r.car), until: null }); close(); ui.toast('Σημειώθηκε ✓'); });
+    el.querySelector('[data-done]')?.addEventListener('click', () => { close(); afterSheet(() => remDone(ui, r.id)); });
+    el.querySelector('[data-snz]')?.addEventListener('click', () => { close(); afterSheet(() => remSnooze(ui, r.id)); });
+    el.querySelector('[data-unsnz]')?.addEventListener('click', async () => { await store.put('shared', r.id, { snooze: null }); close(); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { await store.del('shared', r.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       if (!g('what')) { ui.toast('Γράψε τι'); return; }
       const num = (x) => (x ? parseAmount(x.replace(/\./g, '')) : null);
-      await store.put('shared', r?.id || null, { type: 'crem', car: g('car'), what: g('what'), last: g('last') || null, lastKm: num(g('lastKm')), months: num(g('months')), km: num(g('km')), until: g('until') || null });
+      const P = kind === 'period';
+      await store.put('shared', r?.id || null, { type: 'crem', kind, car: g('car'), what: g('what'), last: g('last') || null, lastKm: P ? null : num(g('lastKm')), months: num(g('months')), km: P ? null : num(g('km')), until: (P ? g('until2') : g('until')) || null });
       close(); ui.toast('Αποθηκεύτηκε ✓');
     };
   });
