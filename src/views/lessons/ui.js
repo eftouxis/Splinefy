@@ -403,7 +403,7 @@ export function gcalCard() {
 }
 /** έλεγχος ημερολογίου: ώρα/ημέρα/διάρκεια περνάνε μόνες τους, νέο ή χαμένο μάθημα ρωτάει (κάρτα στα Μαθήματα) */
 export async function gcalRun(ui, interactive = false) {
-  if (gcBusy) return; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.render?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
+  if (gcBusy) return null; let res = null; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.render?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
   try {
     if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
     const all = await GC.check();
@@ -411,9 +411,10 @@ export async function gcalRun(ui, interactive = false) {
     const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move' || (x.kind === 'add' && x.occ));
     for (const x of auto) await GC.apply(x);
     if (auto.length) gcAuto = [...auto, ...gcAuto].slice(0, 20);
-    gcRes = all.filter((x) => !auto.includes(x));
+    gcRes = all.filter((x) => !auto.includes(x)); res = { auto: auto.length, ask: gcRes.length };
   } catch (e) { gcErr = e.message; }
   gcBusy = false; ui.render?.();
+  return res || { err: gcErr };
 }
 /** στο άνοιγμα της εφαρμογής (μετά τον πρώτο συγχρονισμό) και κάθε 10΄ όσο είσαι στα Μαθήματα */
 export function gcalAuto(ui) { if (GC.canAuto() && !gcBusy && Date.now() - gcAt > 10 * 60000) gcalRun(ui); }
