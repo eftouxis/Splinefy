@@ -10,7 +10,7 @@ import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
 import * as RM from '../remind.js';
 import { hasLessons } from '../lessons.js';
-import { sheet } from './lessons/ui.js';
+import { sheet, gcalRun } from './lessons/ui.js';
 let bkInfo = null;
 
 let signed = null;
@@ -90,7 +90,8 @@ export default {
       <div class="small muted" style="margin-bottom:8px">Και χειροκίνητα, σε αρχείο:</div>
       <div class="grid2"><button class="btn" data-xlsx>⬇ Excel (επιλογή)</button><button class="btn" data-json>⬇ Πλήρες αντίγραφο</button></div></div>
     ${hasLessons() ? (() => { const g = GC.pref(); return `<h2>Google Calendar (μαθήματα)</h2>
-    <div class="card"><div class="small muted" style="margin-bottom:8px">Διαβάζει (μόνο διαβάζει) τα ιδιαίτερα από το ημερολόγιό σου και στα Μαθήματα σου προτείνει αλλαγές σε ώρα / διάρκεια / μετακινήσεις. Τίποτα δεν αλλάζει χωρίς το ✓ σου.</div>
+    <div class="card"><div class="small muted" style="margin-bottom:8px">Διαβάζει (μόνο διαβάζει) τα ιδιαίτερα από το ημερολόγιό σου. Αλλαγές ώρας, ημέρας και διάρκειας περνάνε μόνες τους· για νέο μάθημα ή μάθημα που λείπει σε ρωτάει στα Μαθήματα.</div>
+      <div class="row small" style="margin-bottom:10px"><span class="grow">${GC.viaScript() ? '✓ Αυτόματα σε κάθε άνοιγμα, μέσω του script' : GC.scriptIsOld() ? '⚠ Το script απαντά με την παλιά έκδοση — ξανά «Νέα έκδοση» στην ανάπτυξη· ως τότε με σύνδεση Google' : 'Με σύνδεση Google (λήγει σε ~1 ώρα) — βάλε το script παρακάτω για αυτόματο έλεγχο'}${GC.last.at ? `<br><span class="muted">τελευταίος έλεγχος ${new Date(GC.last.at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })} · ${GC.last.via === 'script' ? 'μέσω script' : 'μέσω Google'}</span>` : ''}</span><button class="btn sm" data-gcnow style="width:auto">🔄 Έλεγχος τώρα</button></div>
       <label class="f"><span>Client ID (από το Google Cloud)</span><input name="gcid" value="${esc(g.client || '')}" placeholder="…apps.googleusercontent.com"></label>
       <label class="f"><span>Ημερολόγιο</span><input name="gcal" value="${esc(g.cal || 'Εργασία')}"></label>
       <label class="f"><span>Να κοιτάει από</span><input type="date" name="gfrom" value="${esc(g.from || today())}"></label>
@@ -120,6 +121,10 @@ export default {
     if (signed === null) sync.signedIn().then((s) => { signed = s; ui.render(); });
     if (!bkInfo || Date.now() - (bkInfo._at || 0) > 60000) Promise.all(store.visibleSpaces().map(async (sp) => [sp.id, await BK.lastBackup(sp.id)])).then((l) => { const n = { ...Object.fromEntries(l), _at: Date.now() }; const ch = JSON.stringify({ ...n, _at: 0 }) !== JSON.stringify({ ...(bkInfo || {}), _at: 0 }); bkInfo = n; if (ch) ui.render(); });
     root.querySelector('[data-restore]')?.addEventListener('click', () => restoreSheet(ui));
+    root.querySelector('[data-gcnow]')?.addEventListener('click', async () => {
+      const r = await gcalRun(ui, true);
+      ui.toast(!r ? 'Ελέγχει ήδη…' : r.err ? 'Ημερολόγιο: ' + r.err : r.ask ? `${r.ask} ${r.ask === 1 ? 'μάθημα θέλει' : 'μαθήματα θέλουν'} απάντηση στα Μαθήματα` : r.auto ? `✓ Πέρασαν ${r.auto} ${r.auto === 1 ? 'αλλαγή' : 'αλλαγές'} από το ημερολόγιο` : '✓ Όλα ίδια με το ημερολόγιο', 5000);
+    });
     root.querySelector('[data-gconnect]')?.addEventListener('click', async () => {
       const client = root.querySelector('[name=gcid]').value.trim(), cal = root.querySelector('[name=gcal]').value.trim() || 'Εργασία', from = root.querySelector('[name=gfrom]').value || today();
       if (!client) { ui.toast('Γράψε το Client ID'); return; }
