@@ -203,7 +203,12 @@ async function start() {
     if ((!location.hash || location.hash === '#/' || location.hash === '#') && last && last !== '#/' && !FORM.test(last) && !/^#\/cards\//.test(last) && Date.now() - seen < 2 * 60000) history.replaceState(null, '', last); } catch (_) { /* */ }
   const seenNow = () => { try { localStorage.setItem('lastSeen', String(Date.now())); } catch (_) { /* */ } };
   seenNow(); setInterval(() => { if (document.visibilityState === 'visible') seenNow(); }, 30000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') seenNow(); else if (Date.now() - Number(localStorage.getItem('lastSeen') || 0) > 3 * 60000 && location.hash !== '#/' && !/^#\/cards\//.test(location.hash) && !FORM.test(location.hash) && !document.querySelector('.sheet-bg')) location.hash = '#/'; else seenNow(); });
+  // πίσω στην εφαρμογή μετά από 3΄: Αρχική — εκτός αν ήρθες από widget / ειδοποίηση (αλλάζει τη σελίδα αμέσως μόλις φανεί)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { seenNow(); return; }
+    const away = Date.now() - Number(localStorage.getItem('lastSeen') || 0) > 3 * 60000, h0 = location.hash; seenNow();
+    if (away) setTimeout(() => { const h = location.hash; if (h === h0 && h !== '#/' && !/^#\/cards\//.test(h) && !FORM.test(h) && !document.querySelector('.sheet-bg')) location.hash = '#/'; }, 400);
+  });
   // κάρτα (QR/barcode): όταν γυρνάς στην εφαρμογή από το εικονίδιο μετά από λίγα δευτερόλεπτα, πας στην Αρχική.
   // Αν ήρθες από συντόμευση κάρτας, η συντόμευση αλλάζει τη σελίδα και η κάρτα μένει ανοιχτή.
   let hiddenAt = 0, hashAt = Date.now();

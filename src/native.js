@@ -35,6 +35,10 @@ if (N) {
     N.bars(bg, lum < 128);
   };
   bars(); addEventListener('DOMContentLoaded', bars);
+  // widget / notification → that page, even if the app was in the background or reloaded meanwhile (apk 10+)
+  const take = () => { try { const h = typeof N.takeHash === 'function' ? N.takeHash() : ''; if (h && h[0] === '#' && location.hash !== h) location.hash = h; } catch (_) { /* */ } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(take, 60); });
+  addEventListener('load', () => setTimeout(take, 60));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', bars);
   new MutationObserver(bars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   if (!('wakeLock' in navigator)) {
