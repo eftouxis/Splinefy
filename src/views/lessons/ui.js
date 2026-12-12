@@ -388,6 +388,7 @@ let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false, gcAuto = [];     // gcAu
 const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημα που δεν υπάρχει στην εφαρμογή', gone: 'δεν είναι στο ημερολόγιο — να διαγραφεί;', move: 'μεταφορά' };
 export function gcalCard() {
   if (!GC.connected()) return '';
+  if (GC.viaScript() && !gcErr && !(gcRes && gcRes.length)) return '';      // μόνος του σε κάθε άνοιγμα: η κάρτα μόνο όταν κάτι ρωτάει
   const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="display:flex;align-items:center;gap:8px;min-width:0">${calIcon()}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Συγχρονισμός από ημερολόγιο</span></b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
   if (gcErr) return `<div class="card">${head}<div class="small neg" style="margin-top:6px">${esc(gcErr)}</div></div>`;
   const autoTxt = gcAuto.length ? `<details class="small" style="margin-top:6px"><summary class="pos" style="cursor:pointer">✓ ${gcAuto.length} ${gcAuto.length === 1 ? 'αλλαγή πέρασε' : 'αλλαγές πέρασαν'} από το ημερολόγιο</summary>
@@ -400,26 +401,31 @@ export function gcalCard() {
     ${gcRes.length > 1 ? '<button class="btn sm" data-gall style="margin-top:10px">✓ Όλα</button>' : ''}${autoTxt}
 </div>`;
 }
+/** έλεγχος ημερολογίου: ώρα/ημέρα/διάρκεια περνάνε μόνες τους, νέο ή χαμένο μάθημα ρωτάει (κάρτα στα Μαθήματα) */
+export async function gcalRun(ui, interactive = false) {
+  if (gcBusy) return; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.render?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
+  try {
+    if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
+    const all = await GC.check();
+    // αλλαγή ώρας, ημέρας ή διάρκειας: περνάει μόνη της (η χρέωση ακολουθεί τη διάρκεια) — ερωτήσεις μόνο για νέο ή χαμένο μάθημα
+    const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move' || (x.kind === 'add' && x.occ));
+    for (const x of auto) await GC.apply(x);
+    if (auto.length) gcAuto = [...auto, ...gcAuto].slice(0, 20);
+    gcRes = all.filter((x) => !auto.includes(x));
+  } catch (e) { gcErr = e.message; }
+  gcBusy = false; ui.render?.();
+}
+/** στο άνοιγμα της εφαρμογής (μετά τον πρώτο συγχρονισμό) και κάθε 10΄ όσο είσαι στα Μαθήματα */
+export function gcalAuto(ui) { if (GC.canAuto() && !gcBusy && Date.now() - gcAt > 10 * 60000) gcalRun(ui); }
+let pullBound = false;
 export function bindGcal(root, ui) {
-  const run = async (interactive) => {
-    gcBusy = true; gcErr = ''; ui.render();
-    try {
-      if (!GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
-      const all = await GC.check(); gcAt = Date.now();
-      // αλλαγή ώρας, ημέρας ή διάρκειας: περνάει μόνη της (η χρέωση ακολουθεί τη διάρκεια) — ερωτήσεις μόνο για νέο ή χαμένο μάθημα
-      const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move' || (x.kind === 'add' && x.occ));
-      for (const x of auto) await GC.apply(x);
-      if (auto.length) gcAuto = [...auto, ...gcAuto].slice(0, 20);
-      gcRes = all.filter((x) => !auto.includes(x));
-    }
-    catch (e) { gcErr = e.message; }
-    gcBusy = false; ui.render();
-  };
+  const run = (interactive) => gcalRun(ui, interactive);
+  if (!pullBound) { pullBound = true; window.addEventListener('splinefy-pull', () => { if (GC.canAuto() && location.hash.startsWith('#/lessons')) gcalRun(ui); }); }
   root.querySelector('[data-gcheck]')?.addEventListener('click', () => run(true));
   root.querySelectorAll('[data-gok]').forEach((b) => b.addEventListener('click', async () => { const x = gcRes[Number(b.dataset.gok)]; await GC.apply(x); gcRes = gcRes.filter((y) => y !== x); ui.render(); }));
   root.querySelectorAll('[data-gno]').forEach((b) => b.addEventListener('click', async () => { const x = gcRes[Number(b.dataset.gno)]; await GC.ignore(x); gcRes = gcRes.filter((y) => y !== x); ui.render(); }));
   root.querySelector('[data-gall]')?.addEventListener('click', async () => { for (const x of gcRes) await GC.apply(x); gcRes = []; ui.render(); });
-  if (GC.connected() && GC.hasToken() && !gcBusy && Date.now() - gcAt > 10 * 60000) run(false);     // silent re-check while the Google session lasts
+  gcalAuto(ui);
 }
 
 // ---------- «Πλήρωσε;» — επιβεβαίωση πληρωμών μετά το μάθημα / τον μήνα ----------

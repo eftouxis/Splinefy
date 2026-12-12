@@ -4,6 +4,7 @@
 import * as store from './store.js';
 import * as L from './lessons.js';
 import { today, addDays, norm } from './util.js';
+import * as RM from './remind.js';
 
 const GIS = 'https://accounts.google.com/gsi/client';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -12,8 +13,21 @@ let token = null, tokenExp = 0, client = null;
 
 export const pref = () => store.records('pref', [L.LSP]).find((r) => r.id === 'gcal') || {};
 export const setPref = (fields) => store.put(L.LSP, 'gcal', { type: 'pref', ...fields });
-export const connected = () => !!pref().client && !!pref().from;
+export const connected = () => !!pref().from && (!!pref().client || viaScript());
 export const hasToken = () => !!token && Date.now() < tokenExp - 60000;
+// χωρίς σύνδεση Google: το δικό σου Apps Script («Splinefy υπενθυμίσεις», tools/reminders-gas.js) δίνει τα γεγονότα του ημερολογίου
+// με το μυστικό κλειδί — έτσι ο έλεγχος γίνεται μόνος του σε κάθε άνοιγμα. Παλιά έκδοση του script → ξανά με σύνδεση Google.
+let scriptOld = false;
+export const viaScript = () => !scriptOld && !!RM.pref().url && !!RM.pref().key;
+export const canAuto = () => connected() && (viaScript() || hasToken());
+async function scriptEvents(cal, from, to) {
+  const r = RM.pref(); const q = new URLSearchParams({ k: r.key, cal, from, to });
+  const res = await fetch(`${r.url}?${q}`, { redirect: 'follow' });
+  if (!res.ok) throw new Error(`script ${res.status}`);
+  const txt = await res.text(); let j; try { j = JSON.parse(txt); } catch (_) { scriptOld = true; return null; }     // παλιά έκδοση: απαντά μόνο «εντάξει»
+  if (j.err) throw new Error(j.err === 'forbidden' ? 'λάθος κλειδί του script' : j.err === 'nocal' ? `δεν βρέθηκε το ημερολόγιο «${cal}»` : j.err);
+  return (j.ev || []).map((e) => ({ summary: e.s, location: e.l || '', start: { dateTime: e.a }, end: { dateTime: e.b } }));
+}
 
 const load = () => new Promise((res, rej) => {
   if (window.google?.accounts?.oauth2) return res();
@@ -77,15 +91,19 @@ function studentOf(title, list, loc = '') {
 
 /** suggestions: [{key, stu, d, kind:'time'|'add'|'gone', h, time, was}] */
 export async function check() {
-  const p = pref(); if (!p.client || !p.from) throw new Error('δεν έχει ρυθμιστεί');
-  if (!hasToken()) throw new Error('χρειάζεται σύνδεση Google');
-  const cals = await calendars(); const cal = cals.find((c) => norm(c.summary || '') === norm(p.cal || 'Εργασία')) || null;
-  if (!cal) throw new Error(`δεν βρέθηκε το ημερολόγιο «${p.cal || 'Εργασία'}»`);
+  const p = pref(); if (!connected()) throw new Error('δεν έχει ρυθμιστεί');
   // ένας μήνας πίσω και ένας μπροστά (ώρα/ημέρα/διάρκεια περνάνε μόνες τους· νέα ή χαμένα μαθήματα ρωτάνε)
   const t = today(); const from = [p.from, addDays(t, -31)].sort()[1], to = addDays(t, 31);
+  let raw = viaScript() ? await scriptEvents(p.cal || 'Εργασία', from, to) : null;
+  if (!raw) {
+    if (!hasToken()) throw new Error('χρειάζεται σύνδεση Google');
+    const cals = await calendars(); const cal = cals.find((c) => norm(c.summary || '') === norm(p.cal || 'Εργασία')) || null;
+    if (!cal) throw new Error(`δεν βρέθηκε το ημερολόγιο «${p.cal || 'Εργασία'}»`);
+    raw = await events(cal.id, from, to);
+  }
   // όχι μόνο οι «ενεργοί»: ένας περιστασιακός μαθητής (χωρίς πρόγραμμα) βρίσκεται κι όταν ξανακάνετε μάθημα μετά από μήνες
   const stus = L.students().filter((s) => !(s.end && s.end < from) && !(s.start && s.start > to));
-  const now = Date.now(); const ev = (await events(cal.id, from, to)).map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);
+  const now = Date.now(); const ev = raw.map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);
   const ign = new Set(p.ign || []); const out = [];
   const seenStu = new Set(ev.map((e) => e.stu));
   for (const s of stus) {

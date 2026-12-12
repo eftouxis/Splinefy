@@ -156,20 +156,21 @@ async function syncNow(manual = false) {
     if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
-  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render(); }
+  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
+    import('./lessons.js').then((L) => { if (L.hasLessons()) import('./views/lessons/ui.js').then((U) => U.gcalAuto(ui)); }).catch(() => {});   // ημερολόγιο μαθημάτων σε κάθε άνοιγμα
+  }
 }
 export function refreshSyncBadge() {
+  document.body.classList.toggle('syncing', !!syncState.busy);          // λεπτή κινούμενη γραμμή στην κορυφή όσο συγχρονίζει
   const b = document.querySelector('[data-syncbadge]'); if (!b) return;
   b.outerHTML = syncBadge();
 }
 export function syncBadge() {
   const s = syncState;
-  if (s.busy) return `<button class="sync" data-syncbadge onclick="window.__sync()"><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> συγχρονισμός…</button>`;
-  if (s.signin) return `<button class="sync err" data-syncbadge onclick="window.__sync()">🔑 πάτα για σύνδεση</button>`;
-  if (s.err) return `<button class="sync err" data-syncbadge onclick="window.__sync()" title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο</button>`;
-  if (!s.last) return `<button class="sync" data-syncbadge onclick="window.__sync()">☁ συγχρονισμός</button>`;
-  const min = Math.round((Date.now() - s.last) / 60000);
-  return `<button class="sync" data-syncbadge onclick="window.__sync()">✓ ${min < 1 ? 'μόλις τώρα' : `πριν ${min}΄`}</button>`;
+  // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
+  if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()">🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
+  if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()" title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;
+  return '<span data-syncbadge hidden></span>';
 }
 window.__sync = () => syncNow(true);
 window.__ui = ui;
@@ -210,9 +211,10 @@ async function start() {
     }
     return false;
   };
-  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; sw0 = e.touches.length === 1 && !noSwipe(e.target) ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; sw0 = e.touches.length === 1 && !noSwipe(e.target) ? { x: t.clientX, y: t.clientY, t: Date.now(), top: window.scrollY <= 0 } : null; }, { passive: true });
   document.addEventListener('touchend', (e) => {
-    if (!sw0) return; const t = e.changedTouches[0]; const dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t; sw0 = null;
+    if (!sw0) return; const t = e.changedTouches[0]; const dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t; const top = sw0.top; sw0 = null;
+    if (top && window.scrollY <= 0 && dy > 110 && Math.abs(dx) < 60 && dt < 1500) { syncNow(true); window.dispatchEvent(new Event('splinefy-pull')); return; }   // τράβηγμα προς τα κάτω στην κορυφή → συγχρονισμός
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || dt > 700) return;
     const dir = dx < 0 ? 1 : -1;                                                            // ← = επόμενη
     if (/^#\/list/.test(location.hash)) { const mb = app.querySelector(`[data-m="${dir}"]`); if (mb) mb.click(); return; }   // Κινήσεις: μήνας

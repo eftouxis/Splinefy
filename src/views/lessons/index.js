@@ -61,7 +61,7 @@ const home = {
     const t = today();
     const act = L.students().filter((s) => L.isActive(s) || L.balance(s.id) > 0.005);
     if (!L.students().length) {
-    return `<div class="top" style="justify-content:flex-end">${syncBadge()}</div>${confirmCard()}
+    return `${syncBadge()}${confirmCard()}
       <div class="card center"><div class="mid" style="margin-bottom:8px">Δεν υπάρχουν ακόμα μαθητές</div>
       <div class="small muted" style="margin-bottom:12px">Πρόσθεσε μαθητή ή φέρε τα δεδομένα από το Excel (Ρυθμίσεις → Εισαγωγή).</div>
       <a class="btn primary" href="#/lessons/edit/new">+ Νέος μαθητής</a></div>`;
@@ -102,7 +102,7 @@ const home = {
       }).join('') || '';
     }
     const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
-    return `<div class="top" style="justify-content:flex-end">${syncBadge()}</div>${confirmCard()}
+    return `${syncBadge()}${confirmCard()}
     ${messagesCard()}
     ${(() => {
 
