@@ -51,7 +51,7 @@ function grid() {
   const top = (e) => e.ad || isLong(e);                     // ολοήμερα και πολυήμερα με ώρα: στη σειρά πάνω
   const allDay = (day) => evs.filter((e) => top(e) && X.days(e).includes(day));
   const timed = (day) => evs.filter((e) => !top(e) && X.days(e).includes(day));
-  const box = (e, extra = '') => { const c = X.color(e); return `data-k="${esc(X.keyOf(e))}" style="background:${esc(c)};color:${ink(c)};${extra}" class="cx-ev${e.tmp ? ' tmp' : ''}${X.isX(e) ? ' x' : ''}"`; };
+  const box = (e, extra = '') => { const c = X.color(e); return `data-k="${esc(X.keyOf(e))}" style="background:${esc(c)};color:${ink(c)};${extra}" class="cx-ev${e.tmp ? ' tmp' : ''}${X.isX(e) ? ' x' : ''}${(e.ad ? X.dayOf(e.b, 1, true) < iso(new Date()) : new Date(e.b) < Date.now()) ? ' past' : ''}"`; };
   const head = d.map((day) => { const x = parseISO(day); return `<div class="cx-dh${day === t ? ' now' : ''}" data-day="${day}">${nDays() >= 4 ? DN[x.getDay()].slice(0, 3) : DN[x.getDay()]} <b>${x.getDate()}</b></div>`; }).join('');
   const ad = d.map((day) => `<div class="cx-ac" data-day="${day}">${allDay(day).map((e) => `<div ${box(e)}>${e.bt || /γενέθλια|birthday/i.test(X.cal(e.cal)?.name || '') ? '🎂 ' : ''}${isLong(e) && X.dayOf(e.a, false) === day ? `<span class="tm">${hm(e.a)}</span> ` : ''}${esc(X.title(e))}</div>`).join('')}</div>`).join('');
   const nowM = mins(Date.now());
