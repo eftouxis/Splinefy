@@ -43,7 +43,7 @@ export function update() {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     try {
-      const [store, R, K, M, C, L, U] = await Promise.all([import('./store.js'), import('./remind.js'), import('./cars.js'), import('./meds.js'), import('./chores.js'), import('./lessons.js'), import('./util.js')]);
+      const [store, R, K, M, C, L, U, Q] = await Promise.all([import('./store.js'), import('./remind.js'), import('./cars.js'), import('./meds.js'), import('./chores.js'), import('./lessons.js'), import('./util.js'), import('./cards.js')]);
       const dayAfter = U.addDays;
       if (!store.state.user) return;
       if (R.available() && !R.pref().app) await R.setPref({ app: 1 });     // «🔔 Κινητό» = notification of this app from now on (no more Google Calendar events)
@@ -69,7 +69,9 @@ export function update() {
       for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 7) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, t: `✅ ${c.name}` });
       for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
       items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
-      const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40) };
+      // 📌 1–3 cards (QR): quick buttons on the widgets
+      const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : '📇 '}${x.c.name || 'Κάρτα ' + x.n}` }));
+      const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards };
       const sig = JSON.stringify([sched, w]);
       if (sig === update.last) return; update.last = sig;
       N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));

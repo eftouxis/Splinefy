@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_desc">Τα σημερινά μαθήματα και οι επόμενες υπενθυμίσεις</string>
+    <string name="widget_cards_desc">Γρήγορο άνοιγμα των καρτών QR με 📌 1–3</string>
 </resources>

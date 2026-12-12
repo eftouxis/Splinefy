@@ -33,7 +33,31 @@ public class TodayWidget extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, TodayWidget.class));
         if (ids.length > 0) for (int id : ids) m.updateAppWidget(id, render(c));
+        CardsWidget.refresh(c);
         planMidnight(c);
+    }
+
+    static final int[] CARD_BTNS = {R.id.c1, R.id.c2, R.id.c3};
+
+    static JSONObject data(Context c) {
+        try { return new JSONObject(c.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("data", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    /** 📌 1–3 cards as buttons that open the QR straight away; returns how many */
+    static int cardButtons(Context c, RemoteViews v, JSONObject o) {
+        for (int b : CARD_BTNS) v.setViewVisibility(b, View.GONE);
+        JSONArray cs = o.optJSONArray("cards");
+        int n = 0;
+        if (cs != null) for (int i = 0; i < cs.length() && n < CARD_BTNS.length; i++) {
+            JSONObject x = cs.optJSONObject(i); if (x == null) continue;
+            int pin = x.optInt("n");
+            Intent open = new Intent(c, MainActivity.class).putExtra("hash", "#/cards/pin/" + pin).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            v.setTextViewText(CARD_BTNS[n], x.optString("name"));
+            v.setOnClickPendingIntent(CARD_BTNS[n], PendingIntent.getActivity(c, 100 + pin, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            v.setViewVisibility(CARD_BTNS[n], View.VISIBLE);
+            n++;
+        }
+        return n;
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -50,8 +74,9 @@ public class TodayWidget extends AppWidgetProvider {
         long now = System.currentTimeMillis();
         List<String> rows = new ArrayList<>();
         boolean any = false;
+        JSONObject o = data(c);
+        v.setViewVisibility(R.id.cards, cardButtons(c, v, o) > 0 ? View.VISIBLE : View.GONE);
         try {
-            JSONObject o = new JSONObject(c.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("data", "{}"));
             any = o.length() > 0;
             if (o.optBoolean("lessons")) {
                 JSONArray ls = o.optJSONObject("days") == null ? null : o.optJSONObject("days").optJSONArray(t);
