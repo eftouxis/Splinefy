@@ -54,6 +54,17 @@ export const events = (carId) => build().events.filter((e) => e.car === carId);
 export function lastKm(carId, upTo = '9999') {
   let m = 0; for (const k of build().kms) if (k.car === carId && k.d <= upTo && k.km > m) m = k.km; return m || null;
 }
+/** the day of the latest odometer reading (any source) */
+export function lastKmDate(carId) {
+  let d = null; for (const k of build().kms) if (k.car === carId && k.km && (!d || k.d > d)) d = k.d; return d;
+}
+/** δίτροχα με υπενθύμιση ανά km που δεν έχουν km εδώ και `days` μέρες: η υπενθύμιση δουλεύει μόνο αν γράφονται km */
+export function kmStale(days = 14) {
+  const t = today(); const L = addDays(t, -days);
+  const withKm = new Set(records('crem', SP).filter((r) => r.km && !isPeriod(r)).map((r) => r.car));
+  return cars().filter((c) => !c.sold && twoWheel(c) && withKm.has(c.id)).map((c) => ({ c, d: lastKmDate(c.id) }))
+    .filter((x) => !x.d || x.d < L).map((x) => ({ ...x, days: x.d ? Math.round((new Date(`${t}T12:00:00`) - new Date(`${x.d}T12:00:00`)) / 864e5) : null }));
+}
 /** a new odometer reading on a day must lie between the readings before and after it (it can only go up) */
 export function kmBounds(carId, d, exceptId = null) {
   const ks = build().kms.filter((k) => k.car === carId && k.id !== exceptId);
