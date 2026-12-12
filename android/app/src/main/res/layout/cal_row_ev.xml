@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingTop="5dp" android:paddingBottom="5dp">
+    <FrameLayout android:layout_width="46dp" android:layout_height="46dp">
+        <ImageView android:id="@+id/sw" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/cal_sw" />
+        <TextView android:id="@+id/tm" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="13sp" android:textColor="#ffffff" android:maxLines="1" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="12dp">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textColor="@color/w_text" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12.5sp" android:textColor="@color/w_muted" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/loc" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12.5sp" android:textColor="@color/w_muted" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
+    <TextView android:id="@+id/map" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="🗺️" android:textSize="22sp" android:visibility="gone" />
+</LinearLayout>

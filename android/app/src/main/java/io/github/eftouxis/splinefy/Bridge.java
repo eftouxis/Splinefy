@@ -24,6 +24,9 @@ public class Bridge {
     /** {lessons, days: {date: [rows]}, items: [{d, at?, keep?, t}]} */
     @JavascriptInterface public void widget(String json) { TodayWidget.save(a, json); }
 
+    /** 📅 widget «Ημερολόγιο»: {url, key, cals, ev} */
+    @JavascriptInterface public void calWidget(String json) { CalWidget.save(a, json); }
+
     /** «#rrggbb», dark = light icons */
     @JavascriptInterface public void bars(String hex, boolean dark) {
         try { a.bars(0xFF000000 | Integer.parseInt(hex.replace("#", ""), 16), dark); } catch (Exception ignored) { }

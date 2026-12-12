@@ -28,7 +28,7 @@ export const setPrefs = (f) => LS.set('calx.p', { ...prefs(), ...f });
 const hidden = () => { const h = prefs().hide; return new Set(h || cals.filter((c) => c.hid).map((c) => c.id)); };
 export const visible = () => cals.filter((c) => !hidden().has(c.id));
 export const isShown = (id) => !hidden().has(id);
-export function toggle(id) { const h = hidden(); if (h.has(id)) h.delete(id); else h.add(id); setPrefs({ hide: [...h] }); }
+export function toggle(id) { const h = hidden(); if (h.has(id)) h.delete(id); else h.add(id); setPrefs({ hide: [...h] }); import('./native.js').then((n) => n.calWidget()).catch(() => {}); }
 export const color = (e) => e.col || cal(e.cal)?.col || '#5b8def';
 
 // ---- γεγονότα: μία λίστα στη συσκευή + ποιες μέρες φορτώθηκαν πότε
@@ -38,6 +38,7 @@ const persist = () => {
   evs = evs.filter((e) => dayOf(e.b, e.ad, true) >= lo && dayOf(e.a, e.ad) <= hi);
   Object.keys(got).forEach((d) => { if (d < lo || d > hi) delete got[d]; });
   LS.set('calx.ev', evs); LS.set('calx.got', got);
+  import('./native.js').then((n) => n.calWidget()).catch(() => {});
 };
 export const dayOf = (v, ad, end = false) => (ad ? (end ? addDays(v, -1) : v) : iso(new Date(end ? new Date(v).getTime() - 1 : v)));
 export const keyOf = (e) => `${e.cal}|${e.id}|${e.a}`;
