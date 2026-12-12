@@ -69,7 +69,7 @@ public class Notifier {
         String id = o.optString("id");
         Intent open = new Intent(c, MainActivity.class).putExtra("hash", o.optString("hash", "#/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(c, CH)
+        Notification.Builder b = new Notification.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setColor(0xFF1F3A4D)
                 .setContentTitle(o.optString("title"))
@@ -78,8 +78,17 @@ public class Notifier {
                 .setWhen(o.optLong("at"))
                 .setShowWhen(true)
                 .setAutoCancel(true)
-                .setContentIntent(pi)
-                .build();
+                .setContentIntent(pi);
+        // κουμπιά (π.χ. «Πλήρωσε;» → «Ναι» / «Άλλο ποσό»): το καθένα ανοίγει την εφαρμογή σε δική του σελίδα και κλείνει την ειδοποίηση
+        JSONArray acts = o.optJSONArray("actions");
+        if (acts != null) for (int k = 0; k < acts.length() && k < 3; k++) {
+            JSONObject a = acts.optJSONObject(k); if (a == null) continue;
+            Intent ai = new Intent(c, MainActivity.class).putExtra("hash", a.optString("hash", "#/")).putExtra("cancel", id.hashCode())
+                    .setAction("act:" + id + ":" + k).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent api = PendingIntent.getActivity(c, (id + ":" + k).hashCode(), ai, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            b.addAction(new Notification.Action.Builder(null, a.optString("label"), api).build());
+        }
+        Notification n = b.build();
         try { c.getSystemService(NotificationManager.class).notify(id.hashCode(), n); } catch (SecurityException ignored) { }
     }
 }

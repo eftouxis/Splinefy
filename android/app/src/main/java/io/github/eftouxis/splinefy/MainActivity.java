@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        cancelNotif(getIntent());
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -135,6 +136,12 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** κουμπί ειδοποίησης («Ναι» / «Άλλο ποσό»): η ειδοποίηση κλείνει, αφού απαντήθηκε */
+    private void cancelNotif(Intent i) {
+        if (i == null || !i.hasExtra("cancel")) return;
+        try { getSystemService(android.app.NotificationManager.class).cancel(i.getIntExtra("cancel", 0)); } catch (Exception ignored) { }
+    }
+
     private static String hashOf(Intent i) {
         String h = i == null ? null : i.getStringExtra("hash");
         return h != null && h.startsWith("#") ? h : "";
@@ -143,6 +150,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        cancelNotif(intent);
         setIntent(intent);
         String h = hashOf(intent);
         if (!h.isEmpty()) { pendingHash = h; applyHash(); }
