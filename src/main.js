@@ -160,6 +160,7 @@ async function syncNow(manual = false) {
     if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
+  if (!syncState.err) { document.body.classList.remove('synced'); void document.body.offsetWidth; document.body.classList.add('synced'); setTimeout(() => document.body.classList.remove('synced'), 1600); }   // διακριτικό «έγινε»: πράσινη γραμμή που σβήνει
   if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
     import('./lessons.js').then((L) => { if (L.hasLessons()) import('./views/lessons/ui.js').then((U) => U.gcalAuto(ui)); }).catch(() => {});   // ημερολόγιο μαθημάτων σε κάθε άνοιγμα
   }

@@ -382,6 +382,7 @@ export function noteSheet(ui, stu, n = null) {
 
 // ---- Google Calendar suggestions (Μαθήματα home)
 import * as GC from '../../gcal.js';
+import * as NV from '../../native.js';
 /** εικονίδιο ημερολογίου με τη σημερινή ημερομηνία */
 export const calIcon = () => { const d = new Date(); return `<span style="display:inline-flex;flex-direction:column;width:22px;flex:none;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)"><i style="background:#e05a4f;color:#fff;font:700 6px/8px system-ui;font-style:normal;text-align:center;letter-spacing:.3px">${['ΙΑΝ', 'ΦΕΒ', 'ΜΑΡ', 'ΑΠΡ', 'ΜΑΪ', 'ΙΟΥΝ', 'ΙΟΥΛ', 'ΑΥΓ', 'ΣΕΠ', 'ΟΚΤ', 'ΝΟΕ', 'ΔΕΚ'][d.getMonth()]}</i><i style="color:#222;font:700 12px/14px system-ui;font-style:normal;text-align:center">${d.getDate()}</i></span>`; };
 let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false, gcAuto = [];     // gcAuto: όσα πέρασαν μόνα τους (ώρα, ημέρα, διάρκεια)
@@ -389,6 +390,8 @@ const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημ�
 export function gcalCard() {
   if (!GC.connected()) return '';
   if (GC.viaScript() && !gcErr && !(gcRes && gcRes.length)) return '';      // μόνος του σε κάθε άνοιγμα: η κάρτα μόνο όταν κάτι ρωτάει
+  if (NV.isApp && !GC.viaScript()) return `<a class="card" href="#/settings" style="display:block;text-decoration:none;color:inherit"><div class="row" style="gap:8px">${calIcon()}<b class="grow">Συγχρονισμός από ημερολόγιο</b><span class="muted">›</span></div>
+    <div class="small muted" style="margin-top:6px">Στην εφαρμογή Android ο έλεγχος γίνεται μέσω του script: βάλε το «Κλειδί» στις Ρυθμίσεις → Υπενθυμίσεις με email.</div></a>`;
   const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="display:flex;align-items:center;gap:8px;min-width:0">${calIcon()}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Συγχρονισμός από ημερολόγιο</span></b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
   if (gcErr) return `<div class="card">${head}<div class="small neg" style="margin-top:6px">${esc(gcErr)}</div></div>`;
   const autoTxt = gcAuto.length ? `<details class="small" style="margin-top:6px"><summary class="pos" style="cursor:pointer">✓ ${gcAuto.length} ${gcAuto.length === 1 ? 'αλλαγή πέρασε' : 'αλλαγές πέρασαν'} από το ημερολόγιο</summary>
@@ -405,6 +408,7 @@ export function gcalCard() {
 export async function gcalRun(ui, interactive = false) {
   if (gcBusy) return null; let res = null; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.render?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
   try {
+    if (NV.isApp && !GC.viaScript()) throw new Error('βάλε το «Κλειδί» του script στις Ρυθμίσεις → Υπενθυμίσεις με email');
     if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
     const all = await GC.check();
     // αλλαγή ώρας, ημέρας ή διάρκειας: περνάει μόνη της (η χρέωση ακολουθεί τη διάρκεια) — ερωτήσεις μόνο για νέο ή χαμένο μάθημα
