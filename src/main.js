@@ -225,15 +225,15 @@ async function start() {
     if (document.querySelector('.sheet-bg')) return true;                                  // ανοιχτό φύλλο
     for (let n = el; n && n !== document.body; n = n.parentElement) {
       if (n.matches?.('input, textarea, select, [data-sw], svg, .chart, #nav, #subnav')) return true;
-      const cs = getComputedStyle(n); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;   // πίνακες, γραμμές καρτελών
+      const cs = getComputedStyle(n); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 4) return 'x';   // πίνακες, καρτέλες, περιγραφή κίνησης: κυλάνε οριζόντια (το τράβηγμα για συγχρονισμό μένει)
     }
     return false;
   };
-  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; sw0 = e.touches.length === 1 && !noSwipe(e.target) ? { x: t.clientX, y: t.clientY, t: Date.now(), top: window.scrollY <= 0 } : null; }, { passive: true });
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; const ns = e.touches.length === 1 ? noSwipe(e.target) : true; sw0 = ns !== true ? { x: t.clientX, y: t.clientY, t: Date.now(), top: window.scrollY <= 0, noX: ns === 'x' } : null; }, { passive: true });
   document.addEventListener('touchend', (e) => {
-    if (!sw0) return; const t = e.changedTouches[0]; const dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t; const top = sw0.top; sw0 = null;
+    if (!sw0) return; const t = e.changedTouches[0]; const dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t; const top = sw0.top, noX = sw0.noX; sw0 = null;
     if (top && window.scrollY <= 0 && dy > 110 && Math.abs(dx) < 60 && dt < 1500) { syncNow(true); window.dispatchEvent(new Event('splinefy-pull')); return; }   // τράβηγμα προς τα κάτω στην κορυφή → συγχρονισμός
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || dt > 700) return;
+    if (noX || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || dt > 700) return;
     const dir = dx < 0 ? 1 : -1;                                                            // ← = επόμενη
     if (/^#\/list/.test(location.hash)) { const mb = app.querySelector(`[data-m="${dir}"]`); if (mb) mb.click(); return; }   // Κινήσεις: μήνας
     const tabs = app.querySelector('[data-tabs]');
