@@ -6,7 +6,7 @@ import android.content.Intent;
 
 public class AlarmReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
-        if ("widget".equals(i.getAction())) { TodayWidget.refresh(c); return; }
+        if ("widget".equals(i.getAction())) { TodayWidget.refresh(c); CalWidget.refresh(c); return; }
         Notifier.reschedule(c);
     }
 }

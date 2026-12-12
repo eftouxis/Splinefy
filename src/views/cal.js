@@ -266,9 +266,15 @@ function scrollToHour() {
 
 export default {
   keepScroll: true,
-  html(params, u) { ui = u; if (!start) start = fixStart(iso(new Date())); return '<div class="cx" data-sw></div>'; },
+  html(params, u) {
+    ui = u; const d = params.find((p) => /^\d{4}-/.test(p)); this.isNew = params.includes('new');
+    if (d) start = nDays() === 7 ? monday(d) : nDays() === 3 && start && range().includes(d) ? start : d; else if (!start) start = fixStart(iso(new Date()));
+    return '<div class="cx" data-sw></div>';
+  },
   mount(el, params, u) {
     ui = u; root = el.querySelector('.cx'); paint(); scrollToHour();
+    if (params.length) history.replaceState(null, '', '#/cal');                  // από το widget: μία φορά
+    if (this.isNew) { const d = params.find((p) => /^\d{4}-/.test(p)) || iso(new Date()); const m = d === iso(new Date()) ? Math.min(23 * 60, (new Date().getHours() + 1) * 60) : 9 * 60; edit(null, { a: at(d, m), b: at(d, m + 60), ad: 0, s: '' }); }
     if (X.ready() && !X.cals.length) X.loadCals().then(() => load(true)).catch((e) => { err = X.scriptOld ? '' : fmtErr(e); paint(); }); else load();
     clearInterval(this.tick); this.tick = setInterval(() => { if (!root?.isConnected) return clearInterval(this.tick); if (!drag && document.visibilityState === 'visible') { load(); const n = root.querySelector('.cx-now'); if (n) n.style.top = (mins(Date.now()) * HH) / 60 + 'px'; } }, 60000);
   },

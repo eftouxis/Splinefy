@@ -97,3 +97,21 @@ export function update() {
     } catch (e) { console.warn('app', e); }
   }, 1500);
 }
+
+/** 📅 widget «Ημερολόγιο» (apk 9+): script address/key, the calendars shown and the next 2 weeks from the device; the widget then refreshes by itself */
+let calT = null;
+export function calWidget() {
+  if (!N || typeof N.calWidget !== 'function') return;
+  clearTimeout(calT);
+  calT = setTimeout(async () => {
+    try {
+      const [X, R, U] = await Promise.all([import('./calendar.js'), import('./remind.js'), import('./util.js')]);
+      const r = R.pref(); if (!r.url || !r.key || !X.cals.length) return;
+      const t = U.today();
+      const w = { url: r.url, key: r.key, cals: X.visible().map((c) => ({ id: c.id, col: c.col, name: c.name })),
+        ev: X.inRange(t, U.addDays(t, 14)).map((e) => ({ cal: e.cal, s: e.s, l: e.l, ad: e.ad, a: e.a, b: e.b, col: e.col })) };
+      const sig = JSON.stringify(w); if (sig === calWidget.last) return; calWidget.last = sig;
+      N.calWidget(sig);
+    } catch (e) { console.warn('calw', e); }
+  }, 1200);
+}

@@ -51,7 +51,7 @@ const ROUTES = [
   [/^#\/lessons(?:\/(\w+))?(?:\/(.+))?$/, lessons, 'lessons'],
   [/^#\/rec(?:\/([\w-]+))?(?:\/(.+))?$/, rec, 'settings'], [/^#\/cats$/, cats, 'settings'],
   [/^#\/stats(?:\/(\w+))?(?:\/(.+))?$/, stats, 'stats'], [/^#\/cars(?:\/([\w-]+))?(?:\/(km))?$/, carsView, 'apps'], [/^#\/people(?:\/([\w-]+))?$/, peopleView, 'debts'],
-  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal$/, calView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/changelog$/, changelogView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
+  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/changelog$/, changelogView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
 ];
 let current = null, syncState = { busy: false, msg: '', err: '', last: 0, fresh: false };
 /** true once this app session has synced (or cannot sync): news cards wait for it, so an «OK» from another device is known first */
@@ -142,6 +142,12 @@ export function render() {
 }
 
 let syncTimer = null;
+// 📅 widget «Ημερολόγιο»: on app open, the next 2 weeks are fetched once (only in the Android app with the newer apk)
+function calPrefetch() {
+  if (!native.isApp || typeof window.SplinefyApp?.calWidget !== 'function') return;
+  import('./calendar.js').then(async (X) => { if (!X.ready()) return; const U = await import('./util.js'); const t = U.today();
+    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, U.addDays(t, 14)) > 10 * 60000) await X.fetchRange(t, U.addDays(t, 14)); else native.calWidget(); }).catch(() => {});
+}
 async function syncNow(manual = false) {
   if (!store.state.user) return;
   if (!CONFIG.devServer && !(await sync.signedIn())) { syncState.fresh = true; native.update(); if (manual) ui.go('#/settings'); return; }
@@ -162,7 +168,7 @@ async function syncNow(manual = false) {
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
   if (!syncState.err) { document.body.classList.remove('synced'); void document.body.offsetWidth; document.body.classList.add('synced'); setTimeout(() => document.body.classList.remove('synced'), 1600); }   // διακριτικό «έγινε»: πράσινη γραμμή που σβήνει
-  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
+  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); calPrefetch(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
     import('./lessons.js').then((L) => { if (L.hasLessons()) import('./views/lessons/ui.js').then((U) => U.gcalAuto(ui)); }).catch(() => {});   // ημερολόγιο μαθημάτων σε κάθε άνοιγμα
   }
 }

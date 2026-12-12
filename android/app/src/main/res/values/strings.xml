@@ -6,4 +6,5 @@
     <string name="sc_exp">Νέο έξοδο</string>
     <string name="sc_card1">Κάρτα 1</string>
     <string name="sc_card2">Κάρτα 2</string>
+    <string name="widget_cal_desc">Τα επόμενα γεγονότα όλων των ημερολογίων Google, με ＋ και πλοήγηση</string>
 </resources>
