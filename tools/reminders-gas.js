@@ -14,6 +14,7 @@
 //
 // Η εφαρμογή στέλνει εδώ μόνο τις υπενθυμίσεις (σημειώσεις μαθητών, Εργασίες, Φάρμακα: κείμενο και ώρα) — τίποτα οικονομικό.
 // Τα email πάνε μόνο στον λογαριασμό που έτρεξε το script.
+// 📅 Ημερολόγιο του Splinefy: διαβάζει όλα τα ημερολόγιά σου και γράφει τις αλλαγές σου (μετακίνηση, αντιγραφή, νέο, αλλαγή, διαγραφή) — calOp.
 // «🔔 Στο κινητό»: το script βάζει γεγονός με ειδοποίηση στο Google Ημερολόγιο «Splinefy» (το βλέπεις στο κινητό σαν ειδοποίηση).
 // Τα Μαθήματα διαβάζουν από εδώ το ημερολόγιο των ιδιαιτέρων (doGet με cal=…), ώστε ο έλεγχος να γίνεται σε κάθε άνοιγμα χωρίς σύνδεση Google.
 // Μετά από ενημέρωση του κώδικα: ξανατρέξε «setup» (θα ζητήσει άδεια και για το Ημερολόγιο) — η διεύθυνση /exec μένει ίδια αν κάνεις
@@ -54,6 +55,7 @@ function send1(to, list, tail) {
 /** GET: έλεγχος ότι ζει · με ?cal=…&from=…&to=…&k=… δίνει στα Μαθήματα τα γεγονότα του ημερολογίου (μόνο ανάγνωση), για τον αυτόματο έλεγχο */
 function doGet(e) {
   const q = (e && e.parameter) || {};
+  if (q.op) return calOp(q);
   if (!q.cal) return out('Splinefy υπενθυμίσεις: εντάξει');
   const json = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   const K = P.getProperty('KEY'); if (!K || q.k !== K) return json({ err: 'forbidden' });
@@ -70,6 +72,7 @@ function doGet(e) {
 /** the app sends the whole list of open reminders: [{id, show:'yyyy-mm-dd', at?:'yyyy-mm-ddTHH:mm', icon, who, text, next}] */
 function doPost(e) {
   let body; try { body = JSON.parse(e.postData.contents); } catch (_) { return out('bad'); }
+  if (body.op) return calOp(body);                         // 📅 αλλαγές από το ημερολόγιο του Splinefy
   const K = P.getProperty('KEY'); if (!K || body.k !== K) return out('forbidden');       // no key yet → run «setup» first
   if (body.test) MailApp.sendEmail({ to: me(), subject: '✓ Splinefy: οι υπενθυμίσεις με email δουλεύουν', htmlBody: 'Από εδώ και πέρα θα σου έρχονται εδώ οι υπενθυμίσεις: Εργασίες και σημειώσεις το πρωί (ή όποτε όρισες), Φάρμακα στην ώρα της δόσης (ή λίγο πριν).' });
   if (Array.isArray(body.items)) locked(() => {
@@ -143,4 +146,62 @@ function setup() {
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
   calendar();                                                // asks for calendar permission now and makes «Splinefy»
   MailApp.sendEmail({ to: me(), subject: 'Splinefy: το script στήθηκε', htmlBody: `Κλειδί: <b>${key()}</b><br><br>Αν δεν το έχεις κάνει: «Ανάπτυξη → Εφαρμογή ιστού». Μετά, στις Ρυθμίσεις της εφαρμογής βάλε τη διεύθυνση (…/exec) και το κλειδί.` });
+}
+
+// ---------- 📅 Ημερολόγιο του Splinefy (doGet ?op=…&k=…) ----------
+// cals: τα ημερολόγιά σου · ev: τα γεγονότα from..to (yyyy-mm-dd) · move / copy / save / del: αλλαγές που γράφονται στο Google Calendar.
+// Ένα γεγονός ορίζεται από ημερολόγιο + id + αρχική ώρα έναρξης (στα επαναλαμβανόμενα αλλάζει μόνο εκείνη η φορά).
+const EVCOL = { 1: '#7986cb', 2: '#33b679', 3: '#8e24aa', 4: '#e67c73', 5: '#f6bf26', 6: '#f4511e', 7: '#039be5', 8: '#616161', 9: '#3f51b5', 10: '#0b8043', 11: '#d50000' };
+function calOp(q) {
+  const json = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  const K = P.getProperty('KEY'); if (!K || q.k !== K) return json({ err: 'forbidden' });
+  try {
+    const ymd = (d) => Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+    const day = (s) => Utilities.parseDate(s + ' 00:00', TZ, 'yyyy-MM-dd HH:mm');
+    const getCal = (id) => { const c = CalendarApp.getCalendarById(id); if (!c) throw new Error('nocal'); return c; };
+    const find = (c, id, a) => {
+      const t = new Date(a); const allDay = /^\d{4}-\d{2}-\d{2}$/.test(a);
+      const list = allDay ? c.getEventsForDay(day(a)) : c.getEvents(new Date(t.getTime() - 60000), new Date(t.getTime() + 60000));
+      const ev = list.filter((x) => x.getId() === id)[0]; if (!ev) throw new Error('notfound'); return ev;
+    };
+    const pack = (x, ci) => {
+      const ad = x.isAllDayEvent(); let col = ''; try { col = EVCOL[x.getColor()] || ''; } catch (_) { /* */ }
+      return { c: ci, i: x.getId(), s: x.getTitle(), l: x.getLocation() || '', n: (x.getDescription() || '').slice(0, 1500), ad: ad ? 1 : 0,
+        a: ad ? ymd(x.getAllDayStartDate()) : x.getStartTime().toISOString(), b: ad ? ymd(x.getAllDayEndDate()) : x.getEndTime().toISOString(),
+        r: x.isRecurringEvent() ? 1 : 0, col };
+    };
+    const setTimes = (ev, ad, a, b) => { if (ad) ev.setAllDayDates(day(a), day(b)); else ev.setTime(new Date(a), new Date(b)); };
+    if (q.op === 'cals') {
+      const def = CalendarApp.getDefaultCalendar().getId();
+      return json({ cals: CalendarApp.getAllCalendars().map((c) => ({ id: c.getId(), name: c.getName(), col: c.getColor(), own: c.isOwnedByMe() ? 1 : 0, def: c.getId() === def ? 1 : 0, hid: c.isHidden() ? 1 : 0 })) });
+    }
+    if (q.op === 'ev') {
+      const a = day(q.from), b = day(q.to); b.setDate(b.getDate() + 1);
+      const ids = String(q.cals || '').split(',').filter(Boolean); const ev = []; const bad = [];
+      ids.forEach((id, ci) => { try { getCal(id).getEvents(a, b).forEach((x) => ev.push(pack(x, ci))); } catch (e) { bad.push(id); } });
+      return json({ ev: ev.slice(0, 3000), bad });
+    }
+    const o = q.o || JSON.parse(q.d || '{}');
+    if (q.op === 'move') { const c = getCal(o.cal); const ev = find(c, o.id, o.a); setTimes(ev, ev.isAllDayEvent(), o.na, o.nb); return json({ ok: 1, e: pack(ev, 0) }); }
+    if (q.op === 'copy') {
+      const c = getCal(o.cal); const src = find(c, o.id, o.a); const opt = { location: src.getLocation() || '', description: src.getDescription() || '' };
+      const ev = src.isAllDayEvent() ? c.createAllDayEvent(src.getTitle(), day(o.na), day(o.nb), opt) : c.createEvent(src.getTitle(), new Date(o.na), new Date(o.nb), opt);
+      try { const col = src.getColor(); if (col) ev.setColor(col); } catch (_) { /* */ }
+      return json({ ok: 1, e: pack(ev, 0) });
+    }
+    if (q.op === 'save') {
+      const c = getCal(o.cal); const opt = { location: o.l || '', description: o.n || '' };
+      if (!o.id) { const ev = o.ad ? c.createAllDayEvent(o.s || '(χωρίς τίτλο)', day(o.na), day(o.nb), opt) : c.createEvent(o.s || '(χωρίς τίτλο)', new Date(o.na), new Date(o.nb), opt); return json({ ok: 1, e: pack(ev, 0) }); }
+      const ev = find(c, o.id, o.a);
+      if (o.ncal && o.ncal !== o.cal) {                          // άλλο ημερολόγιο: νέο εκεί, σβήνει το παλιό
+        const n = getCal(o.ncal); const ne = o.ad ? n.createAllDayEvent(o.s || '(χωρίς τίτλο)', day(o.na), day(o.nb), opt) : n.createEvent(o.s || '(χωρίς τίτλο)', new Date(o.na), new Date(o.nb), opt);
+        ev.deleteEvent(); return json({ ok: 1, e: pack(ne, 0) });
+      }
+      ev.setTitle(o.s || '(χωρίς τίτλο)'); ev.setLocation(o.l || ''); ev.setDescription(o.n || '');
+      if (!!o.ad !== ev.isAllDayEvent()) { if (o.ad) ev.setAllDayDates(day(o.na), day(o.nb)); else ev.setTime(new Date(o.na), new Date(o.nb)); } else setTimes(ev, !!o.ad, o.na, o.nb);
+      return json({ ok: 1, e: pack(ev, 0) });
+    }
+    if (q.op === 'del') { const c = getCal(o.cal); find(c, o.id, o.a).deleteEvent(); return json({ ok: 1 }); }
+    return json({ err: 'op' });
+  } catch (e) { return json({ err: String(e.message || e) }); }
 }
