@@ -56,7 +56,7 @@ export async function signOut() { await store.kv.set('token', null); }
 const G = 'https://graph.microsoft.com/v1.0';
 async function g(path, opt = {}) {
   const tok = await accessToken();
-  const r = await fetch(path.startsWith('http') ? path : G + path, { ...opt, headers: { Authorization: `Bearer ${tok}`, ...(opt.headers || {}) } });
+  const r = await fetch(path.startsWith('http') ? path : G + path, { signal: AbortSignal.timeout?.(60000), ...opt, headers: { Authorization: `Bearer ${tok}`, ...(opt.headers || {}) } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`OneDrive ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r;
@@ -164,10 +164,10 @@ export async function syncAll(onStatus = () => {}) {
         const files = (await P.list(opsF)).filter((x) => x.name.endsWith('.json') && !seen.has(x.name) && !x.name.startsWith(store.state.device + '-'));
         // 8 at a time (the first sync of a new device has hundreds of files); order kept for applying
         const res2 = new Array(files.length); let next = 0, done = 0;
-        const worker = async () => { while (next < files.length) { const k = next++; res2[k] = await P.get(opsF, files[k].name); done++; if (files.length > 20 && done % 10 === 0) onStatus(`Συγχρονισμός: ${sp.name} ${done}/${files.length}…`); } };
+        const worker = async () => { while (next < files.length) { const k = next++; res2[k] = await P.get(opsF, files[k].name).catch(() => undefined); done++; if (files.length > 20 && done % 10 === 0) onStatus(`Συγχρονισμός: ${sp.name} ${done}/${files.length}…`); } };
         await Promise.all(Array.from({ length: Math.min(8, files.length) }, worker));
         const got = [];
-        files.forEach((fl, k) => { const j = res2[k]; if (j && j.ops) got.push(...j.ops); seen.add(fl.name); });
+        files.forEach((fl, k) => { const j = res2[k]; if (j === undefined) return; if (j && j.ops) got.push(...j.ops); seen.add(fl.name); });   // failed (timeout): again next time
         if (got.length) { await store.applyRemote(sp.id, got, true); res.down += got.length; dirty = true; }
         await store.kv.set(`seen:${sp.id}`, [...seen]);
         try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
