@@ -104,15 +104,25 @@ export function summary(carId) {
   return { last: lastKm(carId), kmMonth: km12 / 12, km12, petrol: consumption(carId, 'Βενζίνη', m12, t), gas: consumption(carId, 'Αέριο', m12, t),
     eur100: fuelKm, year: yr, perKm: km12 ? mo12.total / km12 : null };
 }
+/** «περίοδος ισχύος» (ασφάλεια, ΚΤΕΟ, τέλη): λήγει σε συγκεκριμένη ημερομηνία, η ανανέωση ξεκινά από τη λήξη και όχι από την πληρωμή.
+ *  Οι παλιές υπενθυμίσεις (χωρίς kind) αναγνωρίζονται από το όνομα, αν δεν έχουν km. */
+const PERIOD_RX = /ασφαλ|κτεο|τελη|κυκλοφορ|καυσαερ|καρτα καυσ|ιδιοκτ/;
+export const isPeriod = (r) => (r.kind ? r.kind === 'period' : !r.km && PERIOD_RX.test(norm(r.what)));
+/** η νέα περίοδος που προτείνεται στο «Ανανεώθηκε»: από τη λήξη της τρέχουσας, για όσους μήνες ορίζει (αλλιώς 12) */
+export function nextPeriod(r) {
+  const from = r.next || r.until || (r.last && r.months ? addMonths(r.last, r.months) : today());
+  return { from, to: addMonths(from, r.months || 12) };
+}
 /** reminders with their next due date */
 export function reminders(carId) {
   const t = today(); const s = carId ? summary(carId) : null;
   return records('crem', SP).filter((r) => !carId || r.car === carId).map((r) => {
+    const period = isPeriod(r);
     const c = [];
     if (r.until) c.push(r.until);
     if (r.last && r.months) c.push(addMonths(r.last, r.months));
     let kmLeft = null;
-    if (r.lastKm && r.km) {
+    if (!period && r.lastKm && r.km) {
       const cs = summary(r.car); kmLeft = r.lastKm + r.km - (cs.last || r.lastKm);
       if (cs.kmMonth > 0) c.push(addDays(t, Math.round(kmLeft / (cs.kmMonth / 30.4))));
     }
@@ -122,7 +132,7 @@ export function reminders(carId) {
     const kmSt = kmLeft == null ? '' : kmLeft <= 0 ? 'late' : kmLeft <= Math.max(r.km * 0.1, Math.min(300, r.km * 0.2)) ? 'soon' : 'ok';
     const dSt = !next ? '' : days < 0 ? 'late' : days <= 30 ? 'soon' : 'ok';
     const rank = { late: 3, soon: 2, ok: 1, '': 0 }; const status = rank[kmSt] > rank[dSt] ? kmSt : dSt;
-    return { ...r, next, kmLeft, days, status };
+    return { ...r, period, next, kmLeft, days, status, snoozed: !!(r.snooze && r.snooze > t) };
   }).sort((a, b) => (a.next || '9') < (b.next || '9') ? -1 : 1);
   void s;
 }
