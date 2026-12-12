@@ -77,6 +77,7 @@ export async function fetchRange(from, to) {
     const ids = [...new Set([...visible(), ...visible(true)].map((c) => c.id))]; if (!ids.length) return;
     const j = await call('ev', null, { from, to, cals: ids.join(',') });
     const fresh = (j.ev || []).map((e) => fromSrv(e, ids[e.c]));
+    if (j.bd) LS.set('calx.bd', j.bd);
     const set = new Set(ids);
     evs = evs.filter((e) => !(set.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from) || e.tmp).concat(fresh);
     const now = Date.now(); for (let d = from; d <= to; d = addDays(d, 1)) got[d] = now;
@@ -84,6 +85,8 @@ export async function fetchRange(from, to) {
   })();
   try { await busy; } finally { busy = null; }
 }
+/** κατάσταση γενεθλίων στο script: 'ok', 'noapi', 'auth' ή μήνυμα λάθους */
+export const bdState = () => LS.get('calx.bd', 'ok');
 export const forget = () => { got = {}; LS.set('calx.got', got); };
 
 // ---- αλλαγές: φαίνονται αμέσως, γράφονται στο Google από πίσω· αν αποτύχει, γυρνάνε πίσω
