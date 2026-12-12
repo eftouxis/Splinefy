@@ -28,6 +28,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3;
 
     WebView web;
+    /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
+    volatile String pendingHash;
     private ValueCallback<Uri[]> fileCb;
     private Uri photoUri;
     private PermissionRequest pendingPerm;
@@ -62,6 +64,8 @@ public class MainActivity extends Activity {
                 openExternal(u);
                 return true;
             }
+            @Override
+            public void onPageFinished(WebView v, String url) { applyHash(); }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -98,8 +102,10 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl(SITE + hashOf(getIntent()));
+        if (saved != null) {
+            web.restoreState(saved);
+            if ((getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 && !hashOf(getIntent()).isEmpty()) pendingHash = hashOf(getIntent());
+        } else web.loadUrl(SITE + hashOf(getIntent()));
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA}, REQ_NOTIF);
@@ -137,9 +143,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         String h = hashOf(intent);
-        if (!h.isEmpty()) web.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(h), null);
+        if (!h.isEmpty()) { pendingHash = h; applyHash(); }
     }
+
+    /** the page also asks for it (SplinefyApp.takeHash) when it becomes visible, so a reload or a late page does not lose it */
+    void applyHash() {
+        String h = pendingHash; if (h == null || web == null) return;
+        web.evaluateJavascript("(function(h){if(location.hash!==h)location.hash=h;})(" + org.json.JSONObject.quote(h) + ")", null);
+    }
+    String takeHash() { String h = pendingHash; pendingHash = null; return h == null ? "" : h; }
 
     void openExternal(Uri u) {
         try {

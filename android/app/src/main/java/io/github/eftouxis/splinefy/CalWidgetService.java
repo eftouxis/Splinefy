@@ -36,8 +36,8 @@ public class CalWidgetService extends RemoteViewsService {
             JSONObject o = CalWidget.data(c);
             JSONArray cals = o.optJSONArray("cals"), ev = o.optJSONArray("ev");
             if (ev == null) return;
-            Map<String, Integer> colors = new HashMap<>(); Map<String, String> names = new HashMap<>();
-            if (cals != null) for (int i = 0; i < cals.length(); i++) { JSONObject k = cals.optJSONObject(i); if (k == null) continue; colors.put(k.optString("id"), col(k.optString("col"), 0xFF5B8DEF)); names.put(k.optString("id"), k.optString("name")); }
+            Map<String, Integer> colors = new HashMap<>(); Map<String, String> names = new HashMap<>(); java.util.Set<String> bdays = new java.util.HashSet<>();
+            if (cals != null) for (int i = 0; i < cals.length(); i++) { JSONObject k = cals.optJSONObject(i); if (k == null) continue; colors.put(k.optString("id"), col(k.optString("col"), 0xFF5B8DEF)); names.put(k.optString("id"), k.optString("name")); if (k.optInt("bd") == 1) bdays.add(k.optString("id")); }
             ZoneId zone = ZoneId.systemDefault(); LocalDate today = LocalDate.now(); LocalDate last = today.plusDays(13);
             long now = System.currentTimeMillis();
             List<Row> evs = new ArrayList<>();
@@ -46,7 +46,7 @@ public class CalWidgetService extends RemoteViewsService {
                 String cal = e.optString("cal"); if (!colors.containsKey(cal)) continue;
                 Row r = new Row(); r.title = e.optString("s"); if (r.title.isEmpty()) r.title = "(χωρίς τίτλο)";
                 r.loc = e.optString("l"); r.color = e.optString("col").isEmpty() ? colors.get(cal) : col(e.optString("col"), colors.get(cal));
-                boolean bday = names.getOrDefault(cal, "").toLowerCase().matches(".*(γενέθλια|birthday).*");
+                boolean bday = bdays.contains(cal) || names.getOrDefault(cal, "").toLowerCase().matches(".*(γενέθλια|birthday).*");
                 try {
                     if (e.optInt("ad") == 1) {
                         LocalDate a = LocalDate.parse(e.optString("a")), b = LocalDate.parse(e.optString("b"));
