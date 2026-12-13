@@ -252,3 +252,12 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .cx-selbar { background: var(--card); }
 .cx-selbar .cx-ttl { flex: 1; min-width: 0; }
 .cx-selbar .btn[disabled] { opacity: .35; }
+/* Υγεία: συντομεύσεις, προτάσεις, επεισόδια, «Πυρετός τώρα» */
+.h-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.h-tile { border: 0; background: var(--chip); color: var(--ink); border-radius: 14px; padding: 10px 2px 8px; font: 600 12px system-ui; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-tile span { font-size: 22px; line-height: 1.1; } .h-tile:active { filter: brightness(1.25); transform: scale(.97); }
+.h-sugg { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 10px; } .h-sugg[hidden] { display: none; } .h-sugg .chip { padding: 6px 11px; font-size: 13px; }
+.h-lr + .h-sugg { margin: 2px 0 8px; }
+.h-ep { cursor: default; } .h-part { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; text-align: left; } .h-part:active { opacity: .6; }
+.h-recent .h-item { border-bottom: 1px solid var(--line); } .h-recent .h-item:last-child { border-bottom: 0; }
+.h-adv { box-shadow: none; margin: 6px 0; } .h-adv.give { border: 2px solid var(--teal); } .h-adv.wait { border: 2px solid var(--red); } .h-adv.ok { background: var(--chip); }
