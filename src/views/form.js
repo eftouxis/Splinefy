@@ -75,7 +75,7 @@ function blank(kindKey) {
   const me = store.state.user;
   const pre = new URLSearchParams(location.hash.split('?')[1] || '');
   return { mm: '', kind: KIND[kindKey], d: today(), a: '', desc: '', cat: '', payer: me, for: kindKey === 'exp' ? 'Κοινό' : kindKey === 'trf' ? (me === 'Α' ? 'Β' : 'Α') : '',
-    both: '', share: '', trip: '', note: '', bill: '', period: '', cons: '', toShared: false, id: null, sp: null, touched: {}, ...(pre.get('cat') ? { cat: pre.get('cat') } : {}), ...(pre.get('desc') ? { desc: pre.get('desc') } : {}), ...(pre.get('trip') ? { trip: pre.get('trip'), tripTouched: 1 } : {}), ...(pre.get('for') ? { for: pre.get('for'), touched: { for: 1 } } : {}), ...(pre.get('payer') ? { payer: pre.get('payer') } : {}), ...(pre.get('a') ? { a: pre.get('a') } : {}) };
+    both: '', share: '', trip: '', note: '', bill: '', period: '', cons: '', toShared: false, id: null, sp: null, touched: {}, ...(pre.get('cat') ? { cat: pre.get('cat') } : {}), ...(pre.get('desc') ? { desc: pre.get('desc') } : {}), ...(pre.get('trip') ? { trip: pre.get('trip'), tripTouched: 1 } : {}), ...(pre.get('for') ? { for: pre.get('for'), touched: { for: 1 } } : {}), ...(pre.get('payer') ? { payer: pre.get('payer') } : {}), ...(pre.get('a') ? { a: pre.get('a') } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(pre.get('d') || '') ? { d: pre.get('d') } : {}), ...(pre.get('ce') ? { ce: pre.get('ce') } : {}) };
 }
 /** where a movement is stored: personal space only when it concerns the user alone */
 function targetSpace(x) {
@@ -555,6 +555,7 @@ export default {
           ui.toast('Καταχωρίστηκε ✓ και μπήκε στα επαναλαμβανόμενα');
         } else if (nInst < 2) ui.toast('Καταχωρίστηκε ✓');
       }
+      if (f.ce && !f.id) { const ce = f.ce; f.ce = null; import('../calexp.js').then((CE) => CE.done(ce)).catch(() => {}); }        // 💶 από συμβάν του ημερολογίου: δεν ξαναρωτάει
       const rxTodo = await hvSave(f, rec, f._txSp, f._txId).catch(() => null);
       if (f.id) ui.toast('Καταχωρίστηκε ✓');
       if (rxTodo) setTimeout(() => rxSheet(ui, { who: rxTodo.who, text: rxTodo.text, title: '💊 Φάρμακα από τον γιατρό' }), 350);

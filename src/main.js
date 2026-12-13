@@ -28,6 +28,7 @@ import petView from './views/pet.js';
 import gymView from './views/gym.js';
 import cardsView from './views/cards.js';
 import calView from './views/cal.js';
+import calExpView from './views/calexp.js';
 import namesView from './views/names.js';
 import goalsView from './views/goals.js';
 import changelogView from './views/changelog.js';
@@ -51,7 +52,7 @@ const ROUTES = [
   [/^#\/lessons(?:\/(\w+))?(?:\/(.+))?$/, lessons, 'lessons'],
   [/^#\/rec(?:\/([\w-]+))?(?:\/(.+))?$/, rec, 'settings'], [/^#\/cats$/, cats, 'settings'],
   [/^#\/stats(?:\/(\w+))?(?:\/(.+))?$/, stats, 'stats'], [/^#\/cars(?:\/([\w-]+))?(?:\/(km))?$/, carsView, 'apps'], [/^#\/people(?:\/([\w-]+))?$/, peopleView, 'debts'],
-  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/changelog$/, changelogView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
+  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/calexp(?:\/(.+))?$/, calExpView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/changelog$/, changelogView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
 ];
 let current = null, syncState = { busy: false, msg: '', err: '', last: 0, fresh: false };
 /** true once this app session has synced (or cannot sync): news cards wait for it, so an «OK» from another device is known first */
@@ -142,11 +143,11 @@ export function render() {
 }
 
 let syncTimer = null;
-// 📅 widget «Ημερολόγιο»: on app open, the next 2 weeks are fetched once (only in the Android app with the newer apk)
+// 📅 on app open the next 3 weeks are fetched once: widget «Ημερολόγιο» (Android app) and 💶 «Έξοδα από ημερολόγιο» (notifications + home card)
 function calPrefetch() {
-  if (!native.isApp || typeof window.SplinefyApp?.calWidget !== 'function') return;
-  import('./calendar.js').then(async (X) => { if (!X.ready()) return; const U = await import('./util.js'); const t = U.today();
-    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, U.addDays(t, 14)) > 10 * 60000) await X.fetchRange(t, U.addDays(t, 14)); else native.calWidget(); }).catch(() => {});
+  const app = native.isApp && typeof window.SplinefyApp?.calWidget === 'function';
+  import('./calendar.js').then(async (X) => { if (!X.ready() || (!app && !X.cals.length)) return; const U = await import('./util.js'); const t = U.today(); const to = U.addDays(t, 21);
+    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, to) > 10 * 60000) { await X.fetchRange(t, to); native.update(); if (/^#?\/?$/.test(location.hash) && current?.live) render(); } else native.calWidget(); }).catch(() => {});
 }
 async function syncNow(manual = false) {
   if (!store.state.user) return;
