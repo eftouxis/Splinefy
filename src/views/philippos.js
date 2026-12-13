@@ -3,6 +3,7 @@ import { esc, eur, today, dShort, MSHORT } from '../util.js';
 import { movements, fx } from '../ledger.js';
 import { bindEdit, ICON } from './common.js';
 import * as H from '../health.js';
+import { lst } from '../main.js';
 
 let selY = 'all';
 export default {
@@ -18,6 +19,9 @@ export default {
     const own = sel.filter((x) => x.r.kind !== 'Μεταφορά');   // κατάθεση στον λογαριασμό του δεν είναι έξοδο: φαίνεται στο 🏦
     const inn = own.filter((x) => x.T > 0).reduce((s, x) => s + x.T, 0), out = own.filter((x) => x.T < 0).reduce((s, x) => s - x.T, 0);
     const by = (pos) => { const m = new Map(); for (const x of own) if ((x.T > 0) === pos) { const c = x.r.kind === 'Μεταφορά' ? (pos ? 'Ανάληψη από λογαριασμό του' : 'Κατάθεση στον λογαριασμό του') : x.r.cat || '—'; m.set(c, (m.get(c) || 0) + Math.abs(x.T)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    // κάθε ποσό → Κινήσεις του Φιλίππου (με τη χρονιά που βλέπεις και την κατηγορία)
+    const rg = selY === 'all' ? { from: '2000-01-01', to: '2100-12-31' } : { from: `${selY}-01-01`, to: `${selY}-12-31` };
+    const pl = (o) => lst({ q: '', view: 'phil', ...rg, ...o });
     const yRows = yrs.map((y) => { const l = all.filter((x) => x.r.d.startsWith(y)), l2 = l.filter((x) => x.r.kind !== 'Μεταφορά'); const i = l2.filter((x) => x.T > 0).reduce((s, x) => s + x.T, 0), o = l2.filter((x) => x.T < 0).reduce((s, x) => s - x.T, 0); return `<tr class="click" data-y="${y}"><td>${y}</td><td class="r pos">${eur(i)}</td><td class="r">${eur(o)}</td><td class="r">${eur(l[l.length - 1].bal)}</td></tr>`; }).join('');
     const rows = sel.slice().reverse().slice(0, 300);
     let html = '', lastM = '';
@@ -50,10 +54,10 @@ export default {
     <div class="grid3 quick" style="margin-bottom:12px"><a class="btn green" href="#/add/inc?for=Φίλιππος">🎁 Μπήκαν</a><a class="btn red" href="#/add/exp?for=Φίλιππος">🛍️ Ξόδεψε</a><a class="btn blue" href="#/add/trf?for=Φίλιππος">🏦 Λογαριασμός</a></div>
     <div class="small muted" style="margin:-4px 2px 12px">🎁 δώρα, επιδόματα · 🛍️ ό,τι πληρώνεται από τα δικά του · ό,τι του αγοράζετε εσείς γράφεται «Για ποιον: Άλκης & Χαρά».</div>
     <div class="chips" style="margin-bottom:10px">${[['all', 'Όλα'], ...yrs.map((y) => [y, y])].map(([v, l]) => `<button class="chip ${String(selY) === v ? 'on' : ''}" data-sy="${v}">${l}</button>`).join('')}</div>
-    <div class="grid2"><div class="card kpi"><div class="label">🎁 Μπήκαν${selY === 'all' ? '' : ' ' + selY}</div><div class="mid pos">${eur(inn)}</div>
-        <div class="small">${by(true).slice(0, 5).map(([c, v]) => `${ICON[c] || '•'} ${esc(c)} <b>${eur(v)}</b>`).join('<br>')}</div></div>
-      <div class="card kpi"><div class="label">🛍️ Ξοδεύτηκαν${selY === 'all' ? '' : ' ' + selY}</div><div class="mid">${eur(out)}</div>
-        <div class="small">${by(false).slice(0, 6).map(([c, v]) => `${ICON[c] || '•'} ${esc(c)} <b>${eur(v)}</b>`).join('<br>')}</div></div></div>
+    <div class="grid2"><div class="card kpi"><div class="label" ${pl({ kind: 'Έσοδο' })}>🎁 Μπήκαν${selY === 'all' ? '' : ' ' + selY} ›</div><div class="mid pos" ${pl({ kind: 'Έσοδο' })}>${eur(inn)}</div>
+        <div class="small">${by(true).slice(0, 5).map(([c, v]) => `<div ${c.includes('λογαριασμό') ? '' : pl({ kind: 'Έσοδο', cat: c })}>${ICON[c] || '•'} ${esc(c)} <b>${eur(v)}</b></div>`).join('')}</div></div>
+      <div class="card kpi"><div class="label" ${pl({ kind: 'Έξοδο' })}>🛍️ Ξοδεύτηκαν${selY === 'all' ? '' : ' ' + selY} ›</div><div class="mid" ${pl({ kind: 'Έξοδο' })}>${eur(out)}</div>
+        <div class="small">${by(false).slice(0, 6).map(([c, v]) => `<div ${c.includes('λογαριασμό') ? '' : pl({ kind: 'Έξοδο', cat: c })}>${ICON[c] || '•'} ${esc(c)} <b>${eur(v)}</b></div>`).join('')}</div></div></div>
     ${selY === 'all' && yrs.length ? `<div class="card"><table class="t st"><tr><th>Έτος</th><th class="r">Μπήκαν</th><th class="r">Ξοδεύτηκαν</th><th class="r">Υπόλοιπο</th></tr>${yRows}</table></div>` : ''}
     <h2>Κινήσεις</h2>
     <div class="list">${html || '<div class="item muted">Καμία κίνηση</div>'}</div>`;

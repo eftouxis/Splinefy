@@ -3,6 +3,7 @@ import { esc, eur, eur0, today, dFull, parseAmount, addMonths, addDays } from '.
 import * as store from '../store.js';
 import * as K from '../cars.js';
 import { sheet, afterSheet } from './lessons/ui.js';
+import { lst } from '../main.js';
 
 const k0 = (x) => eur0(x).replace(' €', '');
 const n1 = (x, d = 1) => (x == null ? '–' : x.toFixed(d).replace('.', ','));
@@ -61,7 +62,7 @@ ${c.vk === 'bike' ? '' : `      <div class="grid3" style="margin-top:10px">
         <div><div class="small muted">Αέριο kg/100</div><b>${n1(s.gas)}</b></div>
         <div><div class="small muted">Καύσιμα €/100km</div><b>${s.eur100 ? n1(s.eur100) + ' €' : '–'}</b></div>
       </div>
-`}      <div class="small muted" style="margin-top:8px">${c.vk === 'bike' ? `Φέτος: σέρβις & επισκευές <b>${eur0(s.year.service)}</b>${s.last ? ` · ${km(s.last)} km` : ''}` : `Φέτος: καύσιμα ${eur0(s.year.fuel)} · συνεργεία κ.λπ. ${eur0(s.year.service)} · σύνολο <b>${eur0(s.year.total)}</b> · (κατανάλωση, km/μήνα, €/km: τελευταίοι 12 μήνες)`}</div></div>`; }).join('')}
+`}      <div class="small muted" style="margin-top:8px">${c.vk === 'bike' ? `<span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'service', view: 'all' })}>Φέτος: σέρβις & επισκευές <b>${eur0(s.year.service)}</b></span>${s.last ? ` · ${km(s.last)} km` : ''}` : `Φέτος: <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'fuel', view: 'all' })}>καύσιμα ${eur0(s.year.fuel)}</span> · <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'service', view: 'all' })}>συνεργεία κ.λπ. ${eur0(s.year.service)}</span> · <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'all', view: 'all' })}>σύνολο <b>${eur0(s.year.total)}</b></span> · (κατανάλωση, km/μήνα, €/km: τελευταίοι 12 μήνες)`}</div></div>`; }).join('')}
     <h2>Υπενθυμίσεις</h2>
     <div class="list">${rems.map((r) => remRow(r, true)).join('') || '<div class="item muted">Καμία</div>'}<div class="item" data-addrem><div class="dot">+</div><div class="grow t" style="color:var(--teal)">Νέα υπενθύμιση</div></div></div>
     <div class="note small" style="margin-top:12px">Καύσιμα και συνεργεία τα γράφεις στα Έξοδα (Μεταφορικά / Αυτοκίνητο): το αυτοκίνητο διαλέγεται μόνο του από την περιγραφή (π.χ. «CNG» → αυτό με αέριο, «βενζίνη» + όνομα αυτοκινήτου → εκείνο). Αν βάλεις και χιλιόμετρα / λίτρα, βγαίνει η κατανάλωση.</div>`;
@@ -86,13 +87,14 @@ const detail = {
       const pl = K.fills(id).filter((f) => f.ft === 'Βενζίνη' && f.d >= a && f.d <= b).reduce((s, f) => s + (f.q || 0), 0);
       const gl = K.fills(id).filter((f) => f.ft === 'Αέριο' && f.d >= a && f.d <= b).reduce((s, f) => s + (f.q || 0), 0);
       if (!k && !m.total) return '';
-      return `<tr><td><b>${y}</b></td><td class="r">${km(k)}</td>${bike ? '' : `<td class="r">${k0(m.fuel)}</td>`}${hasP ? `<td class="r">${pl ? n1(K.consumption(id, 'Βενζίνη', a, b)) : ''}</td>` : ''}${hasG ? `<td class="r">${gl ? n1(K.consumption(id, 'Αέριο', a, b)) : ''}</td>` : ''}<td class="r">${k0(m.service)}</td><td class="r"><b>${k0(m.total)}</b></td><td class="r">${k ? n1(m.total / k, 2) : ''}</td></tr>`;
+      const cl = (ck, v) => (v ? lst({ q: '', from: a, to: b, car: id, ck, view: 'all' }) : '');      // ποσό → οι κινήσεις του
+      return `<tr><td><b>${y}</b></td><td class="r">${km(k)}</td>${bike ? '' : `<td class="r" ${cl('fuel', m.fuel)}>${k0(m.fuel)}</td>`}${hasP ? `<td class="r">${pl ? n1(K.consumption(id, 'Βενζίνη', a, b)) : ''}</td>` : ''}${hasG ? `<td class="r">${gl ? n1(K.consumption(id, 'Αέριο', a, b)) : ''}</td>` : ''}<td class="r" ${cl('service', m.service)}>${k0(m.service)}</td><td class="r" ${cl('all', m.total)}><b>${k0(m.total)}</b></td><td class="r">${k ? n1(m.total / k, 2) : ''}</td></tr>`;
     }).join('');
     const ev = K.events(id).slice().reverse(); const fl = K.fills(id).slice().reverse().slice(0, 25);
     return `<div class="top">${back('#/stats/cars')}<h1>${K.icon(c)} ${esc(c.name)}</h1><button class="btn sm" data-editcar>Επεξεργασία</button></div>
     <div class="grid2" style="margin-bottom:12px"><button class="btn" data-odo>+ Χιλιόμετρα (κοντέρ)</button><a class="btn" href="#/add/exp?cat=${K.twoWheel(c) ? 'Δίτροχα' : 'Αυτοκίνητο'}">+ ${c.vk === 'bike' ? 'Σέρβις / επισκευή' : 'Συνεργείο / έξοδο'}</a></div>
     <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Έτος</th><th class="r">km</th>${bike ? '' : '<th class="r">Καύσιμα</th>'}${hasP ? '<th class="r">l/100</th>' : ''}${hasG ? '<th class="r">kg/100</th>' : ''}<th class="r">${bike ? 'Σέρβις' : 'Συνεργ.'}</th><th class="r">Σύνολο</th><th class="r">€/km</th></tr>${rows}</table>
-      <div class="small muted" style="margin-top:6px">ποσά σε €</div></div>
+      <div class="small muted" style="margin-top:6px">ποσά σε € · πάτα ένα ποσό για τις κινήσεις του</div></div>
     ${K.isBi(id) ? `<div class="note small" style="margin-bottom:12px">⛽ Το ${esc(c.name)} καίει αέριο και βενζίνη. Η κατανάλωση μετράει ανά 100 km συνολικής οδήγησης: π.χ. «kg/100: 5» και «l/100: 1» σημαίνει ότι κάθε 100 km θέλουν περίπου 5 kg αέριο <b>και</b> 1 λίτρο βενζίνη. Το πιο χρήσιμο νούμερο είναι το €/100 km (τι κοστίζουν τα καύσιμα ανά 100 km). Αρκεί να γράφεις σε κάθε γέμισμα τι έβαλες και πόσο, και τα χιλιόμετρα του κοντέρ όποτε μπορείς.</div>` : ''}
     ${bike ? '' : cmpCard(id, t, hasP, hasG)}
     <h2>Υπενθυμίσεις</h2><div class="list">${K.reminders(id).map((r) => remRow(r, false)).join('') || '<div class="item muted">Καμία</div>'}</div>

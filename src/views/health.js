@@ -460,7 +460,7 @@ const TAB = {
     const lab = H.labs().find((l) => (l.rows || []).some((r) => H.ANALYTES[r[0]]?.[1] !== 'Αλλεργία'));
     const ill = H.visits().filter((v) => v.kind === 'Νόσος').slice(0, 8);
     const fev = H.lastFever(), recent = H.episodes([...H.logs().filter((x) => H.LOGK[x.k]?.[2]), ...H.medDoses()].sort((a, b) => (a.t < b.t ? 1 : -1))).slice(0, 4), open = H.events().filter((e) => !e.done);
-    const fevTxt = fev && !recent.some((g) => g.includes(fev.last)) ? `<div class="small" style="margin-top:10px">🌡️ <b>Τελευταίος πυρετός:</b> ${fev.from !== fev.to ? `${relDay(fev.from)} – ` : ''}${relDay(fev.to)} · έως ${dec(fev.max)}°C${fev.meds.length ? ` · ${esc(fev.meds.join(', '))}` : ''}</div>` : '';
+    const fevTxt = fev && !recent.some((g) => g.includes(fev.last)) ? `<div class="small click" style="margin-top:10px" data-gotab="log">🌡️ <b>Τελευταίος πυρετός:</b> ${fev.from !== fev.to ? `${relDay(fev.from)} – ` : ''}${relDay(fev.to)} · έως ${dec(fev.max)}°C${fev.meds.length ? ` · ${esc(fev.meds.join(', '))}` : ''}</div>` : '';
     const diary = `<div class="card"><div class="row"><b class="grow">Ημερολόγιο</b><button class="h-lnk" data-guides style="margin-right:14px">📋 Οδηγίες</button><button class="h-lnk" data-gotab="log">όλο ›</button></div>
       <div style="margin-top:10px">${tiles()}</div>
       ${open.map((e) => evRow(e)).join('')}
@@ -475,17 +475,17 @@ const TAB = {
         ${p.blood ? `<tr><td class="muted">Ομάδα αίματος</td><td>${esc(p.blood)}</td></tr>` : ''}
         ${p.pediatrician ? `<tr><td class="muted">${H.isAdult() ? 'Γιατρός' : 'Παιδίατρος'}</td><td>${esc(p.pediatrician)}</td></tr>` : ''}
         ${p.allergies ? `<tr><td class="muted">Αλλεργίες</td><td>${esc(p.allergies)}</td></tr>` : ''}
-        ${gw ? `<tr><td class="muted">Βάρος</td><td>${dec(gw.w)} kg <span class="small muted">(${dFull(gw.d)})</span></td></tr>` : ''}
-        ${gh ? `<tr><td class="muted">Ύψος</td><td>${dec(gh.h)} cm <span class="small muted">(${dFull(gh.d)})</span></td></tr>` : ''}
+        ${gw ? `<tr ${H.isAdult() ? '' : 'class="click" data-gotab="growth"'}><td class="muted">Βάρος</td><td>${dec(gw.w)} kg <span class="small muted">(${dFull(gw.d)})</span></td></tr>` : ''}
+        ${gh ? `<tr ${H.isAdult() ? '' : 'class="click" data-gotab="growth"'}><td class="muted">Ύψος</td><td>${dec(gh.h)} cm <span class="small muted">(${dFull(gh.d)})</span></td></tr>` : ''}
         ${p.birthInfo ? `<tr><td class="muted">Τοκετός</td><td class="small">${esc(p.birthInfo)}</td></tr>` : ''}
       </table>
       <div class="row wrap" style="gap:8px;margin-top:10px">
       <label class="btn sm" style="width:auto;margin:0">📥 Εισαγωγή (.json)<input type="file" accept=".json,application/json" data-imp hidden></label></div></div>
-    ${late.length || next ? `<div class="card"><b>Εμβόλια</b>${late.map((x) => `<div class="row" style="margin-top:8px;align-items:flex-start"><span class="h-dot ${x.st}"></span><div class="grow"><b>${esc(x.v.disease)} — ${esc(x.d.b || '')}</b><div class="small muted">${x.st === 'late' ? 'Έληξε το διάστημα' : 'Τώρα'} ${dFull(x.d.from)} – ${dFull(x.d.to)}${x.st === 'late' ? ' — δεν έχει καταγραφεί δόση' : ''}</div></div></div>`).join('')}
+    ${late.length || next ? `<div class="card click" data-gotab="vac"><b class="tap-h">Εμβόλια</b>${late.map((x) => `<div class="row" style="margin-top:8px;align-items:flex-start"><span class="h-dot ${x.st}"></span><div class="grow"><b>${esc(x.v.disease)} — ${esc(x.d.b || '')}</b><div class="small muted">${x.st === 'late' ? 'Έληξε το διάστημα' : 'Τώρα'} ${dFull(x.d.from)} – ${dFull(x.d.to)}${x.st === 'late' ? ' — δεν έχει καταγραφεί δόση' : ''}</div></div></div>`).join('')}
       ${next ? `<div class="row" style="margin-top:8px;align-items:flex-start"><span class="h-dot fut"></span><div class="grow"><b>Επόμενο: ${esc(next.v.disease)}</b><div class="small muted">${esc(next.d.b || '')} · ${dFull(next.d.from)} – ${dFull(next.d.to)}</div></div></div>` : ''}</div>` : ''}
     ${lab ? `<div class="card"><div class="row"><b class="grow">Τελευταίες εξετάσεις — ${dFull(lab.d)}</b><button class="h-lnk" data-lab="${esc(lab.d)}">όλες ›</button></div>
       ${(lab.rows || []).filter((r) => H.flag(r)).map((r) => `<div class="row wrap" style="margin-top:7px;gap:6px"><button class="h-lnk" data-trend="${esc(r[0])}">${esc(H.aName(r[0]))}</button><span class="h-pill h-${H.flag(r) === 'hi' ? 'red' : 'blue'}">${esc(r[1])} ${esc(r[2] || '')} ${H.flag(r) === 'hi' ? '↑' : '↓'}</span><span class="small muted">όρια ${esc(r[3] === '!' ? '' : r[3] || '')}</span></div>`).join('') || '<div class="small muted" style="margin-top:6px">Όλα εντός ορίων.</div>'}</div>` : ''}
-    ${ill.length ? `<div class="card"><b>Πρόσφατα επεισόδια</b>${ill.map((v) => `<div class="small" style="margin-top:7px"><b>${dFull(v.d)}</b> · ${esc(v.title)}${v.meds?.length ? `<div class="muted">${esc(v.meds.join(', '))}</div>` : ''}</div>`).join('')}</div>` : ''}
+    ${ill.length ? `<div class="card"><b>Πρόσφατα επεισόδια</b>${ill.map((v) => `<div class="small click" style="margin-top:7px" data-visit="${esc(v.id)}"><b>${dFull(v.d)}</b> · ${esc(v.title)}${v.meds?.length ? `<div class="muted">${esc(v.meds.join(', '))}</div>` : ''}</div>`).join('')}</div>` : ''}
     ${(() => { const qc = H.quick(14); return qc.length ? `<div class="card"><b>Γρήγορη αναζήτηση</b><div class="chips" style="margin-top:8px">${qc.map((c) => `<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''; })()}`;
   },
   log() {

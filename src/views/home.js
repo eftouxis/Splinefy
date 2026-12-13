@@ -7,7 +7,7 @@ import { state } from '../store.js';
 import * as store from '../store.js';
 import { sheet, notesCard, bindNotes, confirmCard, bindConfirm } from './lessons/ui.js';
 import { itemHtml, bindEdit, ICON, created } from './common.js';
-import { syncBadge, syncedThisSession } from '../main.js';
+import { syncBadge, syncedThisSession, lst } from '../main.js';
 import * as LS from '../lessons.js';
 import * as PP from '../people.js';
 import * as PL from '../plan.js';
@@ -34,6 +34,8 @@ function period(t) {
   const mk = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`; const last = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
   return { from: `${mk}-01`, to: `${mk}-${last}`, label: monthLabel(mk), cur: monthOff === 0 };
 }
+/** Έσοδα / Έξοδα / Διαφορά της περιόδου → Κινήσεις με το ίδιο διάστημα (και μόνο έσοδα ή μόνο έξοδα) */
+const hl = (from, to, kind) => lst({ q: '', from, to, ...(kind ? { kind } : {}), view: viewSel === 'Κοινά' ? 'home' : 'mine' });
 const yb = (s) => `${Number(s.slice(0, 4)) - 1}${s.slice(4)}`;
 
 export default {
@@ -76,9 +78,9 @@ export default {
         <button class="btn sm ghost" data-m="1" ${monthOff >= 0 ? 'disabled' : ''}>▶</button></div>`}
       <div class="chips" style="margin:8px 0 12px;justify-content:center">${views.map((v) => `<button class="chip ${v === viewSel ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
       <div class="grid3 center">
-        <div><div class="small muted">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div></div>
-        <div><div class="small muted">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div></div>
-        <div><div class="small muted">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div></div>
+        <div ${hl(from, to, 'Έσοδο')}><div class="small muted tap-h">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div></div>
+        <div ${hl(from, to, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div></div>
+        <div ${hl(from, to)}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div></div>
       </div>
       <div class="small muted center" style="margin-top:6px">${nDays > 1 ? `${nDays} μέρες · έξοδα ${eur(cur.exp / nDays)} τη μέρα<br>` : ''}Ίδια περίοδος πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}${cats.length ? '<br>▲▼ = σε σχέση με πέρσι' : ''}</div>
       <div class="center" style="margin-top:8px"><button class="btn sm" data-plist="${from}|${to}">Κινήσεις περιόδου ›</button></div>
@@ -155,7 +157,7 @@ function otherCard() {
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
   const who = me === 'Άλκης' ? 'τη Χαρά' : 'τον Άλκη';
   // each line: ✏️ = open it to fix something (the change then shows up as news on the other's device)
-  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow">${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
+  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" ${del ? '' : `data-nav="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}"`}>${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length})</b><button class="btn sm" data-seeno title="Εντάξει για όλα">OK για όλα</button></div>
     <div class="small" style="margin-top:6px">${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;
 }
@@ -180,15 +182,15 @@ function newsCard(t) {
   const dx = disIds(SEEN); const l = movements().filter((r) => r.rec && !r.man && !r.skipped && r.d > seen && r.d <= t && !dx.has(r.id)).sort((a, b) => (a.d < b.d ? -1 : 1));
   if (!l.length) { try { localStorage.setItem(SEEN, t); } catch (_) { /* */ } return ''; }
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Καταχωρίστηκαν μόνα τους (${l.length})</b><button class="btn sm" data-seen title="Εντάξει για όλα">OK για όλα</button></div>
-    <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `<div class="row" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b></span>${icoBtns(SEEN, r.id, `#/edit/${esc(r._sp)}/${esc(r.id)}`)}</div>`).join('')}${l.length > 8 ? `<div style="margin-top:4px">… και ${l.length - 8} ακόμα</div>` : ''}</div></div>`;
+    <div class="small" style="margin-top:6px">${l.slice(0, 8).map((r) => `<div class="row" style="margin-top:4px;gap:8px;align-items:center"><span class="grow" data-nav="#/edit/${esc(r._sp)}/${esc(r.id)}">${dShort(r.d)} · ${esc(r.desc || r.cat)} <b>${eur(r.a)}</b></span>${icoBtns(SEEN, r.id, `#/edit/${esc(r._sp)}/${esc(r.id)}`)}</div>`).join('')}${l.length > 8 ? `<div style="margin-top:4px">… και ${l.length - 8} ακόμα</div>` : ''}</div></div>`;
 }
 function roomCard() {
   const R = PL.room(); if (!R || R.level === 'ok') return '';           // on the home page only as a warning; the rest is in «Οφειλές»
   const col = R.level === 'over' ? 'var(--red)' : R.level === 'warn' ? '#e0a030' : 'var(--teal)';
   return `<div class="card" data-go="#/debts" style="cursor:pointer;border-left:4px solid ${col}">
     <div class="row"><b class="grow">🎯 Ξεχρέωμα & στόχοι</b><span class="muted">›</span></div>
-    ${R.ps.map((s) => `<div class="small" style="margin-top:4px">${esc(s.p.name)}: μένουν <b>${eur(s.debt)}</b> → τέλος ${PL.mLabel(s.end)} · ${s.due > 0.004 ? `δόση μήνα <b>${eur(s.due)}</b> ακόμα` : '<span class="pos">δόση ✓</span>'}</div>`).join('')}
-    ${R.gs.map((x) => `<div class="small" style="margin-top:4px">${esc(x.g.name)}: <b>${eur(x.saved)}</b> / ${eur(x.g.target)}${x.end ? ` → ${PL.mLabel(x.end)}` : ''} · ${x.due > 0.004 ? `μήνα <b>${eur(x.due)}</b> ακόμα` : '<span class="pos">μήνας ✓</span>'}</div>`).join('')}
+    ${R.ps.map((s) => `<div class="small" style="margin-top:4px" data-nav="#/people/${esc(s.p.id)}">${esc(s.p.name)}: μένουν <b>${eur(s.debt)}</b> → τέλος ${PL.mLabel(s.end)} · ${s.due > 0.004 ? `δόση μήνα <b>${eur(s.due)}</b> ακόμα` : '<span class="pos">δόση ✓</span>'}</div>`).join('')}
+    ${R.gs.map((x) => `<div class="small" style="margin-top:4px" data-nav="#/goals">${esc(x.g.name)}: <b>${eur(x.saved)}</b> / ${eur(x.g.target)}${x.end ? ` → ${PL.mLabel(x.end)}` : ''} · ${x.due > 0.004 ? `μήνα <b>${eur(x.due)}</b> ακόμα` : '<span class="pos">μήνας ✓</span>'}</div>`).join('')}
     <div style="margin-top:6px;color:${col};font-weight:700">${R.level === 'over' ? `⚠ Ξεπέρασες κατά ${eur(-R.free)} — κόψε έξοδα για να βγουν οι δόσεις` : R.level === 'warn' ? `⚠ Πρόσεχε: μπορείς να ξοδέψεις ακόμα μόνο ${eur(R.free)} αυτόν τον μήνα` : `Μπορείς να ξοδέψεις ακόμα ${eur(R.free)} αυτόν τον μήνα`}</div>
     <div class="small muted" style="margin-top:2px">= έσοδα ${eur(R.basis)}${R.basis > R.inc + 0.004 ? ' (μ.ο. 3 μηνών)' : ''} − έξοδα ${eur(R.exp)}${R.save ? ` − επενδύσεις/αποταμίευση ${eur(R.save)}` : ''} − δεσμευμένα ${eur(R.due)}</div></div>`;
 }
@@ -202,16 +204,16 @@ function carCard() {
   const title = vs.every((c) => c?.vk === 'bike') ? '🚲 Υπενθυμίσεις ποδηλάτου' : vs.every((c) => !K.twoWheel(c)) ? '🚗 Υπενθυμίσεις αυτοκινήτου' : '🔧 Υπενθυμίσεις οχημάτων';
   const late = rs.some((r) => r.status === 'late');
   return `<div class="card" data-go="#/cars" style="cursor:pointer;border-left:4px solid ${late ? 'var(--red)' : rs.length ? '#e0a030' : 'var(--teal)'}"><div class="row"><b class="grow">${title}</b><span class="muted">›</span></div>
-    ${rs.map((r) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')} — <b class="${r.status === 'late' ? 'neg' : ''}">${r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${Math.round(-r.kmLeft)} km` : r.days == null || (r.kmLeft != null && !r.months && !r.until) ? `σε ${Math.round(r.kmLeft)} km` : r.days < 0 ? `${r.period ? 'έληξε' : 'πέρασε'} (${r.next.split('-').reverse().join('/')})` : r.days === 0 ? 'σήμερα' : `${r.period ? 'λήγει ' : ''}σε ${r.days} μέρες`}</b>${r.kmLeft != null && r.kmLeft > 0 && r.kmLeft < 1500 && r.days != null && (r.months || r.until) ? ` · ${Math.round(r.kmLeft)} km` : ''}</span>
+    ${rs.map((r) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center" data-nav="#/cars/${esc(r.car)}"><span class="grow">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')} — <b class="${r.status === 'late' ? 'neg' : ''}">${r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${Math.round(-r.kmLeft)} km` : r.days == null || (r.kmLeft != null && !r.months && !r.until) ? `σε ${Math.round(r.kmLeft)} km` : r.days < 0 ? `${r.period ? 'έληξε' : 'πέρασε'} (${r.next.split('-').reverse().join('/')})` : r.days === 0 ? 'σήμερα' : `${r.period ? 'λήγει ' : ''}σε ${r.days} μέρες`}</b>${r.kmLeft != null && r.kmLeft > 0 && r.kmLeft < 1500 && r.days != null && (r.months || r.until) ? ` · ${Math.round(r.kmLeft)} km` : ''}</span>
       <span class="row" style="gap:4px;flex:none">${r.kmLeft != null && !r.period ? btn('odo', r.car, '+ km', 'Νέα km κοντέρ') : ''}${btn('snz', r.id, '💤', 'Αργότερα')}${btn('done', r.id, '✓', r.period ? 'Ανανεώθηκε' : 'Έγινε')}</span></div>`).join('')}
-    ${stale.filter((x) => !rs.some((r) => r.car === x.c.id && r.kmLeft != null)).map((x) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center"><span class="grow">${K.icon(x.c)} Γράψε τα km · ${esc(x.c.name)} — <span class="muted">${x.d ? `τελευταία πριν ${x.days} μέρες` : 'δεν έχεις γράψει ακόμα'}</span></span>
+    ${stale.filter((x) => !rs.some((r) => r.car === x.c.id && r.kmLeft != null)).map((x) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center" data-nav="#/cars/${esc(x.c.id)}"><span class="grow">${K.icon(x.c)} Γράψε τα km · ${esc(x.c.name)} — <span class="muted">${x.d ? `τελευταία πριν ${x.days} μέρες` : 'δεν έχεις γράψει ακόμα'}</span></span>
       <span class="row" style="gap:4px;flex:none">${btn('odo', x.c.id, '+ km', 'Νέα km κοντέρ')}</span></div>`).join('')}</div>`;
 }
 function peopleCard() {
   const ps = PP.people().map((p) => ({ p, b: PP.balance(p.id) })).filter((x) => Math.abs(x.b) > 0.005);
   return `<div class="card row" data-go="#/people" style="cursor:pointer"><div class="dot">🤝</div><div class="grow">
     <div class="small muted">Χρωστούμενα με άλλους</div>
-    ${ps.length ? `<div class="small">${ps.map((x) => `${esc(x.p.name)} <b class="${x.b > 0 ? 'pos' : 'neg'}">${x.b > 0 ? 'μου χρωστάει ' : 'χρωστάω '}${eur(Math.abs(x.b))}</b>`).join('<br>')}</div>` : '<div class="small muted">Όλα εντάξει — πάτα για αδερφή, μαμά, φίλους…</div>'}
+    ${ps.length ? `<div class="small">${ps.map((x) => `<span data-nav="#/people/${esc(x.p.id)}">${esc(x.p.name)} <b class="${x.b > 0 ? 'pos' : 'neg'}">${x.b > 0 ? 'μου χρωστάει ' : 'χρωστάω '}${eur(Math.abs(x.b))}</b></span>`).join('<br>')}</div>` : '<div class="small muted">Όλα εντάξει — πάτα για αδερφή, μαμά, φίλους…</div>'}
     </div><div class="muted">›</div></div>`;
 }
 function lessonsCard(recv) {
@@ -221,8 +223,8 @@ function lessonsCard(recv) {
   const tl = LS.lessons({ from: t, to: t });
   return `<div class="card row" data-go="#/lessons" style="cursor:pointer"><div class="dot">📚</div><div class="grow">
     <div class="mid">${has ? `Μου χρωστάνε ${eur(owed)}` : 'Μαθήματα'}</div>
-    ${debt.length ? `<div class="small">${debt.map((x) => `${esc(LS.label(x.s))} <b class="neg">${eur(x.b)}</b>`).join(' · ')}</div>` : ''}
-    ${has ? `<div class="small muted">${tl.length ? `Σήμερα: ${tl.map((l) => esc(LS.label(LS.student(l.stu)))).join(', ')}` : 'Σήμερα κανένα μάθημα'}</div>` : ''}</div><div class="muted">›</div></div>`;
+    ${debt.length ? `<div class="small">${debt.map((x) => `<span data-nav="#/lessons/s/${esc(x.s.id)}" style="padding:2px 0">${esc(LS.label(x.s))} <b class="neg">${eur(x.b)}</b></span>`).join(' · ')}</div>` : ''}
+    ${has ? `<div class="small muted">${tl.length ? `Σήμερα: ${tl.map((l) => `<span data-nav="#/lessons/s/${esc(l.stu)}">${esc(LS.label(LS.student(l.stu)))}</span>`).join(', ')}` : 'Σήμερα κανένα μάθημα'}</div>` : ''}</div><div class="muted">›</div></div>`;
 }
 const INC = new Set(['Μισθός', 'Ιδιαίτερα', 'Πωλήσεις', 'Επιδόματα', 'Δώρο', 'Από οικογένεια', 'Ενοίκιο', 'Άλλο']);
 function isIncomeCat(c) { return INC.has(c); }

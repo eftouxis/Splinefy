@@ -2,6 +2,7 @@
 import { esc, eur, eur0, today, addDays, dShort, dFull, MONTHS, MSHORT, MONTHS_GEN, parseAmount, pad } from '../../util.js';
 import * as store from '../../store.js';
 import * as L from '../../lessons.js';
+import { lst } from '../../main.js';
 import { sheet, slotSheet, lessonSheet, fmtH, hoursTxt, DSHORT } from './ui.js';
 
 const back = (h = '#/lessons') => `<button class="btn sm ghost" data-back="${h}">‹</button>`;
@@ -205,8 +206,8 @@ export const statsView = {
       const cur = t.startsWith(r.m) && L.monthIdx(statY, t) === i;
       const py = prev?.m[i];
       return `<tr class="${cur ? 'cur' : ''}" style="${fut ? 'opacity:.6;font-style:italic' : ''}"><td>${MSHORT[Number(r.m.slice(5)) - 1]} ${r.m.slice(2, 4)}</td>
-        <td class="r">${r.les ? n0(r.les) : ''}</td><td class="r" style="${r.salEst ? 'font-style:italic;opacity:.7' : ''}">${r.sal ? n0(r.sal) : ''}</td>${anyExtra ? `<td class="r">${r.extra ? n0(r.extra) : ''}</td>` : ''}
-        <td class="r"><b>${r.total ? n0(r.total) : ''}</b></td><td class="r muted">${py ? n0(py) : ''}</td><td class="r">${r.recv ? n0(r.recv) : ''}</td></tr>`;
+        <td class="r">${r.les ? n0(r.les) : ''}</td><td class="r" style="${r.salEst ? 'font-style:italic;opacity:.7' : ''}" ${r.salGot ? lst({ q: '', month: r.m, cat: 'Μισθός', kind: 'Έσοδο', view: 'mine' }) : ''}>${r.sal ? n0(r.sal) : ''}</td>${anyExtra ? `<td class="r">${r.extra ? n0(r.extra) : ''}</td>` : ''}
+        <td class="r"><b>${r.total ? n0(r.total) : ''}</b></td><td class="r muted">${py ? n0(py) : ''}</td><td class="r" ${r.recv ? lst({ q: '', month: r.m, cat: 'Ιδιαίτερα', kind: 'Έσοδο', view: 'all' }) : ''}>${r.recv ? n0(r.recv) : ''}</td></tr>`;
     }).join('');
     const maxY = Math.max(...hist.map((h) => h.total), 1);
     return `<div class="top">${back()}<span class="grow"></span></div>

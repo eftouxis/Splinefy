@@ -38,8 +38,8 @@ export default {
       ${ps.map(({ p, b }) => row(`#/people/${esc(p.id)}`, esc(p.name.slice(0, 1)), p.name, p.plan ? `🎯 ${eur(p.plan.m)}/μήνα` : esc(p.note || ''), Math.abs(b) < 0.005 ? '✓' : eur(Math.abs(b)), b > 0.005 ? 'pos' : b < -0.005 ? 'neg' : 'muted', b > 0.005 ? 'μου χρωστάει' : b < -0.005 ? 'χρωστάω' : 'εντάξει')).join('')}
     </div>
     ${R || gs.length ? `<div class="row" style="margin:14px 2px 6px"><h2 class="grow" style="margin:0">Ξεχρέωμα & στόχοι</h2><a class="btn sm" href="#/goals">Όλα ›</a></div>
-      <div class="card">${R ? R.ps.map((s) => `<div class="small" style="margin:3px 0">${esc(s.p.name)}: μένουν <b>${eur(s.debt)}</b> → τέλος ${PL.mLabel(s.end)} · ${s.due > 0.004 ? `δόση μήνα <b>${eur(s.due)}</b> ακόμα` : '<span class="pos">δόση ✓</span>'}</div>`).join('') : ''}
-      ${gs.map((x) => `<div class="small" style="margin:3px 0">${esc(x.g.name)}: <b>${eur(x.saved)}</b> / ${eur(x.g.target)}</div>`).join('')}
+      <div class="card">${R ? R.ps.map((s) => `<div class="small" style="margin:3px 0" data-nav="#/people/${esc(s.p.id)}">${esc(s.p.name)}: μένουν <b>${eur(s.debt)}</b> → τέλος ${PL.mLabel(s.end)} · ${s.due > 0.004 ? `δόση μήνα <b>${eur(s.due)}</b> ακόμα` : '<span class="pos">δόση ✓</span>'}</div>`).join('') : ''}
+      ${gs.map((x) => `<div class="small" style="margin:3px 0" data-nav="#/goals">${esc(x.g.name)}: <b>${eur(x.saved)}</b> / ${eur(x.g.target)}</div>`).join('')}
       ${R ? `<div style="margin-top:6px;font-weight:700;color:${R.level === 'over' ? 'var(--red)' : R.level === 'warn' ? '#e0a030' : 'var(--teal)'}">${R.level === 'over' ? `⚠ Ξεπέρασες κατά ${eur(-R.free)}` : `Μπορείς να ξοδέψεις ακόμα ${eur(R.free)} αυτόν τον μήνα`}</div>` : ''}</div>` : ''}
 `;
   },
