@@ -169,8 +169,8 @@ export function medSheet(ui, m = null, preset = {}) {
   let phases = (v0.phases || [{ days: 2, h: 4 }]).map((p) => ({ ...p }));
   let times = (v0.times || ['09:00']).slice().sort(); let wd = (v0.wd || []).map(Number);
   let end = v0.until ? 'until' : v0.durN ? 'dur' : m || preset.name ? 'none' : 'dur';
-  const drawPh = () => phases.map((p, i) => `<div class="row" style="gap:6px;margin-bottom:6px"><input name="pd${i}" inputmode="decimal" value="${esc(String(p.days).replace('.', ','))}" style="width:70px"><span class="small">μέρες, κάθε</span>
-      <input name="ph${i}" inputmode="decimal" value="${esc(String(p.h).replace('.', ','))}" style="width:70px"><span class="small grow">ώρες</span>${phases.length > 1 ? `<button type="button" class="btn sm ghost" data-pdel="${i}" style="width:auto">✕</button>` : ''}</div>`).join('');
+  const drawPh = () => phases.map((p, i) => `<div class="row" style="gap:6px;margin-bottom:6px"><input name="pd${i}" inputmode="decimal" data-nocalc value="${esc(String(p.days).replace('.', ','))}" style="width:70px"><span class="small">μέρες, κάθε</span>
+      <input name="ph${i}" inputmode="decimal" data-nocalc value="${esc(String(p.h).replace('.', ','))}" style="width:70px"><span class="small grow">ώρες</span>${phases.length > 1 ? `<button type="button" class="btn sm ghost" data-pdel="${i}" style="width:auto">✕</button>` : ''}</div>`).join('');
   const drawT = () => times.map((t, i) => `<span class="row" style="gap:2px;display:inline-flex;margin:0 6px 6px 0"><input type="time" name="t${i}" value="${esc(t)}" style="width:auto">${times.length > 1 ? `<button type="button" class="btn sm ghost" data-tdel="${i}" style="width:auto;padding:4px 6px">✕</button>` : ''}</span>`).join('');
   const s = m ? M.status(m) : null;
   sheet(`<div class="mid">${m ? 'Φάρμακο' : 'Νέο φάρμακο'}</div>
