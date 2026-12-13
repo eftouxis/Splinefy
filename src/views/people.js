@@ -7,7 +7,7 @@ import { sheet } from './lessons/ui.js';
 import * as PL from '../plan.js';
 import { addMonths } from '../util.js';
 /** «Ο Νίκος» / «Η Μαρία»; with dative: «Του» / «Της» */
-const g = (p, dat) => { const m = /ς$/.test(p.name.trim()) && !/&/.test(p.name); return dat ? (/&/.test(p.name) ? 'Τους' : m ? 'Του' : 'Της') : (/&/.test(p.name) ? 'Οι ' + p.name : (m ? 'Ο ' : 'Η ') + p.name); };
+const g = (p, dat) => { const m = /ς$/.test(p.name.trim()) && !/&/.test(p.name); return dat ? (/&/.test(p.name) ? 'Τους' : m ? 'Του' : 'Της') : esc(/&/.test(p.name) ? 'Οι ' + p.name : (m ? 'Ο ' : 'Η ') + p.name); };   // HTML: το όνομα περνάει escaped
 function planHtml(p) {
   const b = P.balance(p.id); if (b > -0.005 && !p.plan) return '';
   const s = PL.status(p);

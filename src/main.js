@@ -182,11 +182,14 @@ export function syncBadge() {
   const s = syncState;
   if (s.busy && Date.now() - (s.since || 0) > 12000) return `<button class="sync sync-alert" data-syncbadge><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> ${s.msg ? String(s.msg).replace(/[<>&"]/g, '') : 'συγχρονισμός…'}</button>`;
   // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
-  if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()">🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
-  if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge onclick="window.__sync()" title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;
+  if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge data-syncnow>🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
+  if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge data-syncnow title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;
   return '<span data-syncbadge hidden></span>';
 }
 window.__sync = () => syncNow(true);
+// χωρίς onclick="…" μέσα στο HTML: η πολιτική ασφαλείας (CSP, index.html) δεν αφήνει να τρέξει κώδικας γραμμένος μέσα σε δεδομένα
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-syncnow]')) syncNow(true); });
+document.addEventListener('error', (e) => { if (e.target.matches?.('img[data-gone]')) e.target.remove(); }, true);   // εικόνα που δεν φορτώνει → φεύγει
 window.__ui = ui;
 
 function scheduleSync(ms = 4000) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
