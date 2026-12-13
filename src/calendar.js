@@ -85,6 +85,13 @@ export async function fetchRange(from, to) {
   })();
   try { await busy; } finally { busy = null; }
 }
+/** from..to από το Google χωρίς να μπουν στη λίστα της συσκευής (π.χ. το ιστορικό των τελευταίων μηνών για τα 💶 έξοδα) */
+export async function peek(from, to) {
+  if (!cals.length) await loadCals();
+  const ids = visible(true).map((c) => c.id); if (!ids.length) return [];
+  const j = await call('ev', null, { from, to, cals: ids.join(',') });
+  return (j.ev || []).map((e) => fromSrv(e, ids[e.c]));
+}
 /** κατάσταση γενεθλίων στο script: 'ok', 'noapi', 'auth' ή μήνυμα λάθους */
 export const bdState = () => LS.get('calx.bd', 'ok');
 export const forget = () => { got = {}; LS.set('calx.got', got); };
