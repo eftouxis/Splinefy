@@ -4,6 +4,7 @@ import { state, records } from '../store.js';
 import { movements, fx, VIEWS } from '../ledger.js';
 import * as ST from '../stats.js';
 import { ICON } from './common.js';
+import { lst } from '../main.js';
 import { kidFace } from '../health.js';
 import * as T from '../trips.js';
 import { sheet } from './lessons/ui.js';
@@ -55,6 +56,8 @@ function catMovs(from, to) {
   }
   return M;
 }
+/** Έσοδα / Έξοδα / Διαφορά: κάθε κουτί ανοίγει τις Κινήσεις του διαστήματος (μόνο έσοδα, μόνο έξοδα, όλες) */
+const kp = (o, kind) => lst({ q: '', ...o, ...(kind ? { kind } : {}), view: listView() });
 const short = (m) => `${MSHORT[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
 const k0 = (x) => eur(x).replace(' €', '');
 
@@ -100,11 +103,11 @@ const pages = {
     return `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">${selY}</div><button class="btn sm ghost" data-y="1" ${selY >= Number(t.slice(0, 4)) ? 'disabled' : ''}>▶</button></div>
     <div class="card">${bars(ms.map((m) => MSHORT[Number(m.slice(5)) - 1]), [...(noInc ? [] : [{ name: 'Έσοδα', cls: 's-inc', values: rows.map((r) => r.inc) }]), { name: 'Έξοδα', cls: 's-exp', values: rows.map((r) => r.exp) }], ms.map((m) => 'm:' + m))}</div>
     <div class="card"><table class="t st"><tr><th>Μήνας</th>${noInc ? '' : '<th class="r">Έσοδα</th>'}<th class="r">Έξοδα</th>${noInc ? '' : '<th class="r">Διαφορά</th>'}${inv ? '<th class="r">📈 Επενδ.</th>' : ''}${sav ? '<th class="r">🐷 Αποτ.</th>' : ''}<th></th></tr>
-      ${rows.slice().reverse().map((r) => `<tr data-k="m:${r.m}" class="click"><td>${MONTHS[Number(r.m.slice(5)) - 1]}</td>${noInc ? '' : `<td class="r pos">${k0(r.inc)}</td>`}<td class="r">${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}${inv ? `<td class="r muted">${r.inv ? k0(r.inv) : ''}</td>` : ''}${sav ? `<td class="r muted">${r.sav ? k0(r.sav) : ''}</td>` : ''}<td class="muted">›</td></tr>`).join('')}
-      <tr class="tot"><td>Σύνολο</td>${noInc ? '' : `<td class="r">${k0(tot.inc)}</td>`}<td class="r">${k0(tot.exp)}</td>${noInc ? '' : `<td class="r">${k0(tot.inc - tot.exp)}</td>`}${inv ? `<td class="r">${k0(tot.inv)}</td>` : ''}${sav ? `<td class="r">${k0(tot.sav)}</td>` : ''}<td></td></tr>
+      ${rows.slice().reverse().map((r) => `<tr data-k="m:${r.m}" class="click"><td>${MONTHS[Number(r.m.slice(5)) - 1]}</td>${noInc ? '' : `<td class="r pos" ${kp({ month: r.m }, 'Έσοδο')}>${k0(r.inc)}</td>`}<td class="r" ${kp({ month: r.m }, 'Έξοδο')}>${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}${inv ? `<td class="r muted">${r.inv ? k0(r.inv) : ''}</td>` : ''}${sav ? `<td class="r muted">${r.sav ? k0(r.sav) : ''}</td>` : ''}<td class="muted">›</td></tr>`).join('')}
+      <tr class="tot click" data-k="y:${selY}"><td>Σύνολο</td>${noInc ? '' : `<td class="r" ${kp({ year: selY }, 'Έσοδο')}>${k0(tot.inc)}</td>`}<td class="r" ${kp({ year: selY }, 'Έξοδο')}>${k0(tot.exp)}</td>${noInc ? '' : `<td class="r">${k0(tot.inc - tot.exp)}</td>`}${inv ? `<td class="r">${k0(tot.inv)}</td>` : ''}${sav ? `<td class="r">${k0(tot.sav)}</td>` : ''}<td></td></tr>
       <tr><td>Μ.Ο. μήνα</td>${noInc ? '' : `<td class="r">${k0(tot.inc / ms.length)}</td>`}<td class="r">${k0(tot.exp / ms.length)}</td>${noInc ? '' : `<td class="r">${k0((tot.inc - tot.exp) / ms.length)}</td>`}${inv ? '<td></td>' : ''}${sav ? '<td></td>' : ''}<td></td></tr>
       <tr class="muted"><td>Πέρσι (όλο)</td>${noInc ? '' : `<td class="r">${k0(ly.inc)}</td>`}<td class="r">${k0(ly.exp)}</td>${noInc ? '' : `<td class="r">${k0(ly.inc - ly.exp)}</td>`}${inv ? '<td></td>' : ''}${sav ? '<td></td>' : ''}<td></td></tr></table>
-      <div class="small muted" style="margin-top:6px">σε € · πάτα έναν μήνα για ανάλυση</div></div>`;
+      <div class="small muted" style="margin-top:6px">σε € · πάτα έναν μήνα για ανάλυση, ή ένα ποσό για τις κινήσεις του</div></div>`;
   },
   month([m]) {
     const s = ST.month(view, m); const ly = ST.month(view, addMonths(`${m}-01`, -12).slice(0, 7));
@@ -114,9 +117,9 @@ const pages = {
     const avgMap = new Map([...avg.cats].map(([c, v]) => [c, v / 12]));
     return `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-back>‹</button><div class="grow mid">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</div>
       <button class="btn sm" data-listm="${m}">Κινήσεις ›</button></div>
-    <div class="grid3"><div class="card kpi"><div class="label">Έσοδα</div><div class="mid pos">${eur(s.inc)}</div></div>
-      <div class="card kpi"><div class="label">Έξοδα</div><div class="mid">${eur(s.exp)}</div></div>
-      <div class="card kpi"><div class="label">Διαφορά</div><div class="mid ${s.inc - s.exp < 0 ? 'neg' : 'pos'}">${eur(s.inc - s.exp)}</div></div></div>
+    <div class="grid3"><div class="card kpi" ${kp({ month: m }, 'Έσοδο')}><div class="label">Έσοδα</div><div class="mid pos">${eur(s.inc)}</div></div>
+      <div class="card kpi" ${kp({ month: m }, 'Έξοδο')}><div class="label">Έξοδα</div><div class="mid">${eur(s.exp)}</div></div>
+      <div class="card kpi" ${kp({ month: m })}><div class="label">Διαφορά</div><div class="mid ${s.inc - s.exp < 0 ? 'neg' : 'pos'}">${eur(s.inc - s.exp)}</div></div></div>
     <div class="small muted" style="margin:0 4px 8px">Ίδιος μήνας πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)} · Μ.Ο. 12 μηνών: έξοδα ${eur(avg.exp / 12)}</div>
     <h2>Έξοδα ανά κατηγορία <span class="small muted">(▲▼ σε σχέση με τον Μ.Ο. 12 μηνών)</span></h2>
     <div class="card">${catBars(cats, avgMap, 'Μ.Ο. 12 μηνών') || '<span class="muted">—</span>'}</div>
@@ -135,11 +138,11 @@ const pages = {
     const cur = rows[rows.length - 1], prev = rows[rows.length - 2];
     const prevSame = prev ? ST.dayRange(view, ST.syStart(Y - 1), (() => { const d = new Date(t + 'T12:00'); d.setFullYear(d.getFullYear() - 1); return d.toISOString().slice(0, 10); })()) : null;
     return `<div class="card"><div class="row"><b class="grow">Φέτος ${ST.syLabel(Y)}</b><span class="small muted">${fmtD(ST.syStart(Y))} – σήμερα</span></div>
-      <div class="grid3 center" style="margin-top:8px">${noInc ? '' : `<div><div class="small muted">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div></div>`}<div><div class="small muted">Έξοδα</div><div class="mid">${eur(cur.exp)}</div></div>${noInc ? '' : `<div><div class="small muted">Διαφορά</div><div class="mid ${cur.inc - cur.exp < 0 ? 'neg' : 'pos'}">${eur(cur.inc - cur.exp)}</div></div>`}</div>
+      <div class="grid3 center" style="margin-top:8px">${noInc ? '' : `<div ${kp({ from: ST.syStart(Y), to: t }, 'Έσοδο')}><div class="small muted tap-h">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div></div>`}<div ${kp({ from: ST.syStart(Y), to: t }, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid">${eur(cur.exp)}</div></div>${noInc ? '' : `<div ${kp({ from: ST.syStart(Y), to: t })}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.inc - cur.exp < 0 ? 'neg' : 'pos'}">${eur(cur.inc - cur.exp)}</div></div>`}</div>
       ${prevSame ? `<div class="small muted center" style="margin-top:6px">Ίδιο διάστημα πέρσι (${ST.syLabel(Y - 1)}): ${noInc ? '' : `έσοδα ${eur(prevSame.inc)} · `}έξοδα ${eur(prevSame.exp)}${noInc ? '' : ` · διαφορά ${eur(prevSame.inc - prevSame.exp)}`}</div>` : ''}</div>
     <div class="card">${bars(ys.map((y) => ST.syLabel(y).slice(2)), [...(noInc ? [] : [{ name: 'Έσοδα', cls: 's-inc', values: rows.map((r) => r.inc) }]), { name: 'Έξοδα', cls: 's-exp', values: rows.map((r) => r.exp) }], ys.map((y) => 'sy:' + y))}</div>
     <div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Χρονιά</th>${noInc ? '' : '<th class="r">Έσοδα</th>'}<th class="r">Έξοδα</th>${noInc ? '' : '<th class="r">Διαφορά</th>'}<th class="r">/μήνα</th><th></th></tr>
-      ${rows.slice().reverse().map((r) => `<tr data-k="sy:${r.y}" class="click"><td><b>${ST.syLabel(r.y)}</b></td>${noInc ? '' : `<td class="r pos">${k0(r.inc)}</td>`}<td class="r">${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}<td class="r muted">${k0(r.exp / months(r.y))}</td><td class="muted">›</td></tr>`).join('')}</table>
+      ${rows.slice().reverse().map((r) => `<tr data-k="sy:${r.y}" class="click"><td><b>${ST.syLabel(r.y)}</b></td>${noInc ? '' : `<td class="r pos" ${kp({ from: ST.syStart(r.y), to: ST.syEnd(r.y) }, 'Έσοδο')}>${k0(r.inc)}</td>`}<td class="r" ${kp({ from: ST.syStart(r.y), to: ST.syEnd(r.y) }, 'Έξοδο')}>${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}<td class="r muted">${k0(r.exp / months(r.y))}</td><td class="muted">›</td></tr>`).join('')}</table>
       <div class="small muted" style="margin-top:6px">σε € · σχολική χρονιά = από ${fmtD(ST.syStart(Y)).slice(0, 5)} ως ${fmtD(ST.syEnd(Y)).slice(0, 5)} (αλλάζει από «Ημερομηνίες») · πάτα μια χρονιά για ανάλυση</div></div>`;
   },
   syear([y]) {
@@ -151,9 +154,9 @@ const pages = {
     const inc = [...s.icats.entries()].filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]);
     return `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-back>‹</button><div class="grow mid">Σχολική χρονιά ${ST.syLabel(y)}</div></div>
     <div class="small muted" style="margin:-4px 4px 8px">${fmtD(s0)} – ${fmtD(ST.syEnd(y))}${e0 === t && ST.syEnd(y) > t ? ' (ως σήμερα)' : ''}</div>
-    <div class="grid3"><div class="card kpi"><div class="label">Έσοδα</div><div class="mid pos">${eur(s.inc)}</div><div class="small muted">πέρσι ${eur(ly.inc)}</div></div>
-      <div class="card kpi"><div class="label">Έξοδα</div><div class="mid">${eur(s.exp)}</div><div class="small muted">πέρσι ${eur(ly.exp)}</div></div>
-      <div class="card kpi"><div class="label">Διαφορά</div><div class="mid ${s.inc - s.exp < 0 ? 'neg' : 'pos'}">${eur(s.inc - s.exp)}</div><div class="small muted">πέρσι ${eur(ly.inc - ly.exp)}</div></div></div>
+    <div class="grid3"><div class="card kpi" ${kp({ from: s0, to: e0 }, 'Έσοδο')}><div class="label">Έσοδα</div><div class="mid pos">${eur(s.inc)}</div><div class="small muted">πέρσι ${eur(ly.inc)}</div></div>
+      <div class="card kpi" ${kp({ from: s0, to: e0 }, 'Έξοδο')}><div class="label">Έξοδα</div><div class="mid">${eur(s.exp)}</div><div class="small muted">πέρσι ${eur(ly.exp)}</div></div>
+      <div class="card kpi" ${kp({ from: s0, to: e0 })}><div class="label">Διαφορά</div><div class="mid ${s.inc - s.exp < 0 ? 'neg' : 'pos'}">${eur(s.inc - s.exp)}</div><div class="small muted">πέρσι ${eur(ly.inc - ly.exp)}</div></div></div>
     <div class="card">${bars(ms.map((m) => MSHORT[Number(m.slice(5)) - 1]), [{ name: 'Έσοδα', cls: 's-inc', values: mv.map((x) => x.inc) }, { name: 'Έξοδα', cls: 's-exp', values: mv.map((x) => x.exp) }], ms.map((m) => 'm:' + m), 150)}</div>
     <h2>Έξοδα ανά κατηγορία <span class="small muted">(▲▼ σε σχέση με ${ST.syLabel(y - 1)})</span></h2>
     <div class="card">${catBars(cats, ly.cats, ST.syLabel(y - 1)) || '—'}</div>
@@ -166,8 +169,8 @@ const pages = {
     const noInc = view === 'Παιδί' || (view === 'Κοινά' && !ST.year(view, selY ?? Number(today().slice(0, 4))).inc);
     return `<div class="card">${bars(ys.map((y) => String(y).slice(2)), [...(noInc ? [] : [{ name: 'Έσοδα', cls: 's-inc', values: rows.map((r) => r.inc) }]), { name: 'Έξοδα', cls: 's-exp', values: rows.map((r) => r.exp) }], ys.map((y) => 'y:' + y))}</div>
     <div class="card"><table class="t st"><tr><th>Έτος</th>${noInc ? '' : '<th class="r">Έσοδα</th>'}<th class="r">Έξοδα</th>${noInc ? '' : '<th class="r">Διαφορά</th>'}<th class="r">Έξοδα/μήνα</th><th></th></tr>
-      ${rows.slice().reverse().map((r) => { const nm = r.y === Y ? Number(t.slice(5, 7)) : 12; return `<tr data-k="y:${r.y}" class="click"><td><b>${r.y}</b></td>${noInc ? '' : `<td class="r pos">${k0(r.inc)}</td>`}<td class="r">${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}<td class="r muted">${k0(r.exp / nm)}</td><td class="muted">›</td></tr>`; }).join('')}</table>
-      <div class="small muted" style="margin-top:6px">σε € · πάτα μια χρονιά για ανάλυση</div></div>`;
+      ${rows.slice().reverse().map((r) => { const nm = r.y === Y ? Number(t.slice(5, 7)) : 12; return `<tr data-k="y:${r.y}" class="click"><td><b>${r.y}</b></td>${noInc ? '' : `<td class="r pos" ${kp({ year: r.y }, 'Έσοδο')}>${k0(r.inc)}</td>`}<td class="r" ${kp({ year: r.y }, 'Έξοδο')}>${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}<td class="r muted">${k0(r.exp / nm)}</td><td class="muted">›</td></tr>`; }).join('')}</table>
+      <div class="small muted" style="margin-top:6px">σε € · πάτα μια χρονιά για ανάλυση, ή ένα ποσό για τις κινήσεις της</div></div>`;
   },
   year([y]) {
     y = Number(y); const t = today();
@@ -176,9 +179,9 @@ const pages = {
     const cats = [...s.cats.entries()].filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]);
     const inc = [...s.icats.entries()].filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]);
     return `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-back>‹</button><div class="grow mid">${y}</div></div>
-    <div class="grid3"><div class="card kpi"><div class="label">Έσοδα</div><div class="mid pos">${eur(s.inc)}</div><div class="small muted">πέρσι ${eur(ly.inc)}</div></div>
-      <div class="card kpi"><div class="label">Έξοδα</div><div class="mid">${eur(s.exp)}</div><div class="small muted">πέρσι ${eur(ly.exp)}</div></div>
-      <div class="card kpi"><div class="label">Διαφορά</div><div class="mid ${s.inc - s.exp < 0 ? 'neg' : 'pos'}">${eur(s.inc - s.exp)}</div></div></div>
+    <div class="grid3"><div class="card kpi" ${kp({ year: y }, 'Έσοδο')}><div class="label">Έσοδα</div><div class="mid pos">${eur(s.inc)}</div><div class="small muted">πέρσι ${eur(ly.inc)}</div></div>
+      <div class="card kpi" ${kp({ year: y }, 'Έξοδο')}><div class="label">Έξοδα</div><div class="mid">${eur(s.exp)}</div><div class="small muted">πέρσι ${eur(ly.exp)}</div></div>
+      <div class="card kpi" ${kp({ year: y })}><div class="label">Διαφορά</div><div class="mid ${s.inc - s.exp < 0 ? 'neg' : 'pos'}">${eur(s.inc - s.exp)}</div></div></div>
     <div class="card">${bars(ms.map((m) => MSHORT[Number(m.slice(5)) - 1]), [{ name: 'Έσοδα', cls: 's-inc', values: ms.map((m) => ST.month(view, m).inc) }, { name: 'Έξοδα', cls: 's-exp', values: ms.map((m) => ST.month(view, m).exp) }], ms.map((m) => 'm:' + m), 150)}</div>
     <h2>Έξοδα ανά κατηγορία <span class="small muted">(▲▼ σε σχέση με το ${y - 1})</span></h2>
     <div class="card">${catBars(cats, ly.cats, String(y - 1)) || '—'}</div>
@@ -196,8 +199,8 @@ const pages = {
     }).join('');
     const exp = list(cur.cats, 'Έξοδο', prev.cats), inc = list(cur.icats, 'Έσοδο', prev.icats);
     return `${rangeBar(from, to)}
-    <div class="grid2"><div class="card kpi"><div class="label">Έξοδα</div><div class="mid">${eur(cur.exp)}</div><div class="small muted">ίδιο διάστημα πέρσι ${eur(prev.exp)}</div></div>
-      <div class="card kpi"><div class="label">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div><div class="small muted">ίδιο διάστημα πέρσι ${eur(prev.inc)}</div></div></div>
+    <div class="grid2"><div class="card kpi" ${kp({ from, to }, 'Έξοδο')}><div class="label">Έξοδα</div><div class="mid">${eur(cur.exp)}</div><div class="small muted">ίδιο διάστημα πέρσι ${eur(prev.exp)}</div></div>
+      <div class="card kpi" ${kp({ from, to }, 'Έσοδο')}><div class="label">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div><div class="small muted">ίδιο διάστημα πέρσι ${eur(prev.inc)}</div></div></div>
     <h2>Έξοδα</h2><div class="list">${exp || '<div class="item muted">—</div>'}</div>
     ${inc ? `<h2>Έσοδα</h2><div class="list">${inc}</div>` : ''}`;
   },
@@ -215,9 +218,9 @@ const pages = {
     return `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-back>‹</button><div class="grow mid">${ICON[c] || ''} ${esc(c)}</div>
       <button class="btn sm" data-catlist="${esc(kind)}|${esc(c)}">Κινήσεις ›</button></div>
     ${rangeBar(from, to)}
-    <div class="grid3"><div class="card kpi"><div class="label">Σύνολο</div><div class="mid">${eur(tot)}</div><div class="small muted">${g?.n || 0} κινήσεις</div></div>
+    <div class="grid3"><div class="card kpi" ${lst({ q: '', from, to, cat: c, kind, view: listView() })}><div class="label">Σύνολο</div><div class="mid">${eur(tot)}</div><div class="small muted">${g?.n || 0} κινήσεις</div></div>
       <div class="card kpi"><div class="label">Μ.Ο. μήνα</div><div class="mid">${eur(tot / nm)}</div></div>
-      <div class="card kpi"><div class="label">Ίδιο διάστημα πέρσι</div><div class="mid">${eur(prev)}</div>${prev ? `<div class="small ${(tot > prev) === (kind === 'Έξοδο') ? 'neg' : 'pos'}">${tot > prev ? '▲' : '▼'} ${Math.round(Math.abs(tot - prev) / prev * 100)}%</div>` : ''}</div></div>
+      <div class="card kpi" ${lst({ q: '', from: minusYear(from), to: minusYear(to), cat: c, kind, view: listView() })}><div class="label">Ίδιο διάστημα πέρσι</div><div class="mid">${eur(prev)}</div>${prev ? `<div class="small ${(tot > prev) === (kind === 'Έξοδο') ? 'neg' : 'pos'}">${tot > prev ? '▲' : '▼'} ${Math.round(Math.abs(tot - prev) / prev * 100)}%</div>` : ''}</div></div>
     ${ms.length > 1 ? `<div class="card">${bars(ms.map(short), [{ name: c, cls: kind === 'Έσοδο' ? 's-inc' : 's-exp', values: mv }], ms.map((m) => 'cm:' + m), 150)}<div class="small muted">πάτα έναν μήνα για τις κινήσεις του</div></div>` : ''}
     <h2>Πού πήγαν</h2>
     <div class="list">${tops.map((x) => `<div class="item click" data-q="${esc(x.d)}"><div class="grow"><div class="t">${esc(x.d)}</div><div class="s">${x.n} ${x.n === 1 ? 'φορά' : 'φορές'} · τελευταία ${dFull(x.last)}</div></div><div class="amt">${eur(x.a)}</div></div>`).join('') || '<div class="item muted">—</div>'}</div>

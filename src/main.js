@@ -277,3 +277,14 @@ start();
 
 // Κινήσεις από το μενού / «Όλες οι κινήσεις»: καθαρή σελίδα (χωρίς την παλιά αναζήτηση). Το «‹ πίσω» από μια κίνηση την κρατάει.
 document.addEventListener('click', (e) => { if (e.target.closest?.('a[href="#/list"]')) window.__listSet?.({ q: '', clear: 1 }); }, true);
+// Πατήσιμες πληροφορίες σε όλη την εφαρμογή: data-nav="#/…" ανοίγει τη σελίδα, data-lst='{…}' ανοίγει τις Κινήσεις με φίλτρο.
+// Πριν από τους χειριστές των καρτών (capture), ώστε μια γραμμή μέσα σε κάρτα να πηγαίνει στο δικό της σημείο· κουμπιά μέσα στη γραμμή κρατάνε τη δική τους δουλειά.
+document.addEventListener('click', (e) => {
+  const el = e.target.closest?.('[data-nav],[data-lst]'); if (!el) return;
+  const inner = e.target.closest('button, a, input, select, textarea, label'); if (inner && inner !== el && el.contains(inner)) return;
+  e.stopPropagation(); e.preventDefault();
+  document.querySelectorAll('.sheet-bg').forEach((s) => { if (s.contains(el)) (s._close || (() => s.remove()))(); });
+  if (el.dataset.lst) { try { window.__listSet?.(JSON.parse(el.dataset.lst)); } catch (_) { return; } ui.go('#/list'); } else ui.go(el.dataset.nav);
+}, true);
+/** attribute for a tappable number/row that opens Κινήσεις filtered: lst({ from, to, kind, cat, view, year, month, q }) */
+export const lst = (o) => `data-lst='${JSON.stringify(o).replace(/&/g, '&amp;').replace(/'/g, '&#39;')}'`;

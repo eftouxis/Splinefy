@@ -59,14 +59,14 @@ const TAB = {
     const inc = P.events().filter((e) => e.kind === 'Περιστατικό').slice(0, 5);
     const qc = P.quick(12);
     return `<div class="card"><div class="row"><b class="grow">Στοιχεία</b><button class="btn sm ghost" data-prof style="width:auto">✎</button></div>
-      <table class="t" style="font-size:13.5px;margin-top:4px">${rows.map(([k, v]) => `<tr><td class="muted">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>
-      ${last ? `<div class="small muted" style="margin-top:6px">Τελευταία καταχώριση: ${dFull(last.d)} · ${esc(last.title)}</div>` : ''}</div>
+      <table class="t" style="font-size:13.5px;margin-top:4px">${rows.map(([k, v]) => `<tr ${k === 'Βάρος' ? 'class="click" data-nav="#/pet/weight"' : ''}><td class="muted">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>
+      ${last ? `<div class="small muted click" style="margin-top:6px" data-ev="${esc(last.id)}">Τελευταία καταχώριση: ${dFull(last.d)} · ${esc(last.title)}</div>` : ''}</div>
     ${sc.length ? `<div class="card"><div class="row"><b class="grow">Τι εκκρεμεί</b>${late ? `<span class="h-pill h-red">${late}</span>` : ''}<button class="btn sm ghost" data-sched style="width:auto">✎</button></div>${schedRows(sc)}
       <div class="small muted" style="margin-top:8px">Υπολογίζεται από την τελευταία καταγραφή στο βιβλιάριο. Αν κάτι έγινε και δεν γράφτηκε, πρόσθεσέ το με «+ Νέο».</div></div>`
       : `<div class="card"><b>Τι εκκρεμεί</b><div class="small muted" style="margin:6px 0">Φτιάξε το πρόγραμμα φροντίδας (εμβόλια, αποπαρασίτωση, ζύγισμα…) για να βλέπεις τι λήγει.</div><button class="btn sm" data-sched style="width:auto">Πρόγραμμα φροντίδας</button></div>`}
-    ${ch.length ? `<div class="card"><div class="row"><b class="grow">Από τις Εργασίες</b><a class="h-lnk" href="#/chores">όλες ›</a></div>${ch.map((c) => `<div class="row small" style="margin-top:7px"><span class="h-dot ${c.due < today() ? 'late' : c.due <= today() ? 'due' : 'fut'}"></span><span class="grow">${esc(c.name)}</span><span class="${c.due < today() ? 'red' : 'muted'}">${dFull(c.due)}</span></div>`).join('')}
+    ${ch.length ? `<div class="card"><div class="row"><b class="grow">Από τις Εργασίες</b><a class="h-lnk" href="#/chores">όλες ›</a></div>${ch.map((c) => `<div class="row small" style="margin-top:7px" data-nav="#/chores"><span class="h-dot ${c.due < today() ? 'late' : c.due <= today() ? 'due' : 'fut'}"></span><span class="grow">${esc(c.name)}</span><span class="${c.due < today() ? 'red' : 'muted'}">${dFull(c.due)}</span></div>`).join('')}
       <div class="small muted" style="margin-top:6px">Εργασίες με ομάδα «${esc(P.name())}» — από εκεί έρχονται και οι ειδοποιήσεις.</div></div>` : ''}
-    ${inc.length ? `<div class="card"><b>Περιστατικά</b>${inc.map((e) => `<div class="small" style="margin-top:7px"><b>${dFull(e.d)}</b> · ${esc(e.title)}</div>`).join('')}</div>` : ''}
+    ${inc.length ? `<div class="card"><b>Περιστατικά</b>${inc.map((e) => `<div class="small click" style="margin-top:7px" data-ev="${esc(e.id)}"><b>${dFull(e.d)}</b> · ${esc(e.title)}</div>`).join('')}</div>` : ''}
     ${qc.length ? `<div class="card"><b>Γρήγορη αναζήτηση</b><div class="chips" style="margin-top:8px">${qc.map((c) => `<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''}`;
   },
   hist() {
@@ -84,7 +84,7 @@ const TAB = {
     const w = P.weights(), notes = P.events().filter((e) => /κιλ|βαρο/.test(P.norm(e.text)) && e.w == null);
     return `<div class="card"><b>Βάρος (kg)</b>${weightChart() || `<div class="small muted" style="margin-top:6px">${w.length ? 'Με 2 ή περισσότερες μετρήσεις εμφανίζεται διάγραμμα.' : 'Καμία μέτρηση ακόμα.'}</div>`}
       ${w.length ? `<table class="t" style="font-size:13.5px;margin-top:6px"><tr><th>Ημ/νία</th><th>Ηλικία</th><th class="r">kg</th></tr>${[...w].reverse().map((x) => `<tr><td>${dFull(x.d)}</td><td class="muted">${P.ageTxt(x.d)}</td><td class="r"><b>${dec(x.w)}</b></td></tr>`).join('')}</table>` : ''}</div>
-      ${notes.length ? `<div class="card"><b>Τι είπε ο κτηνίατρος</b>${notes.map((e) => `<div class="small" style="margin-top:7px"><b>${dFull(e.d)}</b> · ${hl(e.text)}</div>`).join('')}</div>` : ''}`;
+      ${notes.length ? `<div class="card"><b>Τι είπε ο κτηνίατρος</b>${notes.map((e) => `<div class="small click" style="margin-top:7px" data-ev="${esc(e.id)}"><b>${dFull(e.d)}</b> · ${hl(e.text)}</div>`).join('')}</div>` : ''}`;
   },
   meds() {
     const m = P.meds(); const rx = MD.all().filter((x) => (x.who || '').trim() === P.name()); const on = rx.filter((x) => !MD.status(x).over), off = rx.filter((x) => MD.status(x).over);

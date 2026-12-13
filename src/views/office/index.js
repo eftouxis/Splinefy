@@ -175,7 +175,7 @@ const list = {
     <input type="search" name="q" placeholder="🔍 Πελάτης, υπηρεσία, έξοδο…" value="${esc(listQ)}" style="margin-bottom:10px">
     ${n ? '' : `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-mm="${esc(nav(-1))}">◀</button><div class="grow center mid">${isY ? y : `${MONTHS[mo - 1]} ${y}`}</div><button class="btn sm ghost" data-mm="${esc(nav(1))}">▶</button></div>`}
     ${flt && !n ? `<div class="note row" style="margin-bottom:8px"><span class="grow">${esc(O.FILTER_LABEL(flt))}</span><button class="btn sm ghost" data-mm="${esc(m)}">✕</button></div>` : ''}
-    <div class="card grid3 center" style="padding:10px 6px;margin-bottom:8px"><div><div class="small muted">Έσοδα</div><b class="pos">${eur(si)}</b></div><div><div class="small muted">Έξοδα</div><b class="neg">${eur(se)}</b></div><div><div class="small muted">Διαφορά</div><b class="${si - se < 0 ? 'neg' : 'pos'}">${eur(si - se)}</b></div></div>
+    <div class="card grid3 center" style="padding:10px 6px;margin-bottom:8px"><div ${n ? '' : `class="click" data-mm="${esc(m)}/in"`}><div class="small muted">Έσοδα</div><b class="pos">${eur(si)}</b></div><div ${n ? '' : `class="click" data-mm="${esc(m)}/ex"`}><div class="small muted">Έξοδα</div><b class="neg">${eur(se)}</b></div><div ${n ? '' : `class="click" data-mm="${esc(m)}"`}><div class="small muted">Διαφορά</div><b class="${si - se < 0 ? 'neg' : 'pos'}">${eur(si - se)}</b></div></div>
     <div class="list">${html || '<div class="item muted">Καμία κίνηση</div>'}</div>`;
   },
   mount(root, p, ui) {
