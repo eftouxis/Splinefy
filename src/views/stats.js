@@ -4,6 +4,7 @@ import { state, records } from '../store.js';
 import { movements, fx, VIEWS } from '../ledger.js';
 import * as ST from '../stats.js';
 import { ICON } from './common.js';
+import { kidFace } from '../health.js';
 import * as T from '../trips.js';
 import { sheet } from './lessons/ui.js';
 import * as store from '../store.js';
@@ -238,7 +239,7 @@ export default {
     if (!TABS.some(([k]) => k === tab)) tab = 'months';
     const body = sub === 'c' ? pages.cat([arg]) : sub === 'm' ? pages.month([arg]) : sub === 'y' ? pages.year([arg]) : sub === 'sy' ? pages.syear([arg]) : pages[tab]();
     return `<div class="chips" style="margin-bottom:8px">${views.map((v) => `<button class="chip ${v === view ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
-    ${view === 'Παιδί' ? '<a class="card row" href="#/kid" style="text-decoration:none;color:inherit"><span class="grow"><b>👶 Πορτοφόλι Παιδιού</b><div class="small muted">υπόλοιπο, ό,τι μπήκε και ξοδεύτηκε, μεταφορές</div></span><span class="muted">›</span></a>' : ''}
+    ${view === 'Παιδί' ? `<a class="card row" href="#/kid" style="text-decoration:none;color:inherit"><span class="grow"><b>${kidFace('Παιδί')} Τα λεφτά του Παιδιού</b><div class="small muted">υπόλοιπο, ό,τι μπήκε και ξοδεύτηκε, μεταφορές</div></span><span class="muted">›</span></a>` : ''}
     ${sub === 'c' ? '' : `<div class="tabs">${TABS.map(([k, l]) => `<button class="${k === tab && sub !== 'm' && sub !== 'y' && sub !== 'sy' ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`}
     ${body}`;
   },

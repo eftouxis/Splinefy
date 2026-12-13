@@ -127,6 +127,15 @@ let curId = null;
 try { curId = localStorage.getItem('health.child'); } catch {}
 export function cur() { const ps = profiles(); return ps.some((p) => p.id === curId) ? curId : ps[0]?.id || FIRST; }
 export function setCur(id) { curId = id; try { localStorage.setItem('health.child', id); } catch {} }
+/** φατσούλα ανάλογα με την ηλικία (από τη γέννηση στα Στοιχεία) και, από το όνομα, αγόρι/κορίτσι: 👶 έως 2 ετών → 👦/👧 → 🧑 από 13 */
+export function face(p) {
+  const n = norm(firstName(p)); const girl = !/σ$/.test(n) && /[αηω]$/.test(n), boy = /σ$/.test(n);
+  if (p?.adult) return p.emo || (girl ? '👩' : '👨');
+  if (!p?.birth) return '🧒';
+  const y = (Date.now() - parseISO(p.birth)) / (365.25 * 864e5);
+  return y < 2 ? '👶' : y < 13 ? (girl ? '👧' : boy ? '👦' : '🧒') : '🧑';
+}
+export const kidFace = (first) => { const p = profiles().find((x) => !x.adult && firstName(x) === first); return p ? face(p) : '🧒'; };
 export const firstName = (p) => String(p?.name || '').trim().split(/\s+/)[0] || '';
 const mine = (type, c = cur()) => store.records(type, SPS()).filter((r) => childOf(r) === c);
 /** πού γράφονται οι εγγραφές του (κοινός χώρος για τα παιδιά, προσωπικός για «Εγώ») */

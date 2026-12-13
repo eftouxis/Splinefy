@@ -5,6 +5,7 @@ import * as C from '../chores.js';
 import { hasOffice } from '../office.js';
 import { healthBadge, healthTitle } from './health.js';
 import { petTitle, petBadge } from './pet.js';
+import { kidFace } from '../health.js';
 
 const tile = (href, ic, t, s, badge = '', tone = '') => `<a class="card" href="${href}" style="display:block;margin:0;padding:16px;text-decoration:none;color:inherit;${tone ? `border-left:4px solid ${tone}` : ''}">
   <div style="font-size:30px;line-height:1">${ic}</div><div style="font-weight:700;font-size:17px;margin-top:10px">${t}</div>
@@ -23,7 +24,7 @@ export default {
       ${tile('#/pet', '🐕', esc(petTitle()), 'Βιβλιάριο: εμβόλια, βάρος, περιστατικά', petBadge(), petBadge() ? '#e9a23b' : '')}
       ${tile('#/gym', '🏋️', 'Γυμναστική', 'Προπονήσεις, ρεκόρ, χρονόμετρο')}
       ${tile('#/food', '🥗', 'Διατροφή', 'Πρόγραμμα εβδομάδας, βάρος')}
-      ${me === 'Α' ? tile('#/kid', '👶', 'Παιδί', 'Πορτοφόλι Παιδιού') : ''}
+      ${me === 'Α' ? tile('#/kid', kidFace('Παιδί'), 'Παιδί · κουμπαράς', 'Τα λεφτά του') : ''}
       ${tile('#/books', '📚', 'Βιβλία', 'Διαβάζω, ακούω, θέλω — σημειώσεις')}
       ${tile('#/cars', '🚗', 'Οχήματα', 'Καύσιμα, χιλιόμετρα, service')}
       ${tile('#/trips', '✈️', 'Ταξίδια', 'Έξοδα ανά ταξίδι')}
