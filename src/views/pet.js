@@ -5,6 +5,8 @@ import * as store from '../store.js';
 import * as P from '../pet.js';
 import { sheet } from './lessons/ui.js';
 import { chart } from './health.js';
+import { medSheet, medCard, bindMeds } from './meds.js';
+import * as MD from '../meds.js';
 
 const TABS = [['sum', 'Σύνοψη'], ['hist', 'Ιστορικό'], ['vac', 'Εμβόλια'], ['weight', 'Βάρος'], ['meds', 'Φάρμακα'], ['inc', 'Περιστατικά'], ['care', 'Φροντίδα'], ['docs', 'Έγγραφα']];
 let q = '', kindF = '', TOK = [], ui;
@@ -85,8 +87,11 @@ const TAB = {
       ${notes.length ? `<div class="card"><b>Τι είπε ο κτηνίατρος</b>${notes.map((e) => `<div class="small" style="margin-top:7px"><b>${dFull(e.d)}</b> · ${hl(e.text)}</div>`).join('')}</div>` : ''}`;
   },
   meds() {
-    const m = P.meds();
-    return `<div class="card"><table class="t" style="font-size:13.5px"><tr><th>Ημ/νία</th><th>Φάρμακο</th><th>Για</th></tr>${m.map((x) => `<tr class="click" data-ev="${esc(x.e.id)}"><td>${hl(dFull(x.e.d))}</td><td><b>${hl(x.name)}</b></td><td class="small">${hl(x.e.title)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Κανένα</td></tr>'}</table></div>`;
+    const m = P.meds(); const rx = MD.all().filter((x) => (x.who || '').trim() === P.name()); const on = rx.filter((x) => !MD.status(x).over), off = rx.filter((x) => MD.status(x).over);
+    return `<button class="btn primary" data-newmed style="margin:0 0 10px">+ Φάρμακο με ώρες και υπενθύμιση</button>
+      ${on.length ? `<h2>Τώρα</h2><div class="list">${on.map((x) => medCard(x)).join('')}</div>` : ''}
+      ${off.length ? `<h2>Τελείωσαν</h2><div class="list">${off.slice(0, 20).map((x) => medCard(x)).join('')}</div>` : ''}
+      ${rx.length ? '<h2>Από τις επισκέψεις</h2>' : ''}<div class="card"><table class="t" style="font-size:13.5px"><tr><th>Ημ/νία</th><th>Φάρμακο</th><th>Για</th></tr>${m.map((x) => `<tr class="click" data-ev="${esc(x.e.id)}"><td>${hl(dFull(x.e.d))}</td><td><b>${hl(x.name)}</b></td><td class="small">${hl(x.e.title)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Κανένα</td></tr>'}</table></div>`;
   },
   inc() { return list(P.events().filter((e) => e.kind === 'Περιστατικό'), 'Κανένα περιστατικό'); },
   care() {
@@ -277,6 +282,8 @@ export default {
       bindBody(body);
       body.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.q; inp.dispatchEvent(new Event('input')); }));
       body.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => { kindF = b.dataset.kind; u.render(); }));
+      body.querySelector('[data-newmed]')?.addEventListener('click', () => medSheet(u, null, { who: P.name() }));
+      if (body.querySelector('[data-med]')) bindMeds(body, u);
     };
     bindAll();
   },

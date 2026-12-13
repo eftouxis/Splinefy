@@ -446,7 +446,7 @@ const TAB = {
       ${l.length ? '' : `<div class="card muted small">Φάρμακα με ώρες και υπενθύμιση για ${esc(H.firstName(H.profile()))}: «3 φορές την ημέρα για 10 μέρες», «κάθε 6 ώρες», «χωρίς τέλος». Πατάς ✓ όταν δίνεις τη δόση και μπαίνει και στο Ημερολόγιο.</div>`}
       ${on.length ? `<h2>Τώρα</h2><div class="list">${on.map((m) => medCard(m)).join('')}</div>` : ''}
       ${off.length ? `<h2>Τελείωσαν</h2><div class="list">${off.slice(0, 20).map((m) => medCard(m)).join('')}</div>` : ''}
-      <a class="small muted" href="#/meds" style="display:block;margin:10px 2px;color:var(--muted)">Όλα τα φάρμακα του σπιτιού (και της Νέδας) ›</a>`;
+      <a class="small muted" href="#/meds" style="display:block;margin:10px 2px;color:var(--muted)">Όλα τα φάρμακα του σπιτιού μαζί ›</a>`;
   },
   guides() {
     const gs = H.guides();
