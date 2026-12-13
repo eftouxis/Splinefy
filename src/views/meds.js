@@ -14,7 +14,7 @@ const child = () => kids()[0]?.first || null;
 const isKid = (w) => !!w && kids().some((k) => k.first === w);
 const disp = (w) => { const k = w && kids().find((x) => x.full === w.trim()); return k ? k.first : w || null; };   // first name only («Φίλιππος», not the surname)
 const pet = () => (P.hasData() ? P.name() : null);
-const ico = (who) => (who && who === pet() ? '🐕' : isKid(who) ? '👶' : '🧑');
+const ico = (who) => (who && who === pet() ? '🐕' : isKid(who) ? H.kidFace(who) : '🧑');
 const book = (who) => { if (who && who === pet()) return '#/pet'; const k = isKid(who) && kids().find((x) => x.first === who); if (k) { H.setCur(k.id); return '#/health'; } return null; };
 const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
 const people = () => [...new Set([...store.DEFAULT_SPACES.find((s) => s.id === 'shared').members, ...kids().map((k) => k.first), pet(), ...M.all().map((m) => disp(m.who))].filter(Boolean))];

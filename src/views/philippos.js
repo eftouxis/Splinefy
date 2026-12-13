@@ -2,6 +2,7 @@
 import { esc, eur, today, dShort, MSHORT } from '../util.js';
 import { movements, fx } from '../ledger.js';
 import { bindEdit, ICON } from './common.js';
+import * as H from '../health.js';
 
 let selY = 'all';
 export default {
@@ -14,9 +15,10 @@ export default {
     const bal = run;
     const yrs = [...new Set(all.map((x) => x.r.d.slice(0, 4)))].sort().reverse();
     const sel = selY === 'all' ? all : all.filter((x) => x.r.d.startsWith(selY));
-    const inn = sel.filter((x) => x.T > 0).reduce((s, x) => s + x.T, 0), out = sel.filter((x) => x.T < 0).reduce((s, x) => s - x.T, 0);
-    const by = (pos) => { const m = new Map(); for (const x of sel) if ((x.T > 0) === pos) { const c = x.r.kind === 'Μεταφορά' ? (pos ? 'Ανάληψη από λογαριασμό του' : 'Κατάθεση στον λογαριασμό του') : x.r.cat || '—'; m.set(c, (m.get(c) || 0) + Math.abs(x.T)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
-    const yRows = yrs.map((y) => { const l = all.filter((x) => x.r.d.startsWith(y)); const i = l.filter((x) => x.T > 0).reduce((s, x) => s + x.T, 0), o = l.filter((x) => x.T < 0).reduce((s, x) => s - x.T, 0); return `<tr class="click" data-y="${y}"><td>${y}</td><td class="r pos">${eur(i)}</td><td class="r">${eur(o)}</td><td class="r">${eur(l[l.length - 1].bal)}</td></tr>`; }).join('');
+    const own = sel.filter((x) => x.r.kind !== 'Μεταφορά');   // κατάθεση στον λογαριασμό του δεν είναι έξοδο: φαίνεται στο 🏦
+    const inn = own.filter((x) => x.T > 0).reduce((s, x) => s + x.T, 0), out = own.filter((x) => x.T < 0).reduce((s, x) => s - x.T, 0);
+    const by = (pos) => { const m = new Map(); for (const x of own) if ((x.T > 0) === pos) { const c = x.r.kind === 'Μεταφορά' ? (pos ? 'Ανάληψη από λογαριασμό του' : 'Κατάθεση στον λογαριασμό του') : x.r.cat || '—'; m.set(c, (m.get(c) || 0) + Math.abs(x.T)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    const yRows = yrs.map((y) => { const l = all.filter((x) => x.r.d.startsWith(y)), l2 = l.filter((x) => x.r.kind !== 'Μεταφορά'); const i = l2.filter((x) => x.T > 0).reduce((s, x) => s + x.T, 0), o = l2.filter((x) => x.T < 0).reduce((s, x) => s - x.T, 0); return `<tr class="click" data-y="${y}"><td>${y}</td><td class="r pos">${eur(i)}</td><td class="r">${eur(o)}</td><td class="r">${eur(l[l.length - 1].bal)}</td></tr>`; }).join('');
     const rows = sel.slice().reverse().slice(0, 300);
     let html = '', lastM = '';
     for (const x of rows) {
@@ -27,14 +29,30 @@ export default {
         <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}</div><div class="s">${dShort(r.d)} · ${esc(r.kind === 'Μεταφορά' ? (inn ? 'από τον λογαριασμό του' : 'στον λογαριασμό του') : r.cat || '')}</div></div>
         <div class="right"><div class="amt ${inn ? 'pos' : ''}">${inn ? '+' : '−'}${eur(Math.abs(x.T))}</div><div class="small muted">υπόλ. ${eur(x.bal)}</div></div></div>`;
     }
+    // 🏦 ό,τι πήγε στον λογαριασμό του δεν χάθηκε: φαίνεται χωριστά, και μαζί το σύνολο που έχει
+    const bank = -all.filter((x) => x.r.kind === 'Μεταφορά').reduce((s2, x) => s2 + x.T, 0);
+    const kid = H.profiles().find((x) => !x.adult && H.firstName(x) === 'Φίλιππος'); const age = kid?.birth ? H.ageAt(t, kid.id) : '';
+    // πορεία: πόσα είχε στο τέλος κάθε μήνα (κουμπαράς + λογαριασμός)
+    const pts = []; { let c = 0, b = 0; const m = new Map(); for (const x of all) { c += x.T; if (x.r.kind === 'Μεταφορά') b -= x.T; m.set(x.r.d.slice(0, 7), c + b); } for (const [k, v] of m) pts.push([k, v]); }
+    const spark = (() => { if (pts.length < 3) return ''; const W = 300, Hh = 46, v = pts.map((x) => x[1]), lo = Math.min(0, ...v), hi = Math.max(...v), k = hi - lo || 1;
+      const P2 = v.map((y, i) => `${((i / (v.length - 1)) * (W - 4) + 2).toFixed(1)},${(Hh - 3 - ((y - lo) / k) * (Hh - 6)).toFixed(1)}`).join(' ');
+      return `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:46px;display:block;margin-top:8px"><polyline points="${P2}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/></svg><div class="row small muted" style="text-align:left"><span class="grow">${MSHORT[Number(pts[0][0].slice(5)) - 1]} ${pts[0][0].slice(0, 4)}</span><span>σήμερα</span></div>`; })();
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
-    <div class="card kpi"><div class="label">${bal >= 0 ? 'Τα λεφτά του (που κρατάς ή έχει σε μετρητά)' : 'Σου χρωστάει'}</div><div class="big ${bal >= 0 ? 'neg' : 'pos'}">${eur(Math.abs(bal))}</div>
-      <div class="small muted" style="margin-top:4px">«+ Μπήκαν»: δώρα, επιδόματα. «− Από τα λεφτά του»: ό,τι πληρώνεται με τα δικά του (μετρητά ή όσα του κρατάς) — μειώνει το ποσό. Ό,τι του αγοράζετε εσείς, γράψ’ το κανονικά με «Για ποιον: Κοινό».</div></div>
-    <div class="grid3 quick" style="margin-bottom:12px"><a class="btn green" href="#/add/inc?for=Φίλιππος">+ Μπήκαν</a><a class="btn red" href="#/add/exp?for=Φίλιππος">− Από τα λεφτά του</a><a class="btn blue" href="#/add/trf?for=Φίλιππος">⇄ Λογαριασμός</a></div>
+    <div class="card" style="text-align:center;padding:18px 16px">
+      <div style="font-size:40px;line-height:1">${H.kidFace('Φίλιππος')}</div>
+      <div style="font-weight:700;margin-top:6px">Τα λεφτά του Φιλίππου${age ? ` <span class="small muted" style="font-weight:400">· ${esc(age)}</span>` : ''}</div>
+      <div class="row" style="gap:10px;margin-top:12px;align-items:stretch">
+        <div class="grow" style="background:var(--chip);border-radius:14px;padding:10px 6px"><div style="font-size:22px">🐷</div><div class="small muted">${bal >= 0 ? 'Κουμπαράς (τα κρατάτε)' : 'Χρωστάει στον κουμπαρά'}</div><div style="font-size:22px;font-weight:800" class="${bal >= 0 ? '' : 'neg'}">${eur(Math.abs(bal))}</div></div>
+        ${Math.abs(bank) > 0.004 ? `<div class="grow" style="background:var(--chip);border-radius:14px;padding:10px 6px"><div style="font-size:22px">🏦</div><div class="small muted">Στον λογαριασμό του</div><div style="font-size:22px;font-weight:800">${eur(bank)}</div></div>` : ''}
+      </div>
+      ${Math.abs(bank) > 0.004 ? `<div style="margin-top:10px">Έχει συνολικά <b class="pos">${eur(bal + bank)}</b></div>` : ''}
+      ${spark}</div>
+    <div class="grid3 quick" style="margin-bottom:12px"><a class="btn green" href="#/add/inc?for=Φίλιππος">🎁 Μπήκαν</a><a class="btn red" href="#/add/exp?for=Φίλιππος">🛍️ Ξόδεψε</a><a class="btn blue" href="#/add/trf?for=Φίλιππος">🏦 Λογαριασμός</a></div>
+    <div class="small muted" style="margin:-4px 2px 12px">🎁 δώρα, επιδόματα · 🛍️ ό,τι πληρώνεται από τα δικά του · ό,τι του αγοράζετε εσείς γράφεται «Για ποιον: Άλκης & Χαρά».</div>
     <div class="chips" style="margin-bottom:10px">${[['all', 'Όλα'], ...yrs.map((y) => [y, y])].map(([v, l]) => `<button class="chip ${String(selY) === v ? 'on' : ''}" data-sy="${v}">${l}</button>`).join('')}</div>
-    <div class="grid2"><div class="card kpi"><div class="label">Μπήκαν${selY === 'all' ? '' : ' ' + selY}</div><div class="mid pos">${eur(inn)}</div>
+    <div class="grid2"><div class="card kpi"><div class="label">🎁 Μπήκαν${selY === 'all' ? '' : ' ' + selY}</div><div class="mid pos">${eur(inn)}</div>
         <div class="small">${by(true).slice(0, 5).map(([c, v]) => `${ICON[c] || '•'} ${esc(c)} <b>${eur(v)}</b>`).join('<br>')}</div></div>
-      <div class="card kpi"><div class="label">Ξοδεύτηκαν${selY === 'all' ? '' : ' ' + selY}</div><div class="mid">${eur(out)}</div>
+      <div class="card kpi"><div class="label">🛍️ Ξοδεύτηκαν${selY === 'all' ? '' : ' ' + selY}</div><div class="mid">${eur(out)}</div>
         <div class="small">${by(false).slice(0, 6).map(([c, v]) => `${ICON[c] || '•'} ${esc(c)} <b>${eur(v)}</b>`).join('<br>')}</div></div></div>
     ${selY === 'all' && yrs.length ? `<div class="card"><table class="t st"><tr><th>Έτος</th><th class="r">Μπήκαν</th><th class="r">Ξοδεύτηκαν</th><th class="r">Υπόλοιπο</th></tr>${yRows}</table></div>` : ''}
     <h2>Κινήσεις</h2>

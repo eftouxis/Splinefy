@@ -845,7 +845,7 @@ export default {
     const add = { meds: ['data-newmedtop', '+ Φάρμακο'], guides: ['data-newg', '+ Οδηγία'], log: ['data-addmenu', '+ Νέο'], hist: ['data-newv', '+ Επίσκεψη'], labs: ['data-newl', '+ Εξετάσεις'], vac: ['data-newx', '+ Εμβόλιο'], docs: ['data-newd', '+ Έγγραφο'], growth: ['data-newlog="growth"', '+ Μέτρηση'], sum: ['data-addmenu', '+ Νέο'] }[tab];
     const ps = H.profiles();
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm ghost" data-hexp title="Εξαγωγή ιστορικού" style="width:auto">📤</button><button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button></div>
-      <div class="chips" style="margin:0 0 8px">${ps.length > 1 ? ps.map((c) => `<button class="chip ${c.id === H.cur() ? 'on' : ''}" data-child="${esc(c.id)}">${c.adult ? (c.emo || (/[αη]$/.test(H.norm(H.firstName(c))) ? '👩' : '👨')) : c.birth && (Date.now() - new Date(c.birth)) / 864e5 > 730 ? '🧒' : '👶'} ${esc(H.firstName(c) || '—')}</button>`).join('') : ''}</div>
+      <div class="chips" style="margin:0 0 8px">${ps.length > 1 ? ps.map((c) => `<button class="chip ${c.id === H.cur() ? 'on' : ''}" data-child="${esc(c.id)}">${H.face(c)} ${esc(H.firstName(c) || '—')}</button>`).join('') : ''}</div>
       <div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>
       <div class="tabs" data-tabs ${q ? 'style="opacity:.5"' : ''}>${TB.map(([k, l]) => `<button class="${!q && k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div data-body>${q ? search() : ((TOK = []), TAB[tab]())}</div>`;

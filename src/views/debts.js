@@ -6,6 +6,7 @@ import * as P from '../people.js';
 import * as PL from '../plan.js';
 import * as O from '../office.js';
 import { personSheet } from './people.js';
+import { kidFace } from '../health.js';
 import { syncBadge } from '../main.js';
 import { balancesHtml, balancesMount } from './balances.js';
 
@@ -33,7 +34,7 @@ export default {
       ${ods.map((x) => row(`#/odebt/${encodeURIComponent(x.who)}`, '🏢', `Γραφείο → ${x.who}`, 'χρωστάει το γραφείο, όχι εσύ (δεν μετράει στο σύνολο)', x.owed > 0.004 ? eur(x.owed) : '✓', x.owed > 0.004 ? 'neg' : 'muted', x.owed > 0.004 ? 'του χρωστάει' : 'εντάξει')).join('')}
       ${od ? row(`#/odebt/${encodeURIComponent(me)}`, '🏢', 'Γραφείο', od.spent ? `γραφείο Χαράς · έξοδα ${eur(od.spent)}${od.paid ? ` · σου έδωσε ${eur(od.paid)}` : ''}` : 'γραφείο Χαράς · πάτα για να συνδέσεις έξοδα', od.owed > 0.004 ? eur(od.owed) : '✓', od.owed > 0.004 ? 'pos' : 'muted', od.owed > 0.004 ? 'σου χρωστάει' : 'εντάξει') : ''}
       ${me === 'Χαρά' && O.hasOffice() ? O.partners().map((pp) => ({ pp, ...O.partnerStatus(pp.id) })).filter((x) => Math.abs(x.owed) > 0.004).map((x) => row('#/office/partners', '🤝', x.pp.name, 'συνεργάτης γραφείου (δεν μετράει στο σύνολο)', eur(Math.abs(x.owed)), x.owed > 0 ? 'neg' : 'pos', x.owed > 0 ? 'του χρωστάς' : 'σου χρωστάει')).join('') : ''}
-      ${me === 'Άλκης' ? row('#/philippos', '👶', 'Φίλιππος', 'πορτοφόλι Φιλίππου', Math.abs(d.philippos) < 0.005 ? '✓' : eur(Math.abs(d.philippos)), d.philippos > 0.005 ? 'neg' : d.philippos < -0.005 ? 'pos' : 'muted', d.philippos > 0.005 ? 'χρωστάω' : d.philippos < -0.005 ? 'μου χρωστάει' : 'εντάξει') : ''}
+      ${me === 'Άλκης' ? row('#/philippos', kidFace('Φίλιππος'), 'Φίλιππος', 'τα λεφτά του', Math.abs(d.philippos) < 0.005 ? '✓' : eur(Math.abs(d.philippos)), d.philippos > 0.005 ? 'neg' : d.philippos < -0.005 ? 'pos' : 'muted', d.philippos > 0.005 ? 'χρωστάω' : d.philippos < -0.005 ? 'μου χρωστάει' : 'εντάξει') : ''}
       ${ps.map(({ p, b }) => row(`#/people/${esc(p.id)}`, esc(p.name.slice(0, 1)), p.name, p.plan ? `🎯 ${eur(p.plan.m)}/μήνα` : esc(p.note || ''), Math.abs(b) < 0.005 ? '✓' : eur(Math.abs(b)), b > 0.005 ? 'pos' : b < -0.005 ? 'neg' : 'muted', b > 0.005 ? 'μου χρωστάει' : b < -0.005 ? 'χρωστάω' : 'εντάξει')).join('')}
     </div>
     ${R || gs.length ? `<div class="row" style="margin:14px 2px 6px"><h2 class="grow" style="margin:0">Ξεχρέωμα & στόχοι</h2><a class="btn sm" href="#/goals">Όλα ›</a></div>
