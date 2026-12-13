@@ -48,7 +48,7 @@ function burdenHtml(f) {
   const parts = (x.O === 'Παιδί' ? [['Παιδί', x.N]] : [['Α', x.Q], ['Β', x.S]]).filter(([, v]) => Math.abs(v) > 0.004).concat(othParts);
   const viaP = f.via && f.kind !== 'Έσοδο' ? P.person(f.via) : null;
   const instN = (f.inst === true || f.inst === 'on') && amt >= 100 ? Number(f.instn || 12) : f.inst?.n || 0;
-  const viaLine = viaP ? `💳 Γίνεται οφειλή σε: <b>${esc(viaP.name)}</b> (στις Οφειλές${instN ? ', κάθε δόση τον μήνα της' : ''})` : '';
+  const viaLine = viaP ? `💳 Γίνεται οφειλή σε: <b>${esc(viaP.name)}</b> (στις Οφειλές)` : '';
   const lines = [...(credLine ? [credLine] : []), ...(viaLine ? [viaLine] : []), `Επιβαρύνονται: ${parts.map(([n, v]) => `<span style="white-space:nowrap">${esc(n)} <b>${eur(v)}</b></span>`).join(' · ') || '—'}`];
   if (x.O === 'Παιδί') lines.push('Βγαίνει από τα χρήματα του Παιδιού (πορτοφόλι του).');
   else { const net = x.P - x.Q; if (Math.abs(net) > 0.004) lines.push(net > 0 ? `Η Β χρωστάει στον Α <b style="white-space:nowrap">${eur(net)}</b>` : `Ο Α χρωστάει στη Β <b style="white-space:nowrap">${eur(-net)}</b>`); }
@@ -92,6 +92,14 @@ function targetSpace(x) {
   return personal.id;
 }
 /** κατηγορία με «Ποιο όχημα» (σέρβις/επισκευή): αυτοκίνητο, ή δίτροχα όταν υπάρχει δίτροχο */
+/** σέρβις/επισκευή με όχημα (όχι καύσιμα, όχι ασφάλεια/ΚΤΕΟ/τέλη) */
+const svcOf = (f) => f.kind === 'Έξοδο' && (f.cat === 'Αυτοκίνητο' || f.cat === 'Δίτροχα') && !(K.isFuelText(f.desc) && f.cat !== 'Αυτοκίνητο') && K.cars().length && f.car && !K.isPeriodText(`${f.desc} ${f.bill || billType(f.desc)}`);
+const svcMain = (f) => svcOf(f) && (f.km || f.note);           // km / «τι έκαναν» στο κουτί του οχήματος
+const svcMore = (f) => svcOf(f) && !(f.km || f.note);          // κενά → στα «Περισσότερα»
+const svcFields = (f) => `<label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>
+  <label class="f" style="margin:0 0 10px"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2" placeholder="π.χ. λάδια, φίλτρα, τακάκια">${esc(f.note || '')}</textarea></label>`;
+/** «Κατανάλωση» μόνο σε λογαριασμούς που μετράνε κάτι (ρεύμα, νερό, θέρμανση, αέριο, κοινόχρηστα) ή αν γράφτηκε ήδη */
+const hasCons = (f) => f.cons || /ρευμ|νερ|θερμ|αεριο|κοινοχρ|δεη|ευδαπ/.test(norm(f.bill || billType(f.desc)));
 const vehCat = (f) => f.cat === 'Αυτοκίνητο' || (f.cat === 'Δίτροχα' && K.cars().some(K.twoWheel));
 const ftOf = (f) => (f.touched?.ft && f.ft ? f.ft : K.fuelFromText(f.desc, f.car));
 /** suggestions under «Περιγραφή» while typing (most used first) */
@@ -285,22 +293,29 @@ export default {
       ${k === 'Έξοδο' && K.cars().length && (K.isFuelText(f.desc) || f.cat === 'Αυτοκίνητο' || (f.cat === 'Δίτροχα' && K.cars().some(K.twoWheel)) || f.car) ? (() => {
         const fuel = K.isFuelText(f.desc) && f.cat !== 'Αυτοκίνητο', service = !fuel && (f.cat === 'Αυτοκίνητο' || f.cat === 'Δίτροχα');
         if (!f.carTouched && !f.id) f.car = K.carFromText(f.desc, f.cat) || null;
+        // ασφάλεια, ΚΤΕΟ, τέλη: χωρίς km και «τι έκαναν» · σέρβις: km και «τι έκαναν» εδώ μόνο αν έχουν κάτι, αλλιώς στα «Περισσότερα»
+        const svcHere = svcMain(f);
+        const cc = f.car && K.car(f.car);
+        if (cc && !f.pickCar) return `<div class="row small" style="margin:-2px 2px 10px;gap:8px"><span class="grow">${K.icon(cc)} <b>${esc(cc.name)}</b></span><button type="button" class="btn sm ghost" data-pickcar style="width:auto">Άλλο όχημα</button></div>
+          ${fuel && K.isBi(f.car) ? `<label class="f"><span>Τι έβαλες</span>${seg('ft', [['Αέριο', 'Αέριο (CNG)'], ['Βενζίνη', 'Βενζίνη']], ftOf(f))}</label>` : ''}
+          ${fuel ? `<div class="grid2"><label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>
+            <label class="f"><span>${ftOf(f) === 'Αέριο' ? 'Κιλά' : 'Λίτρα'} (προαιρετικά)</span><input name="q" inputmode="decimal" value="${esc(f.q ?? '')}"></label></div>` : ''}
+          ${svcHere ? svcFields(f) : ''}`;
         return `<div class="note" style="margin-bottom:10px"><label class="f"><span>${fuel ? '⛽ Καύσιμα για' : '🔧 Ποιο όχημα'}</span><div class="chips" data-car>${K.cars().filter((c) => (!c.sold || c.id === f.car) && (f.cat === 'Δίτροχα' ? K.twoWheel(c) : f.cat === 'Αυτοκίνητο' ? !K.twoWheel(c) : c.vk !== 'bike') || c.id === f.car).map((c) => `<button type="button" class="chip ${c.id === f.car ? 'on' : ''}" data-id="${esc(c.id)}">${K.icon(c)} ${esc(c.name)}</button>`).join('')}
           ${service ? '' : `<button type="button" class="chip ${f.car ? '' : 'on'}" data-id="">Κανένα</button>`}</div></label>
           ${fuel && f.car && K.isBi(f.car) ? `<label class="f"><span>Τι έβαλες</span>${seg('ft', [['Αέριο', 'Αέριο (CNG)'], ['Βενζίνη', 'Βενζίνη']], ftOf(f))}</label>` : ''}
           ${fuel && f.car ? `<div class="grid2"><label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>
             <label class="f"><span>${ftOf(f) === 'Αέριο' ? 'Κιλά' : 'Λίτρα'} (προαιρετικά)</span><input name="q" inputmode="decimal" value="${esc(f.q ?? '')}"></label></div>` : ''}
-          ${service && f.car ? `<label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>` : ''}
-          ${service ? `<label class="f" style="margin:0"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2" placeholder="π.χ. λάδια, φίλτρα, τακάκια">${esc(f.note || '')}</textarea></label>` : ''}</div>`;
+          ${svcHere ? svcFields(f) : ''}</div>`;
       })() : ''}
       ${k === 'Έξοδο' && (f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="row small" style="font-weight:600;margin-bottom:6px"><span class="grow">📄 Λογαριασμός (προαιρετικά)</span>${f.id ? `<a href="#/bills/${encodeURIComponent(f.bill || billType(f.desc))}?all" style="color:var(--brand);text-decoration:none;font-weight:600">Καρτέλα ›</a>` : ''}</div>
-        <div class="grid3"><label class="f"><span>Είδος</span><input name="bill" value="${esc(f.bill || billType(f.desc))}"></label>
+        <div class="${hasCons(f) ? 'grid3' : 'grid2'}"><label class="f"><span>Είδος</span><input name="bill" value="${esc(f.bill || billType(f.desc))}"></label>
         ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? (() => {
           const ms = [-3, -2, -1, 0, 1].map((k) => monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, k).slice(0, 7)));
           const cur = f.period || ms[2];
           return `<label class="f"><span>Για τον μήνα</span><select name="period">${[...new Set([...ms, cur])].map((m) => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`;
         })() : `<label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}" placeholder="π.χ. 8/8–2/10"></label>`}
-        <label class="f"><span>${({ 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'Μονάδες', 'Κοινόχρηστα': 'Μονάδες θέρμ.' })[f.bill || billType(f.desc)] || 'Κατανάλωση'}</span><input name="cons" inputmode="decimal" value="${esc(f.cons ?? '')}"></label></div>
+        ${hasCons(f) ? `<label class="f"><span>${({ 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'Μονάδες', 'Κοινόχρηστα': 'Μονάδες θέρμ.' })[f.bill || billType(f.desc)] || 'Κατανάλωση'}</span><input name="cons" inputmode="decimal" value="${esc(f.cons ?? '')}"></label>` : ''}</div>
         ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? `<div class="grid2"><label class="f"><span>🔥 Κατανάλωση θέρμανσης €</span><input name="heat" inputmode="decimal" value="${esc(String(f.heat ?? '').replace('.', ','))}"></label><label class="f"><span>Πάγιο θέρμανσης €</span><input name="fix" inputmode="decimal" value="${esc(String(f.fix ?? '').replace('.', ','))}"></label></div>` : ''}</div>` : ''}
       ${!f.id && k !== 'Μεταφορά' && !lesPay ? (() => {
         const n = norm(f.desc).trim(); const t0 = f.d || today();
@@ -317,10 +332,10 @@ export default {
       })() : ''}
       ${f.id && f.inst && f.inst.n ? `<div class="note" style="margin-bottom:10px">💳 Δόση ${f.inst.i}/${f.inst.n} · σύνολο ${eur(f.inst.total)}
         <button type="button" class="btn sm ghost red" data-instdel style="margin-left:6px">Διαγραφή όλων των δόσεων</button></div>` : ''}
-      ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && !vehCat(f)) ? 'open' : ''}><summary>Περισσότερα ▾</summary>
+      ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && !svcMain(f)) ? 'open' : ''}><summary>Περισσότερα ▾</summary>
         ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό, όχι μισό-μισό: πόσα είναι ${me === 'Α' ? 'του Α' : 'της Β'};</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισά-μισά">
             <div class="small muted" style="margin:4px 2px 0">Π.χ. έξοδο 50 €, τα 10 € είναι ${me === 'Α' ? 'του Α' : 'της Β'}: γράψε 10. Τα άλλα 40 € είναι ${me === 'Α' ? 'της Β' : 'του Α'}.</div></label>` : ''}
-        ${k === 'Έξοδο' && vehCat(f) && K.cars().length && !K.isFuelText(f.desc) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
+        ${k === 'Έξοδο' && svcMore(f) ? svcFields(f) : k === 'Έξοδο' && svcMain(f) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
         ${k === 'Έξοδο' && !(f.trip || T.tripOn(f.d || today()) || f.showTrip) ? '<button type="button" class="btn sm ghost" data-showtrip style="margin-bottom:8px">✈️ Σε ταξίδι…</button>' : ''}
         ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι (για να μετράει στα έξοδα του ταξιδιού)</span>
           ${tripPicks.length ? `<div class="chips" data-trips style="margin-bottom:6px">${tripPicks.map((t) => `<button type="button" class="chip ${t === f.trip ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}${f.trip ? '<button type="button" class="chip" data-t="">Κανένα</button>' : ''}</div>` : ''}
@@ -393,6 +408,7 @@ export default {
       rerender(); if (!parseAmount(f.a)) root.querySelector('[name=a]')?.focus();     // στο ποσό μόνο αν λείπει
     });
     root.querySelector('[name=cat]')?.addEventListener('change', () => { f.touched.cat = 1; read(); ui.render(); });
+    root.querySelector('[data-pickcar]')?.addEventListener('click', () => { read(); f.pickCar = 1; ui.render(); });
     root.querySelector('[data-car]')?.addEventListener('click', (e) => {
       if (e.target.dataset.id === undefined) return; read(); f.car = e.target.dataset.id || null; f.carTouched = 1; ui.render();
     });
