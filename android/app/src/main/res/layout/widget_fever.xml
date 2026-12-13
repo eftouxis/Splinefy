@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_bg" android:padding="8dp">
+    <LinearLayout android:layout_width="64dp" android:layout_height="match_parent" android:minHeight="48dp"
+        android:orientation="vertical" android:gravity="center" android:background="@drawable/exp_btn">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🌡️" android:textSize="22sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Πυρετός"
+            android:textSize="11sp" android:textColor="#ffffff" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <TextView android:id="@+id/info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginStart="10dp" android:textSize="13sp" android:textColor="@color/w_text" android:maxLines="6" android:ellipsize="end"
+        android:lineSpacingMultiplier="1.05" />
+</LinearLayout>

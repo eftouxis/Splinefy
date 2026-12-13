@@ -88,6 +88,10 @@ public class MainActivity extends Activity {
                         chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
                     } catch (Exception ignored) { photoUri = null; }
                 }
+                // <input capture> (📷 Φωτογραφία): straight to the camera, no chooser
+                if (photoUri != null && p.isCaptureEnabled()) {
+                    try { startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photoUri), REQ_FILE); return true; } catch (ActivityNotFoundException ignored) { }
+                }
                 try { startActivityForResult(chooser, REQ_FILE); } catch (ActivityNotFoundException e) { fileCb = null; return false; }
                 return true;
             }

@@ -171,12 +171,31 @@ export const LOGK = {
   pump: ['🫙', 'Άντληση', 0], bath: ['🛁', 'Μπάνιο', 0],
 };
 export const UNITS = ['ml', 'σταγόνες', 'πατήματα', 'mg', 'δισκία', 'φακελάκια'];
-/** the latest episode: last day with temperature ≥ 38 (and what was given that day) */
+/** πυρετός = από 37,5°C (ή από το όριο των οδηγιών, αν είναι χαμηλότερο) */
+export const feverFrom = () => { const t = num(feverRules()?.threshold); return isNaN(t) ? 37.5 : Math.min(37.5, t); };
+const decS = (x) => String(x).replace('.', ',');
+export const medTxt = (x) => [x.title, x.val != null && x.val !== '' ? `${decS(x.val)} ${x.unit || ''}`.trim() : null].filter(Boolean).join(' ');
+/** the latest fever episode: the last temperature ≥ feverFrom(), with the days before it that also had fever (gap ≤ 1 day) and what was given */
 export function lastFever(c) {
-  const L = logs(c); const f = L.find((x) => x.k === 'temp' && num(x.val) >= 38); if (!f) return null;
-  const day = f.t.slice(0, 10), same = L.filter((x) => x.t.slice(0, 10) === day);
-  const max = Math.max(...same.filter((x) => x.k === 'temp').map((x) => num(x.val)).filter((n) => !isNaN(n)));
-  return { day, max, meds: [...new Set(same.filter((x) => x.k === 'med').map((x) => [x.title, x.val && `${x.val} ${x.unit || ''}`.trim()].filter(Boolean).join(' ')))] };
+  const L = logs(c), F = feverFrom(); const isF = (x) => x.k === 'temp' && num(x.val) >= F;
+  const f = L.find(isF); if (!f) return null;
+  const to = f.t.slice(0, 10); let from = to;
+  for (const x of L) { if (!isF(x)) continue; const d = x.t.slice(0, 10); if (d < from && (parseISO(from) - parseISO(d)) / 864e5 <= 1.01) from = d; }
+  const inEp = (x) => { const d = x.t.slice(0, 10); return d >= from && d <= to; };
+  const temps = L.filter((x) => inEp(x) && x.k === 'temp').map((x) => num(x.val)).filter((n) => !isNaN(n));
+  const meds = [...new Set(L.filter((x) => inEp(x) && x.k === 'med').map((x) => x.title).filter(Boolean))];
+  return { day: to, from, to, max: Math.max(...temps), last: f, meds };
+}
+/** diary entries written together (same person, within 30΄: e.g. a temperature and the Depon given for it) → one row. list: newest first */
+const EPK = new Set(['temp', 'med', 'sym']);
+export function episodes(list, gapMin = 30) {
+  const out = [];
+  for (const x of list) {
+    const g = out[out.length - 1];
+    if (g && EPK.has(x.k) && g.every((y) => EPK.has(y.k)) && g[0].t.slice(0, 10) === x.t.slice(0, 10) && (new Date(g[0].t) - new Date(x.t)) / 6e4 <= gapMin) g.push(x);
+    else out.push([x]);
+  }
+  return out.map((g) => g.slice().sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : ['temp', 'sym', 'med'].indexOf(a.k) - ['temp', 'sym', 'med'].indexOf(b.k))));
 }
 /** every single result: {key, value, unit, ref, flag, lab} */
 export function results() {
@@ -283,11 +302,26 @@ export function feverAdvice(c, temp, at = new Date()) {
   const ago = (x) => { const h = hoursSince(x.last.t, at); if (h >= 24) return `${Math.floor(h / 24)} μέρ${Math.floor(h / 24) === 1 ? 'α' : 'ες'} (${x.last.t.slice(8, 10)}/${x.last.t.slice(5, 7)})`; return h < 1 ? `${Math.round(h * 60)} λεπτά` : `${Math.floor(h)} ώρ${Math.floor(h) === 1 ? 'α' : 'ες'}${Math.round((h % 1) * 60) ? ` ${Math.round((h % 1) * 60)}λ` : ''}`; };
   const next = L.map((x) => ({ name: x.d.name, at: from(x), last: x.last }));
   const pick = L.find(ok) || null;
-  if (!pick) return { state: 'wait', reason: 'Δεν επιτρέπεται άλλη δόση τώρα σύμφωνα με τις οδηγίες.', next: next.filter((x) => x.at), weight, recent };
+  if (!pick) return { state: 'wait', reason: 'Δεν επιτρέπεται άλλη δόση τώρα σύμφωνα με τις οδηγίες.', next: next.filter((x) => x.at), all: next, weight, recent };
   let reason = 'Πρώτη δόση.';
   if (pick !== L[0] && L[0].last) reason = `Δεν έχουν περάσει ${L[0].d.everyH} ώρες από το ${L[0].d.name} (δόθηκε πριν από ${ago(L[0])}) → ${pick.d.name}.`;
   else if (recent) reason = `Τελευταία δόση: ${recent.d.name} πριν από ${ago(recent)}.`;
-  return { state: 'give', drug: pick.d, dose: doseFor(pick.d, weight?.w), weight, reason, next: next.filter((x) => x.last), recent };
+  return { state: 'give', drug: pick.d, dose: doseFor(pick.d, weight?.w), weight, reason, next: next.filter((x) => x.last), all: next, recent };
+}
+/** 🌡️ widget (apk 14+): για κάθε παιδί με θερμοκρασία ή φάρμακο τις τελευταίες 36 ώρες — τι μετρήθηκε/δόθηκε και από πότε επιτρέπεται κάθε αντιπυρετικό */
+export function feverWidget(now = new Date()) {
+  const P = feverRules(); const out = [];
+  const hm = (t) => t.slice(11, 16);
+  for (const p of profiles().filter((x) => !x.adult)) {
+    const L = logs(p.id).filter((x) => (x.k === 'temp' || x.k === 'med') && (now - new Date(x.t)) / 36e5 < 36 && new Date(x.t) <= now);
+    if (!L.length) continue;
+    const t = L.find((x) => x.k === 'temp'), m = L.find((x) => x.k === 'med');
+    const head = [t && `🌡️ ${decS(t.val)}° ${hm(t.t)}`, m && `💊 ${medTxt(m)} ${hm(m.t)}`].filter(Boolean).join(' · ');
+    const a = P ? feverAdvice(p.id, undefined, now) : null;
+    const drugs = a && a.state !== 'none' ? (P.drugs || []).filter((d) => d?.name).map((d) => { const n = (a.all || []).find((x) => x.name === d.name); return { n: d.name, at: n?.at ? n.at.getTime() : 0 }; }) : [];
+    out.push({ name: firstName(p), hash: `#/health/fever/${p.id}`, head, drugs, last: new Date(L[0].t).getTime() });
+  }
+  return out;
 }
 /** pediatrician's instructions that match a symptom text */
 export function guidesFor(text) {

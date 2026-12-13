@@ -69,5 +69,11 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_add" />
         </receiver>
+        <receiver android:name=".FeverWidget" android:exported="true" android:label="Splinefy · Πυρετός">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fever" />
+        </receiver>
     </application>
 </manifest>

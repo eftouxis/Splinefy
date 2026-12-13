@@ -24,6 +24,9 @@ public class Bridge {
     /** {lessons, days: {date: [rows]}, items: [{d, at?, keep?, t}]} */
     @JavascriptInterface public void widget(String json) { TodayWidget.save(a, json); }
 
+    /** 🌡️ widget «Πυρετός»: {kids: [{name, hash, head, last, drugs: [{n, at}]}]} */
+    @JavascriptInterface public void fever(String json) { FeverWidget.save(a, json); }
+
     /** the page a widget / notification asked for (once), "" if none */
     @JavascriptInterface public String takeHash() { return a.takeHash(); }
 

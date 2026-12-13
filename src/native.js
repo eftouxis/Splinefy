@@ -102,6 +102,8 @@ export function update() {
       // 📌 1–3 cards (QR): quick buttons on the widgets
       const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : ''}${x.c.name || 'Κάρτα ' + x.n}` }));
       const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards };
+      // 🌡️ widget «Πυρετός» (apk 14+): τι μετρήθηκε/δόθηκε τις τελευταίες 36 ώρες και από πότε επιτρέπεται κάθε αντιπυρετικό
+      if (typeof N.fever === 'function') { try { const HL = await import('./health.js'); const fv = JSON.stringify({ kids: HL.feverWidget() }); if (fv !== update.fever) { update.fever = fv; N.fever(fv); } } catch (e) { console.warn('fever', e); } }
       const sig = JSON.stringify([sched, w]);
       if (sig === update.last) return; update.last = sig;
       N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));
