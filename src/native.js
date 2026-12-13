@@ -89,6 +89,11 @@ export function update() {
         ns.push({ id: `pq:${x.k}|${x.at}`, at: x.at, title: `💶 ${L.label(x.st)}: πλήρωσε;`, text: x.mode === 'lesson' ? `Το μάθημα της ${x.d.split('-').reverse().slice(0, 2).join('/')} · ${U.eur(x.a)}` : `Τα μαθήματα του ${MN[Number(x.m.slice(5)) - 1]} · ${U.eur(x.a)}`,
           hash: '#/lessons', actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: `#/lessons/pq/yes/${q}` }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
       }
+      // 💶 συμβάν ημερολογίου που μοιάζει με έξοδο: στην ώρα του «ποιος πλήρωσε;» → η φόρμα εξόδου έτοιμη (γράφεις το ποσό)
+      if (P.appCalx !== false) { const [CE, X] = await Promise.all([import('./calexp.js'), import('./calendar.js')]);
+        if (X.ready()) for (const x of CE.toNotify()) { const at = CE.startMs(x.e);
+          ns.push({ id: `ce:${x.k}`, at, title: `💶 ${X.title(x.e)}`, text: 'Καταχώρησε το έξοδο: ποιος πλήρωσε;', hash: '#/calexp',
+            actions: [{ label: 'Πλήρωσε ο Άλκης', hash: CE.formHash(x, 'Άλκης') }, { label: 'Πλήρωσε η Χαρά', hash: CE.formHash(x, 'Χαρά') }, { label: '✕ Όχι', hash: `#/calexp/no/${encodeURIComponent(x.k)}` }] }); } }
       const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
       // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
       const days = {};
