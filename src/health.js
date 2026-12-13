@@ -5,6 +5,7 @@ import * as store from './store.js';
 import { provider } from './sync.js';
 import { parseISO, today } from './util.js';
 import * as FD from './food.js';
+import * as MD from './meds.js';
 
 export const SP = 'shared';
 // όλα τα προφίλ (παιδιά και ενήλικες) στον κοινό χώρο — τα βλέπετε και οι δύο. SPS: διαβάζει και τον προσωπικό, για όσα είχαν μπει εκεί πριν
@@ -281,7 +282,14 @@ const addH = (t, h) => new Date(new Date(t).getTime() + h * 36e5);
 /** last time this drug was given to the child (diary «💊» entry whose name matches the drug's name or aliases) */
 export function lastDose(dr, c, at = new Date()) {
   const keys = [dr.name, ...String(dr.alias || '').split(',')].map(norm).map((x) => x.trim()).filter(Boolean);
-  return logs(c).find((l) => l.k === 'med' && new Date(l.t) <= at && keys.some((k) => norm(`${l.title || ''} ${l.text || ''}`).includes(k))) || null;
+  return [...logs(c), ...medDoses(c)].sort((a, b) => (a.t < b.t ? 1 : -1)).find((l) => l.k === 'med' && new Date(l.t) <= at && keys.some((k) => norm(`${l.title || ''} ${l.text || ''}`).includes(k))) || null;
+}
+/** δόσεις που δόθηκαν από τα 💊 Φάρμακα (αγωγές με υπενθύμιση) σε αυτό το πρόσωπο, σαν εγγραφές του ημερολογίου (μόνο για ανάγνωση) */
+export function medsFor(c = cur()) { const p = profile(c); const f = firstName(p), full = String(p.name || '').trim(); return f ? MD.all().filter((m) => m.who && (m.who.trim() === f || m.who.trim() === full)) : []; }
+export function medDoses(c = cur()) {
+  const out = [];
+  for (const m of medsFor(c)) for (const d of MD.doses(m, Date.now())) if (d.given != null) out.push({ id: `${m.id}@${d.given}`, _med: m, k: 'med', t: MD.local(d.given), title: m.name, text: m.dose || null });
+  return out;
 }
 /** what to do for temperature `temp` now: {state:'none'|'ok'|'give'|'wait', drug, dose, weight, reason, next[]} */
 export function feverAdvice(c, temp, at = new Date()) {

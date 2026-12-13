@@ -157,6 +157,11 @@ export function bindMeds(root, ui) {
   root.querySelectorAll('[data-med]').forEach((r) => r.addEventListener('click', () => medSheet(ui, M.all().find((x) => x.id === r.dataset.med))));
 }
 
+/** 🩺 Υγεία → καρτέλα «Φάρμακα» ενός προσώπου: τα φάρμακά του (ίδια δεδομένα με το #/meds) */
+export const medsOf = (first) => M.all().filter((m) => first && disp(m.who) === first);
+export const medCard = card;
+export const whoOf = (m) => disp(m.who);
+
 // ---- one medicine ----
 export function medSheet(ui, m = null, preset = {}) {
   const v0 = { mode: 'times', times: M.DEF_TIMES[1], wd: [], durN: null, durU: 'd', track: false, ...preset, ...(m || {}) };
