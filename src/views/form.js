@@ -32,6 +32,8 @@ function metaTxt(m) {
 }
 /** «όχι μισό-μισό»: ο καθένας γράφει το δικό του μέρος· αποθηκεύεται πάντα το μέρος του Άλκη */
 const alkShare = (share, a) => { const v = parseAmount(share); if (v == null) return null; return store.state.user === 'Χαρά' ? Math.round(((parseAmount(a) || 0) - v) * 100) / 100 : v; };
+/** «με την κάρτα της Ευανθίας»: γενική του ονόματος */
+const genOf = (n) => { const w = String(n || '').trim(); if (/(α|ά|η|ή)$/.test(w)) return `της ${w}ς`; if (/ος$/.test(w)) return `του ${w.slice(0, -2)}ου`; if (/ός$/.test(w)) return `του ${w.slice(0, -2)}ού`; if (/(ης|ής|ας|άς)$/.test(w)) return `του ${w.slice(0, -1)}`; return w; };
 /** «who finally pays what» line under the expense form */
 function burdenHtml(f) {
   const amt = parseAmount(f.a); if (f.kind !== 'Έξοδο' || !amt) return '';
@@ -47,9 +49,9 @@ function burdenHtml(f) {
   const viaP = f.via && f.kind !== 'Έσοδο' ? P.person(f.via) : null;
   const instN = (f.inst === true || f.inst === 'on') && amt >= 100 ? Number(f.instn || 12) : f.inst?.n || 0;
   const viaLine = viaP ? `💳 Γίνεται οφειλή σε: <b>${esc(viaP.name)}</b> (στις Οφειλές${instN ? ', κάθε δόση τον μήνα της' : ''})` : '';
-  const lines = [...(credLine ? [credLine] : []), ...(viaLine ? [viaLine] : []), `Επιβαρύνονται από αυτό το έξοδο: ${parts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(' · ') || '—'}`];
+  const lines = [...(credLine ? [credLine] : []), ...(viaLine ? [viaLine] : []), `Επιβαρύνονται: ${parts.map(([n, v]) => `<span style="white-space:nowrap">${esc(n)} <b>${eur(v)}</b></span>`).join(' · ') || '—'}`];
   if (x.O === 'Φίλιππος') lines.push('Βγαίνει από τα χρήματα του Φιλίππου (πορτοφόλι του).');
-  else { const net = x.P - x.Q; if (Math.abs(net) > 0.004) lines.push(net > 0 ? `→ Η Χαρά χρωστάει στον Άλκη <b>${eur(net)}</b> από αυτό` : `→ Ο Άλκης χρωστάει στη Χαρά <b>${eur(-net)}</b> από αυτό`); }
+  else { const net = x.P - x.Q; if (Math.abs(net) > 0.004) lines.push(net > 0 ? `Η Χαρά χρωστάει στον Άλκη <b style="white-space:nowrap">${eur(net)}</b>` : `Ο Άλκης χρωστάει στη Χαρά <b style="white-space:nowrap">${eur(-net)}</b>`); }
   if (instN >= 2 && !f.id) lines.push(`💳 Σε ${instN} δόσεις: τα παραπάνω μοιράζονται ανά μήνα — κάθε μήνα μετράει μόνο η δόση του (${eur(Math.floor(amt * 100 / instN) / 100)})`);
   if (othParts.length) lines.push(r.payer === store.state.user ? `→ ${othParts.map(([n, v]) => `${esc(n)} <b>${eur(v)}</b>`).join(', ')} στα Χρωστούμενα (σου τα χρωστάνε)` : '→ Τα Χρωστούμενα μετράνε μόνο όταν πλήρωσες εσύ.');
   if (parseAmount(f.share) != null && f.for !== 'Κοινό') lines.push('<span class="neg">Το «όχι μισό-μισό» ισχύει μόνο με «Κοινό».</span>');
@@ -268,7 +270,7 @@ export default {
         ${(() => { if (k !== 'Έξοδο' || f.occ) return ''; if (!f.cred && !norm(`${f.desc || ''} ${f.cat || ''}`).includes('κοινοχρηστ')) return ''; const cl = P.credits(f.id, f.cred); if (!cl.length) return '';
           return `<label class="f"><span>💳 Πληρωμή από πιστωτικό</span>${seg('cred', [['', 'Όχι'], ...cl.map((c) => [c.id, `${c.name} · ${eur(c.avail)}`])], f.cred || '')}</label>`; })()}
         ${(() => { if (k !== 'Έξοδο' || f.occ || f.payer !== me) return ''; const cp = P.cardPeople(); if (!cp.length && !f.via) return '';
-          return `<div style="margin:-2px 2px 10px">${cp.map((p) => `<label class="row small" style="margin:4px 0"><input type="checkbox" data-via="${esc(p.id)}" style="width:auto" ${f.via === p.id ? 'checked' : ''}> 💳 Με την κάρτα ${esc(p.name)}</label>`).join('')}</div>`; })()}
+          return `<div style="margin:-2px 2px 10px">${cp.map((p) => `<label class="row small" style="margin:4px 0"><input type="checkbox" data-via="${esc(p.id)}" style="width:auto" ${f.via === p.id ? 'checked' : ''}> 💳 Με την κάρτα ${esc(genOf(p.name))}</label>`).join('')}</div>`; })()}
         ${k === 'Έξοδο' && f.payer === 'Και οι 2' ? `<div class="grid2"><label class="f"><span>Έδωσε ο Άλκης (€)</span><input name="both" inputmode="decimal" value="${esc(f.both)}"></label>
           <label class="f"><span>Έδωσε η Χαρά (€)</span><input name="bothX" inputmode="decimal" value="${esc(f.bothX ?? '')}"></label></div>` : ''}
         ${k === 'Έσοδο' ? `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || me], ['Κοινό', 'Άλκης & Χαρά'], ['Φίλιππος', 'Φίλιππος']], f.for || '', 'fit')}</label>${f.for === 'Φίλιππος' ? '<div class="small muted" style="margin:-6px 2px 10px">👶 Μπαίνει στα λεφτά του Φιλίππου</div>' : f.for === 'Κοινό' ? `<div class="burden muted" data-incsplit>${parseAmount(f.a) ? `Μοιράζεται: Άλκης <b>${eur(parseAmount(f.a) / 2)}</b> · Χαρά <b>${eur(parseAmount(f.a) / 2)}</b>` : ''}</div>` : ''}` : forHtml(f, seg)}
@@ -316,8 +318,8 @@ export default {
       ${f.id && f.inst && f.inst.n ? `<div class="note" style="margin-bottom:10px">💳 Δόση ${f.inst.i}/${f.inst.n} · σύνολο ${eur(f.inst.total)}
         <button type="button" class="btn sm ghost red" data-instdel style="margin-left:6px">Διαγραφή όλων των δόσεων</button></div>` : ''}
       ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && !vehCat(f)) ? 'open' : ''}><summary>Περισσότερα ▾</summary>
-        ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό αλλά όχι μισό-μισό: πόσα είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'} (€)</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισό-μισό">
-            <div class="small muted" style="margin:4px 2px 0">Π.χ. λογαριασμός 46,73 € όπου τα 10 € είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'}: γράψε 10 — τα υπόλοιπα χρεώνονται ${me === 'Άλκης' ? 'στη Χαρά' : 'στον Άλκη'}.</div></label>` : ''}
+        ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό, όχι μισό-μισό: πόσα είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'};</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισά-μισά">
+            <div class="small muted" style="margin:4px 2px 0">Π.χ. έξοδο 50 €, τα 10 € είναι ${me === 'Άλκης' ? 'του Άλκη' : 'της Χαράς'}: γράψε 10. Τα άλλα 40 € είναι ${me === 'Άλκης' ? 'της Χαράς' : 'του Άλκη'}.</div></label>` : ''}
         ${k === 'Έξοδο' && vehCat(f) && K.cars().length && !K.isFuelText(f.desc) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
         ${k === 'Έξοδο' && !(f.trip || T.tripOn(f.d || today()) || f.showTrip) ? '<button type="button" class="btn sm ghost" data-showtrip style="margin-bottom:8px">✈️ Σε ταξίδι…</button>' : ''}
         ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι (για να μετράει στα έξοδα του ταξιδιού)</span>
