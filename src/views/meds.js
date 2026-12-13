@@ -233,7 +233,7 @@ export function medSheet(ui, m = null, preset = {}) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-undo]')?.addEventListener('click', async () => { await M.ungive(m); close(); ui.toast('Αναιρέθηκε η τελευταία δόση'); });
     el.querySelector('[data-stop]')?.addEventListener('click', async () => { await store.put(m._sp, m.id, { stopped: M.local(Date.now()) }); close(); ui.toast('Σταμάτησε — δεν έρχονται άλλες ειδοποιήσεις'); });
-    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${m.name}»;`, 'Διαγραφή'))) return; await store.del(m._sp, m.id); close(); });
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(m.name)}»;`, 'Διαγραφή'))) return; await store.del(m._sp, m.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       const name = q('name').value.trim(); if (!name) { ui.toast('Γράψε το φάρμακο'); return; }
       let v;

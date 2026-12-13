@@ -238,7 +238,7 @@ function restoreSheet(ui) {
     const ask = async (snap, label) => {
       let x; try { x = BK.diff(snap); } catch (e) { ui.toast(e.message, 4000); return; }
       if (!x.ch.length) { ui.toast('Ίδιο με τώρα — τίποτα να αλλάξει'); return; }
-      const ok = await ui.confirm(`Επαναφορά «${snap.space.name}» στο αντίγραφο ${label};\n${x.add} θα ξαναμπούν · ${x.upd} θα αλλάξουν · ${x.del} θα σβηστούν (όσα μπήκαν μετά).`, 'Επαναφορά', true);
+      const ok = await ui.confirm(`Επαναφορά «${esc(snap.space.name)}» στο αντίγραφο ${label};\n${x.add} θα ξαναμπούν · ${x.upd} θα αλλάξουν · ${x.del} θα σβηστούν (όσα μπήκαν μετά).`, 'Επαναφορά', true);
       if (!ok) return;
       await BK.restore(snap); close(); ui.toast('Έγινε η επαναφορά ✓ — συγχρονίζεται', 4000); ui.syncNow?.(true);
     };

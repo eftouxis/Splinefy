@@ -91,7 +91,7 @@ function editSheet(c = null) {
       catch (err) { ui.toast('Δεν διαβάστηκε: ' + err.message, 5000); }
     });
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${c.name}»;`, 'Διαγραφή'))) return; await store.del(c._sp, c.id); close(); });
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(c.name)}»;`, 'Διαγραφή'))) return; await store.del(c._sp, c.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       const v = { name: qq('name').value.trim(), code: qq('code').value.trim(), fmt: qq('fmt').value, color: qq('color').value, note: qq('note').value.trim() || null,
         who: who || null, star: qq('star').checked ? 1 : null, arch: qq('arch').checked ? 1 : null, icon: icon || null, emo: emo || null };

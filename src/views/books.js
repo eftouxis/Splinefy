@@ -15,7 +15,7 @@ async function coverFromPhoto(file) {
 }
 const photoBtn = '<label class="btn" style="text-align:center;display:block;margin-top:6px">📷 Δική μου φωτογραφία εξωφύλλου<input type="file" accept="image/*" data-cphoto hidden></label>';     // βιβλία χωρίς εξώφυλλο που ψάξαμε ήδη σε αυτό το άνοιγμα
 const stars5 = (n) => (n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '');
-const cover = (b, big) => (b.cover ? `<img src="${esc(b.cover)}" alt="" style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;object-fit:cover;border-radius:6px;flex:none" loading="lazy" onerror="this.remove()">`
+const cover = (b, big) => (b.cover ? `<img src="${esc(b.cover)}" alt="" style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;object-fit:cover;border-radius:6px;flex:none" loading="lazy" data-gone>`
   : `<div style="width:${big ? 72 : 40}px;height:${big ? 104 : 58}px;border-radius:6px;background:var(--chip);display:grid;place-items:center;font-size:${big ? 30 : 20}px;flex:none">${B.FI[b.fmt] || '📖'}</div>`);
 const lenTxt = (b, v) => (B.isAudio(b) ? B.hm(B.mins(v)) : v ? `${v} σελ.` : '');
 
@@ -250,6 +250,6 @@ export default {
     });
     root.querySelector('[data-export]')?.addEventListener('click', () => exportDoc(b));
     root.querySelector('[data-pick]')?.addEventListener('click', () => pickEdition(ui, b));
-    root.querySelector('[data-del]')?.addEventListener('click', async () => { if (await ui.confirm(`Να διαγραφεί το «${b.title}»;`)) { await B.remove(b.id); ui.go('#/books'); } });
+    root.querySelector('[data-del]')?.addEventListener('click', async () => { if (await ui.confirm(`Να διαγραφεί το «${esc(b.title)}»;`)) { await B.remove(b.id); ui.go('#/books'); } });
   },
 };

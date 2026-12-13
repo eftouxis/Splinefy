@@ -108,7 +108,7 @@ export function choreSheet(ui, c = null, office = false) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-doneon]')?.addEventListener('click', async () => { const d = q('dd').value || t; await C.done(c, d > t ? t : d, q('dn').value.trim() || null); close(); ui.toast(`✓ Έγινε ${d === t ? 'σήμερα' : dFull(d)}`); });
     el.querySelector('[data-allh]')?.addEventListener('click', () => { close(); tab = 'hist'; hOne = c.id; hq = ''; ui.render(); });
-    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${c.name}»;`, 'Διαγραφή'))) return; await store.del(c._sp, c.id); close(); });
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(c.name)}»;`, 'Διαγραφή'))) return; await store.del(c._sp, c.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       const v = vals(); if (!v.name) { ui.toast('Γράψε τι είναι'); return; }
       if (!v.last && !v.next) v.next = t;
@@ -181,7 +181,7 @@ const view = (office) => ({
     root.querySelector('[data-hone]')?.addEventListener('click', () => { hOne = null; ui.render(); });
     const bindHist = (box) => box.querySelectorAll('[data-he]').forEach((r) => r.addEventListener('click', () => { const [id, d, sk] = r.dataset.he.split('|'); const c = store.records('chore').find((x) => x.id === id); if (!c) return;
       if (!sk) { histSheet(ui, c, d); return; }
-      ui.confirm(`«${c.name}»: προσπεράστηκε η ${dFull(d)}${(c.skips || []).find((x) => x.d === d)?.by ? ` (${(c.skips || []).find((x) => x.d === d).by})` : ''}. Να σβηστεί από το ιστορικό; (η λήξη δεν αλλάζει)`, 'Σβήσιμο').then(async (ok) => { if (ok) { await C.delSkip(c, d); ui.toast('Σβήστηκε'); } }); }));
+      ui.confirm(`«${esc(c.name)}»: προσπεράστηκε η ${dFull(d)}${(c.skips || []).find((x) => x.d === d)?.by ? ` (${esc((c.skips || []).find((x) => x.d === d).by)})` : ''}. Να σβηστεί από το ιστορικό; (η λήξη δεν αλλάζει)`, 'Σβήσιμο').then(async (ok) => { if (ok) { await C.delSkip(c, d); ui.toast('Σβήστηκε'); } }); }));
     const hb = root.querySelector('[data-hb]');
     if (hb) {
       bindHist(hb); let tm;

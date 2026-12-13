@@ -124,7 +124,7 @@ function pSheet(p = null, base = null) {
     el.querySelectorAll('[data-kind] button').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.val; el.querySelectorAll('[data-kind] button').forEach((x) => x.classList.toggle('on', x === b)); show(); })); show();
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-openw]')?.addEventListener('click', () => { const w = G.workouts().find((x) => x.id === p.w); close(); if (w) wSheet(w); });
-    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${G.plabel(p)} ${G.pval(p)}»;`, 'Διαγραφή'))) return; await store.del(p._sp, p.id); close(); });
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(G.plabel(p))} ${esc(G.pval(p))}»;`, 'Διαγραφή'))) return; await store.del(p._sp, p.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       const name = qq('name').value.trim(); const raw = qq('v').value.trim();
       const v = kind === 'time' ? G.toSec(raw) : (raw === '' || isNaN(Number(raw.replace(',', '.'))) ? null : Number(raw.replace(',', '.')));
