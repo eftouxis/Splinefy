@@ -1,6 +1,6 @@
 // #/calexp — 💶 Προγραμματισμένα έξοδα από ημερολόγιο: τι αναγνωρίστηκε ως έξοδο, τι έρχεται, και «είναι / δεν είναι έξοδο».
 // #/calexp/no/<key> (από την ειδοποίηση «✕ Όχι»): αυτή τη φορά δεν θέλει καταχώρηση.
-import { esc, dShort, today, addDays } from '../util.js';
+import { esc, eur, dShort, today, addDays } from '../util.js';
 import * as X from '../calendar.js';
 import * as CE from '../calexp.js';
 
@@ -8,8 +8,10 @@ const hm = (e) => (e.ad ? '' : new Date(e.a).toLocaleTimeString('el-GR', { hour:
 export const whenTxt = (e) => { const d = CE.dayOfE(e), t = today(); return `${d === t ? 'σήμερα' : d === addDays(t, 1) ? 'αύριο' : d === addDays(t, -1) ? 'χθες' : dShort(d)}${hm(e) ? ' ' + hm(e) : ''}`; };
 const dot = (e) => `<i style="width:10px;height:10px;border-radius:3px;background:${esc(X.color(e))};flex:none;display:inline-block"></i>`;
 /** γραμμή «για καταχώρηση»: Άλκης / Χαρά / ✕ (και στην αρχική) */
-export const payRow = (x) => `<div class="item" style="gap:8px;flex-wrap:wrap">${dot(x.e)}<span class="grow"><span class="t">${esc(X.title(x.e))}</span> <span class="small muted">${whenTxt(x.e)}</span></span>
-  <span class="row" style="gap:4px;flex:none"><button class="btn sm" data-cepay="${esc(x.k)}" data-p="Άλκης" style="width:auto">Άλκης</button><button class="btn sm" data-cepay="${esc(x.k)}" data-p="Χαρά" style="width:auto">Χαρά</button><button class="btn sm ghost" data-cedone="${esc(x.k)}" title="Δεν χρειάζεται" style="width:auto">✕</button></span></div>`;
+// ο τίτλος ολόκληρος (σε όσες γραμμές χρειαστεί), τα κουμπιά σε δική τους γραμμή από κάτω
+export const payRow = (x) => `<div class="item" style="display:block">
+  <div style="display:flex;gap:8px;align-items:baseline">${dot(x.e)}<div style="flex:1;min-width:0"><div style="font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.3">${esc(X.title(x.e))}</div><div class="small muted">${whenTxt(x.e)}</div></div></div>
+  <div class="row" style="gap:6px;justify-content:flex-end;margin-top:8px"><span class="small muted grow">Πλήρωσε:</span><button class="btn sm" data-cepay="${esc(x.k)}" data-p="Άλκης" style="width:auto">Άλκης</button><button class="btn sm" data-cepay="${esc(x.k)}" data-p="Χαρά" style="width:auto">Χαρά</button><button class="btn sm ghost" data-cedone="${esc(x.k)}" title="Δεν χρειάζεται" style="width:auto">✕</button></div></div>`;
 export function bindPay(root, ui) {
   const find = (k) => CE.pending().find((x) => x.k === k) || (() => { const e = CE.findKey(k); return e ? { e, k } : null; })();
   root.querySelectorAll('[data-cepay]').forEach((b) => b.addEventListener('click', () => { const x = find(b.dataset.cepay); if (x) ui.go(CE.formHash(x, b.dataset.p)); }));
@@ -20,7 +22,7 @@ export function homeCard() {
   let l = []; try { l = CE.pending(); } catch (_) { return ''; }
   if (!l.length) return '';
   return `<div class="card" style="padding-bottom:6px"><div class="row"><span class="mid grow">💶 Έξοδα από ημερολόγιο <span class="small muted">(${l.length})</span></span><a class="small" href="#/calexp">Όλα</a></div>
-    <div class="small muted" style="margin-top:2px">Ποιος πλήρωσε; Μετά γράφεις το ποσό.</div><div class="list" style="margin-top:6px">${l.slice(0, 5).map(payRow).join('')}</div></div>`;
+    <div class="list" style="margin-top:6px">${l.slice(0, 5).map(payRow).join('')}</div></div>`;
 }
 
 let loading = false, err = '';
@@ -29,9 +31,9 @@ export default {
   html() {
     if (!X.ready()) return '<div class="card">📅 Χρειάζεται το script του ημερολογίου (Ρυθμίσεις → «Υπενθυμίσεις με email»).</div>';
     const pend = CE.pending(); const { yes, other } = CE.upcoming(60); const no = CE.noList();
-    const row = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow"><span class="t">${esc(X.title(x.e))}</span><br><span class="small muted">${whenTxt(x.e)} · ${esc(CE.why(x.j))}</span></span>
+    const row = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow" style="min-width:0"><span class="t" style="white-space:normal;overflow-wrap:anywhere">${esc(X.title(x.e))}</span><br><span class="small muted">${whenTxt(x.e)} · ${x.lg ? `<span class="pos">✓ έχει καταχωρηθεί${x.lg.desc ? ` («${esc(x.lg.desc)}» ${eur(x.lg.a)}, ${dShort(x.lg.d)})` : ''}, δεν θα ρωτήσει</span>` : esc(CE.why(x.j))}</span></span>
       <button class="btn sm ghost" data-no="${esc(x.k)}" title="Δεν είναι έξοδο" style="width:auto;flex:none">✕ Όχι έξοδο</button></div>`;
-    const orow = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow"><span class="t">${esc(X.title(x.e))}</span> <span class="small muted">${whenTxt(x.e)}</span></span>
+    const orow = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow" style="min-width:0"><span class="t" style="white-space:normal;overflow-wrap:anywhere">${esc(X.title(x.e))}</span> <span class="small muted">${whenTxt(x.e)}</span></span>
       <button class="btn sm ghost" data-yes="${esc(x.k)}" style="width:auto;flex:none">＋ Έξοδο</button></div>`;
     return `<h2 style="margin-top:4px">💶 Προγραμματισμένα έξοδα από ημερολόγιο</h2>
       ${loading ? '<div class="small muted center">φόρτωση ημερολογίου…</div>' : ''}${err ? `<div class="small neg">${esc(err)}</div>` : ''}
