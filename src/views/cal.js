@@ -41,7 +41,15 @@ function lay(day, list) {
     return { e, s, en: Math.max(en, s + 20) };
   }).sort((x, y) => x.s - y.s || y.en - x.en);
   let group = [], end = -1; const out = [];
-  const flush = () => { const lanes = []; group.forEach((it) => { let i = lanes.findIndex((l) => l <= it.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = it.en; it.lane = i; }); group.forEach((it) => { it.n = lanes.length; out.push(it); }); group = []; };
+  // ομάδα που επικαλύπτεται: τα μεγαλύτερα πρώτα, άρα αριστερά, τα μικρά δεξιά· ίσα πλάτη
+  const flush = () => {
+    const lanes = [];
+    [...group].sort((x, y) => (y.en - y.s) - (x.en - x.s) || x.s - y.s).forEach((it) => {
+      let i = lanes.findIndex((l) => l.every((o) => o.en <= it.s || o.s >= it.en)); if (i < 0) { i = lanes.length; lanes.push([]); }
+      lanes[i].push(it); it.lane = i;
+    });
+    group.forEach((it) => { it.n = lanes.length; out.push(it); }); group = [];
+  };
   items.forEach((it) => { if (it.s >= end && group.length) flush(); group.push(it); end = Math.max(end, it.en); });
   if (group.length) flush();
   return out;
@@ -120,6 +128,21 @@ function paint() {
   cw = Math.max(40, ((root.getBoundingClientRect().width || innerWidth) - 30) / nDays());
   root.classList.toggle('w7', nDays() >= 5); root.innerHTML = topBar() + body(); bind();
   const bs = root.querySelector('[data-bs]'); if (bs) { bs.scrollLeft = diff(start, from) * cw; root.querySelector('[data-hs]').scrollLeft = bs.scrollLeft; }
+  requestAnimationFrame(marquee);
+}
+/** κείμενο που δεν χωράει: κυλάει αργά (πάνω-κάτω στα γεγονότα με ώρα, δεξιά-αριστερά στη σειρά πάνω) */
+function marquee() {
+  if (!root?.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.cx-ev').forEach((el) => {
+    if (el.querySelector('.mq')) return;
+    const top = !!el.closest('.cx-ac');
+    const over = top ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+    if (over < 3) return;
+    el.innerHTML = `<div class="mq${top ? ' h' : ''}">${el.innerHTML}</div>`;
+    const m = el.firstChild; const d = top ? m.scrollWidth - el.clientWidth + 10 : m.scrollHeight - el.clientHeight + 6;
+    if (d < 3) { el.innerHTML = m.innerHTML; return; }
+    el.classList.add('mqon'); m.style.setProperty('--d', `-${d}px`); m.style.animationDuration = `${Math.max(5, 3 + d / 12)}s`;
+  });
 }
 function retitle() { const [a, b] = title(); const t = root.querySelector('.cx-ttl'); if (t) { t.querySelector('b').textContent = a; t.querySelector('span').textContent = b + (loading ? ' · ⟳' : ''); } }
 /** συνεχής κύλιση: η πρώτη ορατή μέρα αλλάζει με το δάχτυλο· κοντά στην άκρη ζωγραφίζονται κι άλλες */
