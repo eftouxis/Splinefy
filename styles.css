@@ -262,3 +262,10 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .h-recent .h-item { border-bottom: 1px solid var(--line); } .h-recent .h-item:last-child { border-bottom: 0; }
 .h-adv { box-shadow: none; margin: 6px 0; } .h-adv.give { border: 2px solid var(--teal); } .h-adv.wait { border: 2px solid var(--red); } .h-adv.ok { background: var(--chip); }
 .h-medon { border-top: 1px solid var(--line); margin-top: 8px; } .h-medon > [data-med] { display: flex; gap: 8px; align-items: center; margin-top: 6px !important; }
+/* ημερολόγιο: κείμενο που δεν χωράει κυλάει αργά */
+.cx-ev .mq { animation: cxmq 8s ease-in-out infinite alternate; will-change: transform; }
+.cx-ev .mq.h { display: inline-block; animation-name: cxmqh; }
+.cx-ac .cx-ev.mqon { text-overflow: clip; }
+@keyframes cxmq { 0%, 20% { transform: translateY(0); } 80%, 100% { transform: translateY(var(--d)); } }
+@keyframes cxmqh { 0%, 20% { transform: translateX(0); } 80%, 100% { transform: translateX(var(--d)); } }
+.cx-dragging .cx-ev .mq, .cx-ghost .mq { animation-play-state: paused; }
