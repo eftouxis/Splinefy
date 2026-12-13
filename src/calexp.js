@@ -57,13 +57,47 @@ export function sameName(a, b) {
   const set = new Set(wl); const hit = ws.filter((w) => set.has(w)).length;
   return hit >= 2 && hit / ws.length >= 0.6;
 }
-/** καταχωρήθηκε ήδη; (από εδώ, ή υπάρχει έξοδο με το ίδιο όνομα από 7 μέρες πριν ως 3 μέρες μετά — π.χ. εισιτήρια που πληρώθηκαν νωρίτερα) */
-export function loggedTx(e, txs) {
-  const t = tk(e), d = dayOfE(e), d1 = addDays(d, -7), d2 = addDays(d, 3);
-  return txs.find((r) => r.d >= d1 && r.d <= d2 && r.desc && sameName(t, clean(r.desc))) || null;
-}
 const clean = (s) => norm(s).replace(/[^a-z0-9α-ω ]+/g, ' ').replace(/\s+/g, ' ').trim();
-function logged(e, k, txs) { return !!(P().done || {})[k] || !!loggedTx(e, txs); }
+const LSG = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
+// ---- ιστορικό: πότε έγινε κάθε συμβάν τους τελευταίους ~6 μήνες (μόνο τίτλος → μέρες), μία φορά τη μέρα από το script
+const BACK = 183;
+let hist = LSG('calx.hist', null);
+export async function loadHist(force = false) {
+  if (!X.ready() || (!force && hist && Date.now() - hist.at < 20 * 36e5)) return false;
+  const t = today(); const from = addDays(t, -BACK - 10), to = addDays(t, -1);
+  const idx = {};
+  for (const e of await X.peek(from, to)) { if (skip(e)) continue; const n = tk(e); if (!n) continue; (idx[n] = idx[n] || []).push(dayOfE(e)); }
+  hist = { at: Date.now(), from, idx }; try { localStorage.setItem('calx.hist', JSON.stringify(hist)); } catch (_) { /* γεμάτο */ }
+  return true;
+}
+/** η προηγούμενη φορά του ίδιου συμβάντος (ιστορικό + ό,τι έχει η συσκευή) */
+function prevDay(n, d) {
+  let best = '';
+  if (hist) for (const [k, ds] of Object.entries(hist.idx)) if (sameName(n, k)) for (const x of ds) if (x < d && x > best) best = x;
+  for (const e of X.inRange(addDays(d, -60), addDays(d, -1), true)) { const x = dayOfE(e); if (x < d && x > best && !skip(e) && sameName(n, tk(e))) best = x; }
+  return best;
+}
+/** ποιο έξοδο ανήκει σε ποιο συμβάν: έξοδο με το ίδιο όνομα από 6 μήνες πριν (εισιτήρια, παραστάσεις) ως 3 μέρες μετά,
+ *  αλλά όχι πριν από την προηγούμενη φορά του ίδιου συμβάντος (το κούρεμα του προηγούμενου μήνα δεν μετράει για το επόμενο).
+ *  Κάθε έξοδο πάει σε ένα μόνο συμβάν (το πρώτο χρονικά). Χωρίς ιστορικό (δεν φορτώθηκε ακόμα): μόνο 7 μέρες πριν. */
+let mm = null;
+function matches() {
+  if (mm && Date.now() - mm.at < 1000) return mm.m;
+  const t = today(); const m = new Map(); const used = new Set();
+  const txs = txsNear(addDays(t, -14 - BACK)).filter((r) => r.desc).map((r) => ({ r, n: clean(r.desc) }));
+  const evs = X.inRange(addDays(t, -14), addDays(t, 60), true).filter((e) => judge(e)).sort((a, b) => startMs(a) - startMs(b));
+  for (const e of evs) {
+    const n = tk(e), d = dayOfE(e), pv = prevDay(n, d);
+    let lo = hist ? addDays(d, -BACK) : addDays(d, -7); if (pv && addDays(pv, 4) > lo) lo = addDays(pv, 4);
+    const hi = addDays(d, 3);
+    const c = txs.filter((x) => !used.has(x.r) && x.r.d >= lo && x.r.d <= hi && sameName(n, x.n))
+      .sort((a, b) => Math.abs(Date.parse(a.r.d) - Date.parse(d)) - Math.abs(Date.parse(b.r.d) - Date.parse(d)))[0];
+    if (c) { used.add(c.r); m.set(X.keyOf(e), c.r); }
+  }
+  mm = { at: Date.now(), m }; return m;
+}
+export const loggedTx = (e) => matches().get(X.keyOf(e)) || null;
+function logged(e, k) { return !!(P().done || {})[k] || !!loggedTx(e); }
 export const txsNear = (from) => store.records('tx').filter((r) => r.kind === 'Έξοδο' && r.d >= from && !r.skipped);
 
 /** επερχόμενα (days μέρες) που αναγνωρίστηκαν ως έξοδα, και τα υπόλοιπα */
@@ -73,24 +107,24 @@ export function upcoming(days = 60) {
     if (startMs(e) < now - 60000) continue;
     const j = judge(e); if (j) yes.push({ e, j, k: X.keyOf(e) }); else if (!skip(e)) other.push({ e, k: X.keyOf(e) });
   }
-  const txs = txsNear(addDays(t, -7)); for (const x of yes) x.lg = (P().done || {})[x.k] ? {} : loggedTx(x.e, txs);
+  for (const x of yes) x.lg = (P().done || {})[x.k] ? {} : loggedTx(x.e);
   const by = (a, b) => startMs(a.e) - startMs(b.e);
   return { yes: yes.sort(by), other: other.sort(by) };
 }
 /** ήρθε η ώρα τους (τις τελευταίες 14 μέρες, μετά το since) και δεν έχουν καταχωρηθεί */
 export function pending() {
-  const now = Date.now(), t = today(), s = since(); const txs = txsNear(addDays(t, -22)); const out = [];
+  const now = Date.now(), t = today(), s = since(); const out = [];
   for (const e of X.inRange(addDays(t, -14), t, true)) {
     const at = startMs(e); if (at > now || at < s || now - at > 14 * 864e5) continue;
     const j = judge(e); if (!j) continue; const k = X.keyOf(e);
-    if (!logged(e, k, txs)) out.push({ e, j, k, at });
+    if (!logged(e, k)) out.push({ e, j, k, at });
   }
   return out.sort((a, b) => b.at - a.at);
 }
 /** για τις ειδοποιήσεις: τα επόμενα 21 μέρες */
 export function toNotify() {
-  const s = since(); const txs = txsNear(addDays(today(), -10));
-  return upcoming(21).yes.concat(pending()).filter((x) => startMs(x.e) >= s && !logged(x.e, x.k, txs));
+  const s = since();
+  return upcoming(21).yes.concat(pending()).filter((x) => startMs(x.e) >= s && !logged(x.e, x.k));
 }
 /** η φόρμα εξόδου, έτοιμη: τίτλος, μέρα, ποιος πλήρωσε (το ποσό το γράφεις εσύ) */
 export function formHash(x, payer) {

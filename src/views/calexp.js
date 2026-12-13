@@ -56,7 +56,7 @@ export default {
       const t = today(), to = addDays(t, 60);
       if (Date.now() - X.loadedAt(t, to) > 10 * 60000) {
         loading = true; err = '';
-        (async () => { try { if (!X.cals.length) await X.loadCals(); await X.fetchRange(addDays(t, -14), to); } catch (e) { err = e.message || String(e); } loading = false; if (/^#\/calexp/.test(location.hash)) ui.render(); })();
+        (async () => { try { if (!X.cals.length) await X.loadCals(); await X.fetchRange(addDays(t, -14), to); await CE.loadHist(); } catch (e) { err = e.message || String(e); } loading = false; if (/^#\/calexp/.test(location.hash)) ui.render(); })();
       }
     }
   },

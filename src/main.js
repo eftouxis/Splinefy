@@ -147,7 +147,8 @@ let syncTimer = null;
 function calPrefetch() {
   const app = native.isApp && typeof window.SplinefyApp?.calWidget === 'function';
   import('./calendar.js').then(async (X) => { if (!X.ready() || (!app && !X.cals.length)) return; const U = await import('./util.js'); const t = U.today(); const to = U.addDays(t, 21);
-    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, to) > 10 * 60000) { await X.fetchRange(t, to); native.update(); if (/^#?\/?$/.test(location.hash) && current?.live) render(); } else native.calWidget(); }).catch(() => {});
+    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, to) > 10 * 60000) { await X.fetchRange(t, to); native.update(); if (/^#?\/?$/.test(location.hash) && current?.live) render(); } else native.calWidget();
+    try { if (await (await import('./calexp.js')).loadHist()) native.update(); } catch (_) { /* script παλιό / χωρίς ίντερνετ: ξανά στο επόμενο άνοιγμα */ } }).catch(() => {});
 }
 async function syncNow(manual = false) {
   if (!store.state.user) return;
