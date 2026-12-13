@@ -7,6 +7,7 @@ import { rxSheet, medSheet, medCard, bindMeds } from './meds.js';
 import * as MD from '../meds.js';
 import { parseRx } from '../meds.js';
 import { editPhoto } from './photoedit.js';
+import { isApp } from '../native.js';
 
 const TABS_ADULT = [['sum', 'Σύνοψη'], ['log', 'Ημερολόγιο'], ['meds', 'Φάρμακα'], ['hist', 'Ιστορικό'], ['labs', 'Εξετάσεις'], ['guides', 'Οδηγίες γιατρού'], ['docs', 'Έγγραφα']];
 const TABS = [['sum', 'Σύνοψη'], ['log', 'Ημερολόγιο'], ['meds', 'Φάρμακα'], ['hist', 'Ιστορικό'], ['labs', 'Εξετάσεις'], ['vac', 'Εμβόλια'], ['growth', 'Ανάπτυξη'], ['docs', 'Έγγραφα']];
@@ -163,10 +164,10 @@ function logSheet(k, x = null) {
   const amt = ['med', 'food', 'bottle', 'pump'].includes(k);
   sheet(`<div class="mid">${K[0]} ${x ? K[1] : `Νέο: ${K[1]}`}${H.profiles().length > 1 ? ` · ${esc(H.firstName(H.profile()))}` : ''}</div>
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc((x?.t || nowT()).slice(0, 10))}"></label><label class="f"><span>Ώρα</span><input type="time" name="tm" value="${esc((x?.t || nowT()).slice(11, 16))}"></label></div>
-    ${k === 'temp' ? `<label class="f"><span>Θερμοκρασία °C</span><input name="val" inputmode="decimal" value="${esc(dec(x?.val))}" placeholder="38,5"></label><div class="chips" style="margin:-4px 0 10px">${['37,5', '38', '38,5', '39', '39,5'].map((t) => `<button type="button" class="chip" data-tv="${t}">${t}</button>`).join('')}</div>` : ''}
-    ${k === 'growth' ? `<div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" value="${dec(x?.w)}"></label><label class="f"><span>Ύψος cm</span><input name="h" inputmode="decimal" value="${dec(x?.h)}"></label><label class="f"><span>Π.Κ. cm</span><input name="hc" inputmode="decimal" value="${dec(x?.hc)}"></label></div>` : ''}
+    ${k === 'temp' ? `<label class="f"><span>Θερμοκρασία °C</span><input name="val" inputmode="decimal" data-nocalc value="${esc(dec(x?.val))}" placeholder="38,5"></label><div class="chips" style="margin:-4px 0 10px">${['37,5', '38', '38,5', '39', '39,5'].map((t) => `<button type="button" class="chip" data-tv="${t}">${t}</button>`).join('')}</div>` : ''}
+    ${k === 'growth' ? `<div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" data-nocalc value="${dec(x?.w)}"></label><label class="f"><span>Ύψος cm</span><input name="h" inputmode="decimal" data-nocalc value="${dec(x?.h)}"></label><label class="f"><span>Π.Κ. cm</span><input name="hc" inputmode="decimal" data-nocalc value="${dec(x?.hc)}"></label></div>` : ''}
     ${k !== 'temp' && k !== 'growth' ? `<label class="f"><span>${{ med: 'Φάρμακο', sym: 'Σύμπτωμα', visit: 'Γιατρός / ειδικότητα', vacc: 'Εμβόλιο', exam: 'Εξετάσεις', teeth: 'Δόντι' }[k] || 'Τίτλος'}</span><input name="title" value="${esc(x?.title || '')}"></label>` : ''}
-    ${amt ? `<div class="grid2"><label class="f"><span>Ποσότητα</span><input name="val" inputmode="decimal" value="${esc(dec(x?.val))}"></label><label class="f"><span>Μονάδα</span><input name="unit" value="${esc(x?.unit || (k === 'med' ? 'ml' : ''))}"></label></div>` : ''}
+    ${amt ? `<div class="grid2"><label class="f"><span>Ποσότητα</span><input name="val" inputmode="decimal" data-nocalc value="${esc(dec(x?.val))}"></label><label class="f"><span>Μονάδα</span><input name="unit" value="${esc(x?.unit || (k === 'med' ? 'ml' : ''))}"></label></div>` : ''}
     <label class="f"><span>Σημειώσεις</span><textarea name="text" rows="${k === 'note' || k === 'visit' ? 5 : 3}" placeholder="${k === 'sym' ? 'π.χ. βήχας τη νύχτα' : ''}">${esc(x?.text || '')}</textarea></label>
     ${k === 'med' && !x ? '<button type="button" class="btn sm" data-tomed style="width:auto;margin:-2px 0 10px">🔔 Θέλει πρόγραμμα με υπενθυμίσεις;</button>' : ''}
     ${k === 'sym' || k === 'visit' ? `${x?.dr || k === 'visit' ? '' : `<button type="button" class="btn sm" data-showdr style="width:auto;margin:0 0 10px">👩‍⚕️ + Τι είπε ${H.isAdult() ? 'ο γιατρός' : 'η παιδίατρος'}</button>`}
@@ -274,7 +275,7 @@ function feverNow(child = null) {
   sheet(`<div class="row"><div class="mid grow">🌡️ Πυρετός</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
     <div data-kids class="chips" style="margin-top:8px"></div>
     <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn" data-st="-1" style="width:56px;margin:0;font-size:20px">−</button>
-      <input name="val" inputmode="decimal" placeholder="°C" autocomplete="off" style="text-align:center;font-size:26px;font-weight:800;padding:8px">
+      <input name="val" inputmode="decimal" data-nocalc placeholder="°C" autocomplete="off" style="flex:1;min-width:0;width:auto;text-align:center;font-size:26px;font-weight:800;padding:8px">
       <button type="button" class="btn" data-st="1" style="width:56px;margin:0;font-size:20px">+</button></div>
     <div class="chips" style="margin:8px 0 4px;justify-content:center">${['37,5', '38', '38,5', '39', '39,5'].map((t) => `<button type="button" class="chip" data-tv="${t}">${t}</button>`).join('')}</div>
     <div data-adv></div>
@@ -306,9 +307,10 @@ function feverNow(child = null) {
           <b style="white-space:nowrap;color:${okNow ? 'var(--green)' : 'var(--red)'}">${okNow ? '✓ τώρα' : `από ${whenTxt(n.at)}`}</b></div>`; }).join('')}</div>
         <div class="small muted" style="margin:0 2px 6px">${esc(P.drugs.filter((d) => d?.name && d.everyH).map((d) => `${d.name} κάθε ${d.everyH}ω`).join(' · '))}${P.crossH ? ` · ανάμεσα στα δύο ${esc(P.crossH)}ω` : ''} · από ${esc(P.threshold)}°C</div>
         ${P.notes ? `<div class="small" style="white-space:pre-line;margin:0 2px 6px">📋 ${esc(P.notes)}</div>` : ''}
-        <div class="row" style="gap:12px;margin:0 2px 4px"><button class="h-lnk" data-allg>📋 Όλες οι οδηγίες</button><button class="h-lnk" data-fe>✎ Αλλαγή οδηγιών</button></div>`;
+        <div class="row wrap" style="gap:12px;margin:0 2px 4px"><button class="h-lnk" data-allg>📋 Όλες οι οδηγίες</button><button class="h-lnk" data-fe>✎ Αλλαγή οδηγιών</button><button class="h-lnk" data-rep>📤 Για την παιδίατρο</button></div>`;
       box.innerHTML = h;
       el.querySelector('[data-allg]').onclick = () => { close(); guidesSheet(); };
+      el.querySelector('[data-rep]').onclick = () => { close(); reportSheet(); };
       el.querySelector('[data-fe]').onclick = () => { close(); feverSheet(); };
       el.querySelector('[data-gave]')?.addEventListener('click', async () => {
         const at = nowT(), tv = T(), r = C();
@@ -328,18 +330,86 @@ function feverNow(child = null) {
     };
   });
 }
+// ---------- 📤 η τελευταία αρρώστια για την παιδίατρο ----------
+/** the report as a picture (PNG): for Viber, with the temperature chart */
+async function reportImage(rep) {
+  const W = 1000, PAD = 44, F = H.feverFrom();
+  const cv = document.createElement('canvas'); const x = cv.getContext('2d');
+  const font = (sz, b) => `${b ? 700 : 400} ${sz}px -apple-system, Segoe UI, Roboto, sans-serif`;
+  const lines = rep.text.split('\n'); const items = []; let sec = 0;
+  for (const l of lines) {
+    if (!l.trim()) { sec = 2; items.push({ gap: 14 }); continue; }
+    if (!items.length) { items.push({ t: l, sz: 38, b: 1 }); sec = 1; continue; }
+    if (sec === 1) { items.push({ t: l, sz: 27, c: '#556' }); continue; }
+    const m = l.match(/^(\d\d:\d\d)\s+(.*)$/);
+    if (m) { const v = m[2].match(/🌡️ ([\d,]+)°C/); items.push({ tm: m[1], t: m[2], sz: 28, c: v && H.num(v[1]) >= F ? '#c0392b' : m[2].startsWith('💊') ? '#1b7a6e' : '#1d2733', b: !!v && H.num(v[1]) >= F }); continue; }
+    if (/^\s{4,}/.test(l)) { items.push({ t: l.trim(), sz: 24, c: '#445', ind: 1 }); continue; }
+    items.push({ t: l.trim(), sz: 29, b: 1, day: 1 });
+  }
+  // chart (plain SVG → image, no foreignObject)
+  let chart = null; const svg = (rep.html.match(/<svg[\s\S]*?<\/svg>/) || [])[0];
+  if (svg) { chart = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" ')); }); }
+  const wrap = (it) => { x.font = font(it.sz, it.b); const maxW = W - PAD * 2 - (it.tm ? 100 : it.ind ? 100 : 0); const out = []; let cur = '';
+    for (const w of it.t.split(' ')) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } out.push(cur); return out; };
+  const chartH = chart ? Math.round((W - PAD * 2) * 340 / 1280) + 20 : 0;
+  let h = PAD; for (const it of items) { if (it.gap) { h += it.gap; continue; } if (it.day) h += 14; h += wrap(it).length * it.sz * 1.38; }
+  h += chartH + PAD;
+  cv.width = W; cv.height = Math.ceil(h); x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height); x.textBaseline = 'top';
+  let y = PAD, chartDone = !chart;
+  for (const it of items) {
+    if (it.gap) { if (!chartDone) { x.drawImage(chart, PAD, y + 6, W - PAD * 2, chartH - 20); y += chartH; chartDone = true; } y += it.gap; continue; }
+    if (it.day) { y += 14; x.fillStyle = '#eef2f5'; x.fillRect(PAD - 10, y - 6, W - PAD * 2 + 20, it.sz * 1.38 + 4); }
+    x.font = font(it.sz, it.b); x.fillStyle = it.c || '#1d2733';
+    if (it.tm) { x.save(); x.font = font(it.sz, 0); x.fillStyle = '#778'; x.fillText(it.tm, PAD, y); x.restore(); }
+    for (const l of wrap(it)) { x.font = font(it.sz, it.b); x.fillStyle = it.c || '#1d2733'; x.fillText(l, PAD + (it.tm || it.ind ? 100 : 0), y); y += it.sz * 1.38; }
+  }
+  const b = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  return new File([b], `${rep.name}_${rep.from}.png`, { type: 'image/png' });
+}
+function reportSheet() {
+  const st = H.illnessStart(); if (!st) { ui.toast('Δεν υπάρχουν καταγραφές ακόμα'); return; }
+  let from = st;
+  sheet(`<div class="row"><div class="mid grow">📤 Για ${H.isAdult() ? 'τον γιατρό' : 'την παιδίατρο'} · ${esc(H.firstName(H.profile()))}</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
+    <div class="small muted" style="margin:4px 2px 8px">Η τελευταία αρρώστια: θερμοκρασίες, φάρμακα, συμπτώματα και σημειώσεις, μέρα–μέρα.</div>
+    <div class="row" style="gap:8px;align-items:center"><label class="f grow" style="margin:0"><span>Από</span><input type="date" name="from" value="${esc(st)}"></label><div class="small muted" data-n style="padding-top:18px"></div></div>
+    <pre data-pv style="white-space:pre-wrap;font:13px/1.45 system-ui;background:var(--chip);border-radius:12px;padding:10px 12px;max-height:38vh;overflow:auto;margin:10px 0"></pre>
+    <button class="btn primary" data-sh="text">💬 Στείλε ως κείμενο (Viber, email…)</button>
+    <button class="btn" data-sh="img">🖼️ Στείλε ως εικόνα, με διάγραμμα</button>
+    ${isApp ? '' : '<button class="btn" data-sh="pdf">📄 PDF / εκτύπωση</button>'}
+    <button class="btn ghost" data-sh="copy">📋 Αντιγραφή</button>`, (el, close) => {
+    let rep = null;
+    const draw = () => { rep = { ...H.illnessReport(H.cur(), from), name: H.firstName(H.profile()) || 'report' }; el.querySelector('[data-pv]').textContent = rep.text; el.querySelector('[data-n]').textContent = `${rep.n} καταγραφές`; };
+    draw();
+    el.querySelector('[name=from]').addEventListener('change', (e) => { from = e.target.value || st; draw(); });
+    el.querySelector('[data-x]').onclick = close;
+    const copy = async () => { try { await navigator.clipboard.writeText(rep.text); ui.toast('Αντιγράφηκε ✓'); } catch { ui.toast('Δεν αντιγράφηκε'); } };
+    el.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = async () => {
+      const k = b.dataset.sh;
+      if (k === 'copy') return copy();
+      if (k === 'text') { try { if (navigator.share) { await navigator.share({ text: rep.text }); return; } } catch (e) { if (e?.name === 'AbortError') return; } return copy(); }
+      if (k === 'img') {
+        b.disabled = true; try { const f = await reportImage(rep);
+          try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+          const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); ui.toast('Κατέβηκε η εικόνα ✓');
+        } finally { b.disabled = false; } return;
+      }
+      if (k === 'pdf') { const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+        fr.srcdoc = rep.html; fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch { ui.toast('Δεν άνοιξε η εκτύπωση'); } setTimeout(() => fr.remove(), 60000); }; }
+    }));
+  });
+}
 function feverSheet() {
   const P = H.feverRules() || {}; const D = [...(P.drugs || []), {}, {}].slice(0, 2);
   const drugHtml = (d, i) => `<div class="card" style="padding:10px;margin:8px 0;background:var(--chip);box-shadow:none" data-drug="${i}">
     <b>${i === 0 ? '1ο φάρμακο (πρώτα)' : '2ο φάρμακο (αν δεν επιτρέπεται ακόμα το 1ο)'}</b>
     <div class="grid2" style="margin-top:6px"><label class="f"><span>Όνομα</span><input data-f="name" value="${esc(d.name || '')}" placeholder="${i ? 'π.χ. Algofren' : 'π.χ. Depon'}"></label><label class="f"><span>Άλλα ονόματα (,)</span><input data-f="alias" value="${esc(d.alias || '')}" placeholder="${i ? 'αλγκοφρεν, ibuprofen' : 'ντεπον, παρακεταμόλη'}"></label></div>
     <label class="f"><span>Δόση</span><select data-f="mode">${[['kgdiv', 'ml = κιλά ÷ αριθμό (π.χ. ½ των κιλών → 2)'], ['mgkg', 'mg ανά κιλό (+ συγκέντρωση σιροπιού)'], ['mlkg', 'ml ανά κιλό'], ['fixed', 'σταθερά ml']].map(([v, l]) => `<option value="${v}" ${(d.mode || 'kgdiv') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <div class="grid3" data-m="mgkg mlkg"><label class="f" data-m="mgkg mlkg"><span data-pl>${d.mode === 'mlkg' ? 'ml/kg' : 'mg/kg'}</span><input data-f="perKg" inputmode="decimal" value="${esc(d.perKg || '')}"></label><label class="f" data-m="mgkg"><span>mg στο σιρόπι</span><input data-f="concMg" inputmode="decimal" value="${esc(d.concMg || '')}" placeholder="π.χ. 120"></label><label class="f" data-m="mgkg"><span>ανά ml</span><input data-f="concMl" inputmode="decimal" value="${esc(d.concMl || '')}" placeholder="π.χ. 5"></label></div>
-    <div data-m="kgdiv"><label class="f"><span>Κιλά διά</span><input data-f="div" inputmode="decimal" value="${esc(d.div || '')}" placeholder="${i ? 'π.χ. 3' : 'π.χ. 2'}"></label></div>
-    <div data-m="fixed"><label class="f"><span>ml</span><input data-f="fixed" inputmode="decimal" value="${esc(d.fixed || '')}"></label></div>
-    <div class="grid2"><label class="f"><span>Ίδιο φάρμακο κάθε (ώρες)</span><input data-f="everyH" inputmode="decimal" value="${esc(d.everyH || '')}"></label><label class="f"><span>Μέγιστο ml ανά δόση (αν υπάρχει)</span><input data-f="maxMl" inputmode="decimal" value="${esc(d.maxMl || '')}"></label></div></div>`;
+    <div class="grid3" data-m="mgkg mlkg"><label class="f" data-m="mgkg mlkg"><span data-pl>${d.mode === 'mlkg' ? 'ml/kg' : 'mg/kg'}</span><input data-f="perKg" inputmode="decimal" data-nocalc value="${esc(d.perKg || '')}"></label><label class="f" data-m="mgkg"><span>mg στο σιρόπι</span><input data-f="concMg" inputmode="decimal" data-nocalc value="${esc(d.concMg || '')}" placeholder="π.χ. 120"></label><label class="f" data-m="mgkg"><span>ανά ml</span><input data-f="concMl" inputmode="decimal" data-nocalc value="${esc(d.concMl || '')}" placeholder="π.χ. 5"></label></div>
+    <div data-m="kgdiv"><label class="f"><span>Κιλά διά</span><input data-f="div" inputmode="decimal" data-nocalc value="${esc(d.div || '')}" placeholder="${i ? 'π.χ. 3' : 'π.χ. 2'}"></label></div>
+    <div data-m="fixed"><label class="f"><span>ml</span><input data-f="fixed" inputmode="decimal" data-nocalc value="${esc(d.fixed || '')}"></label></div>
+    <div class="grid2"><label class="f"><span>Ίδιο φάρμακο κάθε (ώρες)</span><input data-f="everyH" inputmode="decimal" data-nocalc value="${esc(d.everyH || '')}"></label><label class="f"><span>Μέγιστο ml ανά δόση (αν υπάρχει)</span><input data-f="maxMl" inputmode="decimal" data-nocalc value="${esc(d.maxMl || '')}"></label></div></div>`;
   sheet(`<div class="mid">📋 Οδηγίες πυρετού</div><div class="small muted" style="margin:4px 2px 8px">Γράψε τα όπως τα είπε η παιδίατρος (ή όπως γράφει η συσκευασία για το βάρος του). Ισχύουν για όλα τα παιδιά — η δόση βγαίνει από το βάρος του καθενός.</div>
-    <div class="grid2"><label class="f"><span>Αντιπυρετικό από (°C)</span><input name="threshold" inputmode="decimal" value="${esc(P.threshold || '')}" placeholder="π.χ. 38"></label><label class="f"><span>Διαφορά ανάμεσα στα 2 φάρμακα (ώρες)</span><input name="crossH" inputmode="decimal" value="${esc(P.crossH || '')}" placeholder="π.χ. 4"></label></div>
+    <div class="grid2"><label class="f"><span>Αντιπυρετικό από (°C)</span><input name="threshold" inputmode="decimal" data-nocalc value="${esc(P.threshold || '')}" placeholder="π.χ. 38"></label><label class="f"><span>Διαφορά ανάμεσα στα 2 φάρμακα (ώρες)</span><input name="crossH" inputmode="decimal" data-nocalc value="${esc(P.crossH || '')}" placeholder="π.χ. 4"></label></div>
     ${D.map(drugHtml).join('')}
     <label class="f"><span>Άλλες οδηγίες (π.χ. πότε να την πάρετε τηλέφωνο)</span><textarea name="notes" rows="3">${esc(P.notes || '')}</textarea></label>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
@@ -501,7 +571,7 @@ const TAB = {
     if (lf !== 'care') { for (const l of H.labs()) push(l.d, { _lab: l, t: `${l.d}T00:00` }); for (const v of H.visits()) push(v.d, { _visit: v, t: `${v.d}T00:01` }); }
     for (const [d, xs] of days) xs.sort((a, b) => (a.t < b.t ? 1 : -1)); const ord = [...days.keys()].sort().reverse(); const days2 = new Map(ord.map((d) => [d, days.get(d)]));
     const n = ad ? 0 : H.logs().filter((x) => !H.LOGK[x.k]?.[2]).length;
-    let h = `<div class="card" style="padding:12px">${tiles()}<div class="row" style="margin-top:8px"><span class="grow"></span><button class="h-lnk" data-guides>📋 Οδηγίες ${DR()}</button></div></div>
+    let h = `<div class="card" style="padding:12px">${tiles()}<div class="row" style="margin-top:8px;gap:14px"><span class="grow"></span>${H.illnessStart() ? `<button class="h-lnk" data-rep>📤 Για ${ad ? 'τον γιατρό' : 'την παιδίατρο'}</button>` : ''}<button class="h-lnk" data-guides>📋 Οδηγίες ${DR()}</button></div></div>
       ${EV.filter((e) => !e.done).length ? `<div class="card" style="padding:4px 14px"><div class="small muted" style="margin-top:8px">Σε εξέλιξη</div>${EV.filter((e) => !e.done).map(evRow).join('')}</div>` : ''}
       ${n ? `<div class="chips" style="margin-bottom:10px">${[['health', 'Υγεία'], ['care', 'Φροντίδα μωρού'], ['all', 'Όλα']].map(([k, l]) => `<button class="chip ${logF === k ? 'on' : ''}" data-logf="${k}">${l}</button>`).join('')}</div>` : ''}`;
     if (!days2.size) return h + '<div class="card muted center">Τίποτα ακόμα.</div>';
@@ -631,7 +701,7 @@ function visitSheet(v = null) {
     <label class="f"><span>Τίτλος / διάγνωση</span><input name="title" value="${esc(v?.title || '')}" placeholder="π.χ. Ίωση, MMR (2η δόση)"></label>
     <label class="f"><span>Σημειώσεις (ευρήματα, οδηγίες)</span><textarea name="text" rows="4">${esc(v?.text || '')}</textarea></label>
     <label class="f"><span>Φάρμακα (ένα σε κάθε γραμμή)</span><textarea name="meds" rows="3" placeholder="π.χ. Depon σιρόπι 5 ml 3×/ημ × 5 ημ">${esc((v?.meds || []).join('\n'))}</textarea></label>
-    <div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" value="${dec(v?.w)}"></label><label class="f"><span>Ύψος cm</span><input name="h" inputmode="decimal" value="${dec(v?.h)}"></label><label class="f"><span>Π.Κ. cm</span><input name="hc" inputmode="decimal" value="${dec(v?.hc)}"></label></div>
+    <div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" data-nocalc value="${dec(v?.w)}"></label><label class="f"><span>Ύψος cm</span><input name="h" inputmode="decimal" data-nocalc value="${dec(v?.h)}"></label><label class="f"><span>Π.Κ. cm</span><input name="hc" inputmode="decimal" data-nocalc value="${dec(v?.hc)}"></label></div>
     ${attachHtml()}
     <button class="btn primary" data-ok>Αποθήκευση</button>${v ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const g = (n) => el.querySelector(`[name=${n}]`).value.trim(); const nv = (n) => { const x = H.num(g(n)); return isNaN(x) ? null : x; };
@@ -661,7 +731,7 @@ function labSheet(l = null) {
     const box = el.querySelector('[data-rows]');
     const read = () => box.querySelectorAll('.h-lr').forEach((r, i) => { rows[i] = [r.querySelector('[data-k]').value.trim(), r.querySelector('[data-v]').value.trim(), r.querySelector('[data-u]').value.trim(), r.querySelector('[data-r]').value.trim()]; });
     const draw = () => {
-      box.innerHTML = rows.map((r, i) => `<div class="h-lr"><input data-k value="${esc(r[0] ? H.aName(r[0]) : '')}" placeholder="Εξέταση"><input data-v value="${esc(r[1])}" placeholder="Τιμή" inputmode="decimal"><input data-u value="${esc(r[2])}" placeholder="Μονάδα"><input data-r value="${esc(r[3] === '!' ? '!' : r[3])}" placeholder="Όρια"><button type="button" data-rm="${i}">✕</button></div>`).join('');
+      box.innerHTML = rows.map((r, i) => `<div class="h-lr"><input data-k value="${esc(r[0] ? H.aName(r[0]) : '')}" placeholder="Εξέταση"><input data-v data-nocalc value="${esc(r[1])}" placeholder="Τιμή" inputmode="decimal" data-nocalc><input data-u value="${esc(r[2])}" placeholder="Μονάδα"><input data-r value="${esc(r[3] === '!' ? '!' : r[3])}" placeholder="Όρια"><button type="button" data-rm="${i}">✕</button></div>`).join('');
       box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { read(); rows.splice(Number(b.dataset.rm), 1); draw(); }));
       box.querySelectorAll('[data-k]').forEach((inp) => sugg(inp, names, { after: inp.closest('.h-lr'), max: 6 }));
       box.querySelectorAll('[data-k]').forEach((inp) => inp.addEventListener('change', () => { const row = inp.closest('.h-lr'); const k = H.aKey(inp.value); const last = k && lastOf(k); if (last) { if (!row.querySelector('[data-u]').value) row.querySelector('[data-u]').value = last.unit; if (!row.querySelector('[data-r]').value) row.querySelector('[data-r]').value = last.ref; } }));
@@ -822,6 +892,7 @@ function bindBody(root, closeInfo, me = null) {
   on('[data-log]', (b, e) => { if (e.target.closest('[data-txlink]')) return; logSheet(null, H.logs().find((x) => x.id === b.dataset.log)); });
   on('[data-newlog]', (b) => logSheet(b.dataset.newlog));
   on('[data-guides]', () => guidesSheet());
+  on('[data-rep]', () => reportSheet());
   on('[data-ev]', (b) => evSheet(H.events().find((x) => x.id === b.dataset.ev)));
   on('[data-add]', (b) => doAdd(b.dataset.add));
   on('[data-medopen]', (b) => { const m = MD.all().find((x) => x.id === b.dataset.medopen); if (m) medSheet(ui, m); });
@@ -854,11 +925,13 @@ export default {
     ui = u; const TB = H.isAdult() ? TABS_ADULT : TABS.filter(([k]) => k !== 'growth' || !H.isAdult()); const tab = tabOf(TB, p);
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
     root.querySelector('[data-hexp]')?.addEventListener('click', () => sheet(`<div class="mid">📤 Εξαγωγή ιστορικού</div>
-      <button class="btn primary" data-x="pdf" style="width:100%;margin-top:10px">📄 PDF — για να το δείξεις ή να το εκτυπώσεις</button>
+      ${H.illnessStart() ? '<button class="btn primary" data-x="ill" style="width:100%;margin-top:10px">🤒 Η τελευταία αρρώστια — για την παιδίατρο</button>' : ''}
+      <button class="btn ${H.illnessStart() ? '' : 'primary'}" data-x="pdf" style="width:100%;margin-top:10px">📄 Όλο το ιστορικό σε PDF</button>
       <div class="small muted" style="margin:4px 2px 8px">Ανοίγει η εκτύπωση: διάλεξε «Αποθήκευση ως PDF».</div>
       <button class="btn" data-x="txt" style="width:100%">📝 Αρχείο κειμένου — για να το στείλεις στον Claude</button>
       <button class="btn ghost" data-no style="width:100%;margin-top:6px">Άκυρο</button>`, (el, close) => {
       el.querySelector('[data-no]').onclick = close;
+      el.querySelector('[data-x="ill"]')?.addEventListener('click', () => { close(); reportSheet(); });
       el.querySelector('[data-x="pdf"]').onclick = () => {
         close(); const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
         f.srcdoc = H.exportHtml(); f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { u.toast('Δεν άνοιξε η εκτύπωση'); } setTimeout(() => f.remove(), 60000); };

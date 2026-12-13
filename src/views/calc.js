@@ -31,7 +31,10 @@ export function autoCalc() {
     if (!(input instanceof HTMLInputElement) || input.inputMode !== 'decimal' || input.dataset.nocalc != null) return;
     if (input._calc) return;
     const wrap = document.createElement('div'); wrap.innerHTML = calcHtml(); const bar = wrap.firstElementChild; bar.dataset.auto = '1'; bar.style.marginTop = '6px';
-    input.insertAdjacentElement('afterend', bar); input._calc = bar;
+    // σε γραμμή (flex/grid, π.χ. «− [τιμή] +» ή πολλά πεδία δίπλα-δίπλα) η μπάρα μπαίνει κάτω από όλη τη γραμμή, όχι ανάμεσα στα κουτάκια
+    const par = input.parentElement; const disp = par && par.tagName !== 'LABEL' ? getComputedStyle(par).display : '';
+    const at = /flex|grid/.test(disp) || par?.tagName === 'TD' ? (par.tagName === 'TD' ? par.closest('table') : par) : input;
+    at.insertAdjacentElement('afterend', bar); input._calc = bar;
     const res = bar.querySelector('[data-calcres]');
     const upd = () => { const v = input.value; const x = hasOp(v) ? parseAmount(v) : null; res.textContent = x != null ? `= ${eur(x)}` : ''; };
     const settle = () => { if (hasOp(input.value)) { const x = parseAmount(input.value); if (x != null) { input.value = show(x); input.dispatchEvent(new Event('input', { bubbles: true })); } } };

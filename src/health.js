@@ -384,6 +384,69 @@ export async function upload(file, d, title, keep = null) {
   return name;
 }
 
+// ---- 📤 η τελευταία αρρώστια για την παιδίατρο: πυρετός, φάρμακα, συμπτώματα, σημειώσεις, μέρα–μέρα ----
+const ILL = new Set(['temp', 'med', 'sym', 'note', 'visit', 'exam']);
+const dd = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const DAYN = ['Κυρ', 'Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ'];
+/** όλες οι εγγραφές αρρώστιας (και οι δόσεις από τα Φάρμακα), πιο πρόσφατες πρώτα */
+const illEntries = (c) => [...logs(c).filter((x) => ILL.has(x.k)), ...medDoses(c)].sort((a, b) => (a.t < b.t ? 1 : -1));
+/** η αρχή της τελευταίας αρρώστιας: πίσω από την πιο πρόσφατη εγγραφή, όσο δεν υπάρχει κενό πάνω από 2 μέρες */
+export function illnessStart(c = cur()) {
+  const L = illEntries(c); if (!L.length) return null;
+  let from = L[0].t.slice(0, 10);
+  for (const x of L) { const d = x.t.slice(0, 10); if ((parseISO(from) - parseISO(d)) / 864e5 > 2.01) break; if (d < from) from = d; }
+  return from;
+}
+/** η αναφορά από `from` έως σήμερα: { from, to, text (για Viber/email), html (για PDF), n } */
+export function illnessReport(c = cur(), from = illnessStart(c)) {
+  const P = profile(c); const name = firstName(P) || 'Παιδί';
+  const L = illEntries(c).filter((x) => x.t.slice(0, 10) >= from).reverse();
+  const vis = visits(c).filter((v) => v.d >= from);
+  const to = L.length ? L[L.length - 1].t.slice(0, 10) : today();
+  const temps = L.filter((x) => x.k === 'temp' && !isNaN(num(x.val)));
+  const max = temps.length ? Math.max(...temps.map((x) => num(x.val))) : null;
+  const F = feverFrom(); const feverT = temps.filter((x) => num(x.val) >= F);
+  const meds = new Map(); for (const x of L.filter((y) => y.k === 'med')) { const k = x.title || '—'; const m = meds.get(k) || { n: 0, doses: new Set() }; m.n++; if (x.val != null) m.doses.add(`${decS(x.val)} ${x.unit || ''}`.trim()); meds.set(k, m); }
+  const w = latestWeight(c); const age = ageAt(today(), c);
+  const line = (x) => {
+    const hm = x.t.slice(11, 16);
+    if (x.k === 'temp') return `${hm}  🌡️ ${decS(x.val)}°C${x.text ? ` (${x.text})` : ''}`;
+    if (x.k === 'med') return `${hm}  💊 ${medTxt(x)}${x._med ? ' (αγωγή)' : ''}${x.text && !/^Αντιπυρετικό/.test(x.text) ? ` (${x.text})` : ''}`;
+    return `${hm}  ${LOGK[x.k][0]} ${[x.title, x.text].filter(Boolean).join(': ')}${x.dr ? `\n        👩‍⚕️ ${x.dr}` : ''}`;
+  };
+  const days = new Map(); for (const x of L) { const d = x.t.slice(0, 10); if (!days.has(d)) days.set(d, []); days.get(d).push(x); }
+  for (const v of vis) { if (!days.has(v.d)) days.set(v.d, []); }
+  const ord = [...days.keys()].sort();
+  const head = [`${name}${age ? ` · ${age}` : ''}${w ? ` · ${decS(w.w)} kg` : ''}`,
+    `Πορεία ${from === to ? dd(from) : `${dd(from)} – ${dd(to)}`}`,
+    [max != null ? `Μέγιστη ${decS(max)}°C` : null, feverT.length ? `πυρετός ≥${decS(F)}°C σε ${feverT.length} ${feverT.length === 1 ? 'μέτρηση' : 'μετρήσεις'}` : temps.length ? 'χωρίς πυρετό' : null].filter(Boolean).join(' · '),
+    meds.size ? `Φάρμακα: ${[...meds].map(([k, m]) => `${k} ×${m.n}${m.doses.size ? ` (${[...m.doses].join(', ')})` : ''}`).join(' · ')}` : null].filter(Boolean);
+  const body = ord.map((d) => { const dt = parseISO(d); const xs = days.get(d) || []; const vs = vis.filter((v) => v.d === d);
+    return [`\n${DAYN[dt.getDay()]} ${dd(d)}`, ...vs.map((v) => `       🩺 ${v.title}${v.text ? `: ${v.text}` : ''}${v.meds?.length ? ` · ${v.meds.join(', ')}` : ''}`), ...xs.map(line)].join('\n'); });
+  const text = [...head, ...body].join('\n');
+  // HTML (PDF): ίδια στοιχεία, πίνακας ανά μέρα + διάγραμμα θερμοκρασίας
+  const e = (x) => String(x ?? '').replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
+  let svg = '';
+  if (temps.length >= 2) {
+    const W = 640, Hh = 170, pl = 34, pr = 10, pt = 10, pb = 22; const ts = temps.map((x) => new Date(x.t).getTime()); const t0 = Math.min(...ts), t1 = Math.max(...ts) || t0 + 1;
+    const lo = Math.min(36.5, ...temps.map((x) => num(x.val))), hi = Math.max(39.5, max);
+    const X = (t) => pl + ((t - t0) / (t1 - t0 || 1)) * (W - pl - pr), Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb);
+    svg = `<svg viewBox="0 0 ${W} ${Hh}" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" style="width:100%;max-width:640px"><rect x="${pl}" y="${Y(hi)}" width="${W - pl - pr}" height="${Y(F) - Y(hi)}" fill="#fbe3e0"/>`;
+    for (let v = Math.ceil(lo); v <= hi; v++) svg += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dde"/><text x="${pl - 4}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="#667">${v}</text>`;
+    for (const x of L.filter((y) => y.k === 'med')) { const t = new Date(x.t).getTime(); if (t >= t0 && t <= t1) svg += `<line x1="${X(t)}" x2="${X(t)}" y1="${pt}" y2="${Hh - pb}" stroke="#2a9d8f" stroke-dasharray="3 3"/><text x="${X(t) + 2}" y="${Hh - pb - 3}" font-size="10" fill="#2a9d8f">${e(x.title || '')}</text>`; }
+    svg += `<polyline fill="none" stroke="#c0392b" stroke-width="2" points="${temps.map((x) => `${X(new Date(x.t).getTime())},${Y(num(x.val))}`).join(' ')}"/>${temps.map((x) => `<circle cx="${X(new Date(x.t).getTime())}" cy="${Y(num(x.val))}" r="3.5" fill="#c0392b"/>`).join('')}`;
+    for (const d of ord) { const t = parseISO(d).getTime(); if (t >= t0 && t <= t1) svg += `<text x="${X(t)}" y="${Hh - 6}" font-size="11" fill="#667">${dd(d)}</text>`; }
+    svg += '</svg>';
+  }
+  const html = `<!doctype html><html lang="el"><head><meta charset="utf-8"><title>${e(name)} · πορεία ${e(dd(from))}–${e(dd(to))}</title><style>
+    body{font:13px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2733;margin:22px}h1{font-size:19px;margin:0 0 2px}.s{color:#556;margin:2px 0}h2{font-size:14px;margin:14px 0 4px;border-bottom:1px solid #ccd;padding-bottom:2px}
+    .r{display:flex;gap:10px;padding:3px 0;border-bottom:1px dotted #e3e8ed;break-inside:avoid}.t{color:#667;min-width:42px}.f{color:#c0392b;font-weight:700}.m{color:#1b7a6e;font-weight:600}.dr{color:#445;padding-left:52px;font-size:12px}@page{margin:14mm}</style></head><body>
+    <h1>${e(head[0])}</h1>${head.slice(1).map((h) => `<div class="s">${e(h)}</div>`).join('')}${svg ? `<div style="margin-top:10px">${svg}</div>` : ''}
+    ${ord.map((d) => { const dt = parseISO(d); return `<h2>${DAYN[dt.getDay()]} ${dd(d)}</h2>${vis.filter((v) => v.d === d).map((v) => `<div class="r"><span class="t"></span><span>🩺 <b>${e(v.title)}</b>${v.text ? ` — ${e(v.text)}` : ''}${v.meds?.length ? ` · ${e(v.meds.join(', '))}` : ''}</span></div>`).join('')}${(days.get(d) || []).map((x) => `<div class="r"><span class="t">${x.t.slice(11, 16)}</span><span class="${x.k === 'temp' ? (num(x.val) >= F ? 'f' : '') : x.k === 'med' ? 'm' : ''}">${e(line(x).slice(7).split('\n')[0])}</span></div>${x.dr ? `<div class="dr">👩‍⚕️ ${e(x.dr)}</div>` : ''}`).join('')}`; }).join('')}
+    </body></html>`;
+  return { from, to, text, html, n: L.length + vis.length };
+}
+
 /** 📤 όλο το ιστορικό ενός προσώπου σε απλό κείμενο (για να το στείλεις σε γιατρό ή στον Claude) */
 export function exportText(c = cur()) {
   const META = new Set(['id', '_t', '_u', '_m', '_x', '_sp', '_cu', 'type', 'child', 'data', 'blob', 'thumb', 'img']);

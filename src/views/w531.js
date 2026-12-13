@@ -33,11 +33,11 @@ export function body() {
     ${x.warm.map((w) => `<div class="row small" style="padding:4px 0;${line}"><b style="width:76px">${W.kg(w.w)}</b><span style="width:44px">× ${w.r}</span><span class="grow muted">${plates(w.w)}</span></div>`).join('')}
     <div class="small muted" style="margin-top:10px">Κύρια σετ — στο τελευταίο κάνεις όσες περισσότερες βγαίνουν καθαρά</div>
     ${x.main.map((m, i) => `<div class="row" style="gap:6px;padding:5px 0;${line}">
-      <input data-w="${x.lift}|${i}" inputmode="decimal" value="${esc(String(r.w?.[i] ?? m.w).replace('.', ','))}" style="width:70px;padding:6px"><span class="small">kg</span>
+      <input data-w="${x.lift}|${i}" inputmode="decimal" data-nocalc value="${esc(String(r.w?.[i] ?? m.w).replace('.', ','))}" style="width:70px;padding:6px"><span class="small">kg</span>
       ${m.plus ? `<span class="small">×</span><input data-reps="${x.lift}" inputmode="numeric" value="${esc(r.reps ?? '')}" placeholder="${m.r}+" style="width:58px;padding:6px">` : `<span class="small" style="width:58px">× ${m.r}</span>`}
       <span class="grow small muted">${plates(m.w)}</span></div>`).join('')}
     <div class="small muted" style="margin-top:10px">Έξτρα όγκος: ${x.fsl.sets} × ${x.fsl.reps}</div>
-    <div class="row" style="gap:6px;padding:5px 0"><input data-fw="${x.lift}" inputmode="decimal" value="${esc(String(r.fw ?? x.fsl.w).replace('.', ','))}" style="width:70px;padding:6px"><span class="small">kg</span><span class="grow small muted">${plates(x.fsl.w)}</span></div>
+    <div class="row" style="gap:6px;padding:5px 0"><input data-fw="${x.lift}" inputmode="decimal" data-nocalc value="${esc(String(r.fw ?? x.fsl.w).replace('.', ','))}" style="width:70px;padding:6px"><span class="small">kg</span><span class="grow small muted">${plates(x.fsl.w)}</span></div>
     <div class="small muted" style="margin-top:8px">Πώς ήταν;</div>
     <div class="chips" style="margin-top:4px">${W.FEEL.map(([k, l]) => `<button class="chip ${r.feel === k ? 'on' : ''}" data-feel="${x.lift}|${k}">${l}</button>`).join('')}</div>
   </div>`; }).join('')}
