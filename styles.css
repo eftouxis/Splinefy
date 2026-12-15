@@ -279,4 +279,4 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 .fchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } .fchips .chip { display: inline-flex; align-items: center; gap: 6px; }
 .fchips .chip .x { opacity: .7; font-weight: 700; }
 td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; }
-[data-meds] .chip { background: var(--card); } [data-meds] .chip.on { background: var(--brand); } .chip.h-sug:not(.on) { box-shadow: inset 0 0 0 2px var(--teal); }
+[data-meds] .chip, [data-dch] .chip { background: var(--card); } [data-meds] .chip.on, [data-dch] .chip.on { background: var(--brand); } .chip.h-sug:not(.on) { box-shadow: inset 0 0 0 2px var(--teal); }

@@ -289,9 +289,10 @@ function feverNow(child = null, edit = null) {
   // φάρμακα για επιλογή: των οδηγιών (με τη δόση για το βάρος του) + όσα έχετε δώσει πρόσφατα
   const opts = () => {
     const w = H.latestWeight()?.w; const out = [];
-    for (const d of (H.feverRules()?.drugs || []).filter((x) => x?.name)) { const ds = H.doseFor(d, w); out.push({ t: d.name, val: ds?.ml ?? null, unit: 'ml' }); }
-    const seen = new Set(out.map((o) => H.norm(o.t)));
-    for (const l of H.logs().filter((x) => x.k === 'med' && x.title)) { if (seen.has(H.norm(l.title)) || out.length >= 5) continue; seen.add(H.norm(l.title)); out.push({ t: l.title, val: l.val ?? null, unit: l.unit || 'ml' }); }
+    // τα αντιπυρετικά των οδηγιών + ό,τι άλλο δόθηκε τον τελευταίο μήνα (όχι όλα τα παλιά)· χωρίς δόση: τη διαλέγεις από κάτω
+    for (const d of (H.feverRules()?.drugs || []).filter((x) => x?.name)) { const ds = H.doseFor(d, w); out.push({ t: d.name, rec: ds?.ml ?? null, unit: 'ml' }); }
+    const seen = new Set(out.map((o) => H.norm(o.t))); const from = addDays(today(), -30);
+    for (const l of H.logs().filter((x) => x.k === 'med' && x.title && x.t.slice(0, 10) >= from)) { if (seen.has(H.norm(l.title)) || out.length >= 6) continue; seen.add(H.norm(l.title)); out.push({ t: l.title, rec: null, unit: l.unit || 'ml' }); }
     return out;
   };
   let pick = M0 ? { t: M0.title, val: M0.val, unit: M0.unit } : null;
@@ -305,19 +306,27 @@ function feverNow(child = null, edit = null) {
     <div data-adv></div>
     <div class="card" style="background:var(--chip);box-shadow:none;padding:10px 12px;margin:8px 0"><b>💊 Έδωσες φάρμακο;</b>
       <div class="chips" data-meds style="margin-top:8px"></div>
-      <div data-other hidden class="row" style="gap:6px;margin-top:8px"><input name="mt" placeholder="Φάρμακο" style="flex:2;min-width:0"><input name="mv" inputmode="decimal" data-nocalc placeholder="ml" style="flex:1;min-width:0"></div></div>
+      <div data-dose hidden style="margin-top:8px"><div class="small muted" style="margin:0 2px 4px">Πόσο;</div><div class="chips" data-dch></div>
+        <div class="row" style="gap:6px;margin-top:6px"><input name="mt" placeholder="Φάρμακο" style="flex:2;min-width:0"><input name="mv" inputmode="decimal" data-nocalc placeholder="ml" style="flex:1;min-width:0"></div></div></div>
     <label class="f"><span>Σημείωση (προαιρετικά)</span><input name="text" value="${esc(T0?.text || '')}" placeholder="π.χ. πολύ ζεστός, τον έδωσα για τον ύπνο"></label>
     <button class="btn primary" data-save>Αποθήκευση</button>${edit ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}`, (el, close) => {
     const inp = el.querySelector('[name=val]');
     const T = () => { const v = H.num(inp.value); return isNaN(v) ? null : v; };
     const kids = () => { const box = el.querySelector('[data-kids]'); if (!box) return; const ps = H.profiles(); box.innerHTML = ps.length > 1 ? ps.map((p) => `<button class="chip ${p.id === H.cur() ? 'on' : ''}" data-fc="${esc(p.id)}">${H.face(p)} ${esc(H.firstName(p))}</button>`).join('') : ''; box.querySelectorAll('[data-fc]').forEach((b) => (b.onclick = () => { H.setCur(b.dataset.fc); ui?.render(); kids(); meds(); draw(); })); };
     const meds = () => {
-      const o = opts(); const box = el.querySelector('[data-meds]'); const other = pick && !o.some((x) => H.norm(x.t) === H.norm(pick.t));
-      box.innerHTML = `<button type="button" class="chip ${pick ? '' : 'on'}" data-mi="-1">Όχι</button>${o.map((x, i) => `<button type="button" class="chip ${pick && H.norm(pick.t) === H.norm(x.t) ? 'on' : ''}" data-mi="${i}">${esc(x.t)}${x.val != null ? ` ${dec(x.val)} ${esc(x.unit)}` : ''}</button>`).join('')}<button type="button" class="chip ${other ? 'on' : ''}" data-mi="o">Άλλο…</button>`;
-      el.querySelector('[data-other]').hidden = !other; if (other) { el.querySelector('[name=mt]').value = pick.t || ''; el.querySelector('[name=mv]').value = dec(pick.val); }
+      const o = opts(); const box = el.querySelector('[data-meds]'); const other = pick && (pick.other || !o.some((x) => H.norm(x.t) === H.norm(pick.t)));
+      box.innerHTML = `<button type="button" class="chip ${pick ? '' : 'on'}" data-mi="-1">Όχι</button>${o.map((x, i) => `<button type="button" class="chip ${pick && !other && H.norm(pick.t) === H.norm(x.t) ? 'on' : ''}" data-mi="${i}">${esc(x.t)}</button>`).join('')}<button type="button" class="chip ${other ? 'on' : ''}" data-mi="o">Άλλο…</button>`;
+      // η δόση: την επιλέγεις εσύ — πρόταση των οδηγιών και όσες έχεις ξαναδώσει από αυτό
+      const dz = el.querySelector('[data-dose]'), mt = el.querySelector('[name=mt]'), mv = el.querySelector('[name=mv]');
+      dz.hidden = !pick; mt.hidden = !other; if (pick) { mt.value = pick.t || ''; mv.value = dec(pick.val); }
+      const cur = pick && !other ? o.find((x) => H.norm(x.t) === H.norm(pick.t)) : null; const dv = new Map();
+      if (cur?.rec != null) dv.set(dec(cur.rec), 'οδηγίες');
+      if (pick && pick.t) for (const l of H.logs().filter((x) => x.k === 'med' && x.val != null && H.norm(x.title || '') === H.norm(pick.t))) { if (dv.size >= 4) break; if (!dv.has(dec(l.val))) dv.set(dec(l.val), ''); }
+      el.querySelector('[data-dch]').innerHTML = [...dv].map(([v, why]) => `<button type="button" class="chip ${mv.value === v ? 'on' : ''}" data-dv="${esc(v)}">${esc(v)} ${esc(cur?.unit || pick?.unit || 'ml')}${why ? ` <span class="small muted">· ${why}</span>` : ''}</button>`).join('');
+      el.querySelectorAll('[data-dv]').forEach((b) => (b.onclick = () => { mv.value = b.dataset.dv; el.querySelectorAll('[data-dv]').forEach((x) => x.classList.toggle('on', x === b)); }));
       box.querySelectorAll('[data-mi]').forEach((b) => (b.onclick = () => { const v = b.dataset.mi;
-        if (v === '-1') pick = null; else if (v === 'o') { pick = { t: '', val: null, unit: 'ml' }; meds(); el.querySelector('[data-other]').hidden = false; el.querySelector('[name=mt]').focus(); return; } else pick = { ...o[Number(v)] };
-        meds(); }));
+        if (v === '-1') pick = null; else if (v === 'o') { pick = { t: '', val: null, unit: 'ml', other: 1 }; meds(); mt.focus(); return; } else pick = { t: o[Number(v)].t, val: null, unit: o[Number(v)].unit };
+        meds(); draw(); }));
     };
     const draw = () => {
       const box = el.querySelector('[data-adv]'); const c = edit ? H.childOf(edit[0]) : H.cur(); const P = H.feverRules(); const t = T();
@@ -341,7 +350,7 @@ function feverNow(child = null, edit = null) {
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm('Διαγραφή της θερμοκρασίας και του φαρμάκου της;', 'Διαγραφή'))) return; for (const x of [T0, M0].filter(Boolean)) await store.del(x._sp || H.SP, x.id); close(); });
     el.querySelector('[data-save]').onclick = async () => {
       const tv = T(); if (tv == null && !pick) { ui.toast('Γράψε θερμοκρασία'); inp.focus(); return; }
-      if (pick && !el.querySelector('[data-other]').hidden) pick = { t: el.querySelector('[name=mt]').value.trim(), val: (() => { const v = H.num(el.querySelector('[name=mv]').value); return isNaN(v) ? null : v; })(), unit: 'ml' };
+      if (pick) { const v = H.num(el.querySelector('[name=mv]').value); pick = { ...pick, t: pick.other ? el.querySelector('[name=mt]').value.trim() : pick.t, val: isNaN(v) ? null : v }; }
       if (pick && !pick.t) { ui.toast('Γράψε ποιο φάρμακο'); return; }
       const at = `${el.querySelector('[name=d]').value || today()}T${el.querySelector('[name=tm]').value || nowT().slice(11)}`; const note = el.querySelector('[name=text]').value.trim() || null;
       const r = edit ? (edit[0].child ? { child: edit[0].child } : {}) : C(); const sp = T0?._sp || M0?._sp || H.spOf();
