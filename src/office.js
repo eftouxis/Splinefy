@@ -210,6 +210,22 @@ export function priceFor(cl, svc) {
   if (l != null) return { price: l, src: 'list', list: l };
   const u = services().find((x) => x.name === svcGroup(svc))?.price; return u ? { price: u, src: 'usual', list: null } : null;
 }
+/** Β's rounded prices for the usual 15% client discount (normal price → price paid); a row of «💶 Τιμές» can set its own */
+const DISC15 = {};
+const is15 = (d) => Math.abs((d || 0) - 0.15) < 1e-6;
+/** the price with a partner discount: at 15% her rounded price (price list row with the same price → table), otherwise the exact percentage */
+export function discPrice(list, disc, svc) {
+  if (!list || !disc) return list;
+  if (is15(disc)) {
+    const pl = priceList().filter((x) => x.price === list && x.dp != null);
+    const e = (svc && pl.find((x) => svcGroup(x.name) === svcGroup(svc))) || pl[0];
+    if (e) return e.dp;
+    if (DISC15[list] != null) return DISC15[list];
+  }
+  return Math.round(list * (1 - disc) * 100) / 100;
+}
+/** the suggested 15% price for a price-list row (shown pre-filled in «💶 Τιμές») */
+export const disc15Default = (price) => (price && DISC15[price] != null ? DISC15[price] : null);
 /** most used services (as written) and the usual price of each */
 export function services() {
   const m = new Map();

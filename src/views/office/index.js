@@ -1,5 +1,7 @@
 // #/office… — Γραφείο της Β: home, client payments, office expenses, clients, partners, statistics, fixed costs
-import { esc, eur, today, dShort, dFull, MONTHS, MSHORT, parseAmount, norm, addMonths, addDays } from '../../util.js';
+import { esc, eur, today, dShort, dFull, MONTHS, MSHORT, parseAmount, norm, latin, addMonths, addDays } from '../../util.js';
+/** search match in Greek or Latin letters («maria» ≈ «Β»): 0 = name starts with it, 1 = a word starts with it, 2 = inside, -1 = no */
+const rank = (text, q) => { const t = latin(text).trim(), l = latin(q).trim(); if (!l) return 0; if (t.startsWith(l)) return 0; if ((' ' + t).includes(' ' + l)) return 1; return t.includes(l) ? 2 : -1; };
 import { officeTasks } from '../chores.js';
 import * as store from '../../store.js';
 import * as O from '../../office.js';
@@ -69,7 +71,7 @@ const home = {
     const pend = O.pendingReceipts();
     const odebts = O.officeDebts().filter((x) => x.owed > 0.004);
     return `${syncBadge()}
-    <span class="ac" style="margin-bottom:10px"><input type="search" name="find" placeholder="🔍 Πελάτης (όνομα)" autocomplete="off"><span class="ac-list" data-ac hidden></span></span>
+    <span class="ac down" style="margin-bottom:10px"><input type="search" name="find" placeholder="🔍 Πελάτης (όνομα)" autocomplete="off"><span class="ac-list" data-ac hidden></span></span>
     <div class="grid2 quick" style="margin-bottom:12px"><a class="btn green" href="#/office/in/new">+ Έσοδο γραφείου</a><a class="btn red" href="#/office/ex/new">− Έξοδο γραφείου</a></div>
     <div class="card">
       <div class="row"><button class="btn sm ghost" data-m="-1">◀</button><div class="grow center mid">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}${monthOff === 0 ? ' <span class="small muted">ως σήμερα</span>' : ''}</div>
@@ -115,7 +117,7 @@ const home = {
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
     const fi = root.querySelector('[name=find]'), box = root.querySelector('[data-ac]');
     const showF = () => { const q = norm(fi.value).trim(); if (!q) { box.hidden = true; return; }
-      const hits = O.clients().filter((c) => norm(c.name).includes(q)).sort((a, b) => (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1) || (a.last < b.last ? 1 : -1)).slice(0, 8);
+      const hits = O.clients().map((c) => ({ c, r: rank(c.name, q) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || (a.c.last < b.c.last ? 1 : -1)).slice(0, 8).map((x) => x.c);
       box.innerHTML = hits.map((c) => `<button type="button" data-acv="${esc(c.name)}"><b>${esc(c.name)}</b><span class="small muted">${c.n ? `${c.n}× · ${dFull(c.last)}` : 'χωρίς πληρωμές ακόμα'}</span></button>`).join('') || '<button type="button" disabled><span class="muted">Κανένας πελάτης</span></button>'; box.hidden = false; };
     fi.addEventListener('input', showF); fi.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
     box.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -164,8 +166,8 @@ const list = {
     m = m || today().slice(0, 7); const isY = m.length === 4;
     const n = norm(listQ).trim();
     const F = O.filtered(n ? '' : m, flt);
-    const inc = n ? O.incomes(true).filter((r) => norm(`${r.cl} ${r.svc} ${r.note || ''} ${r.pay || ''}`).includes(n)) : F.inc;
-    const exp = n ? O.expenses(true).filter((r) => norm(`${r.desc} ${r.cat} ${r.note || ''}`).includes(n)) : F.exp;
+    const inc = n ? O.incomes(true).filter((r) => rank(`${r.cl} ${r.svc} ${r.note || ''} ${r.pay || ''}`, n) >= 0) : F.inc;
+    const exp = n ? O.expenses(true).filter((r) => rank(`${r.desc} ${r.cat} ${r.note || ''}`, n) >= 0) : F.exp;
     const all = [...inc.map((r) => ({ r, k: 'in' })), ...exp.map((r) => ({ r, k: 'ex' }))].sort((a, b) => (a.r.d < b.r.d ? 1 : -1));
     const si = inc.reduce((s, r) => s + (r.a || 0), 0), se = exp.reduce((s, r) => s + (r.a || 0), 0);
     let html = '', last = '';
@@ -190,7 +192,7 @@ let clQ = '';
 const clientsView = {
   html() {
     const n = norm(clQ).trim(); const t = today();
-    const all = O.clients(); const cs = all.filter((c) => !n || norm(c.name).includes(n) || (c.card?.phone || '').includes(n)).sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : a.name.localeCompare(b.name, 'el')));
+    const all = O.clients(); const cs = all.filter((c) => !n || rank(c.name, n) >= 0 || (c.card?.phone || '').includes(n)).sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : a.name.localeCompare(b.name, 'el')));
     const act = cs.filter((c) => c.last && c.last >= addMonths(t, -2)); const noPay = all.filter((c) => !c.n).length;
     return `<div class="top">${back('#/office')}<span class="grow"></span><button class="btn sm primary" data-newcl>+ Πελάτης</button></div>
     <input type="search" name="q" placeholder="🔍 Όνομα ή τηλέφωνο" value="${esc(clQ)}" style="margin-bottom:8px">

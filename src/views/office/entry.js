@@ -158,7 +158,7 @@ export function entryView(k) {
       const fee = root.querySelector('[data-fee]');
       // the amount typed is the normal price; with the partner discount ticked the client pays less (that is what is saved)
       const pD = O.partner(f.part)?.disc || 0, dC = root.querySelector('[name=dsc]');
-      const fin = () => { const a = parseAmount(aI.value) || 0; return dC && dC.checked ? Math.round(a * (1 - pD) * 100) / 100 : a; };
+      const fin = () => { const a = parseAmount(aI.value) || 0; return dC && dC.checked ? O.discPrice(a, pD, root.querySelector('[name=svc]')?.value || f.svc) : a; };
       const upFee = () => { if (!fee) return; const pp = O.partner(f.part); const a = fin(); fee.textContent = pp && pp.pct ? `Αμοιβή ${pp.name}: ${eur(a * (pp.pct || 0))} (θα τη χρωστάς)` : ''; };
       upFee(); aI.addEventListener('input', upFee);
       // VAT breakdown for the receipt
@@ -203,7 +203,7 @@ export function entryView(k) {
         let rec;
         if (k === 'in') {
           if (!f.cl.trim()) { ui.toast('Γράψε πελάτη'); return; }
-          const pp = O.partner(f.part); const list = a, dOn = !!(pp?.disc && f.dsc !== false); a = dOn ? Math.round(list * (1 - pp.disc) * 100) / 100 : list;
+          const pp = O.partner(f.part); const list = a, dOn = !!(pp?.disc && f.dsc !== false); a = dOn ? O.discPrice(list, pp.disc, f.svc) : list;
           const dv = parseAmount(f.dueA) || 0; const due = f.dueK === 'owes' ? dv : f.dueK === 'iowe' ? -dv : 0;
           if (f.dueK && !dv) { ui.toast('Γράψε πόσα χρωστάει / χρωστάς'); return; }
           rec = { type: TYPE, d: f.d || today(), cl: f.cl.trim(), svc: f.svc.trim() || null, a, pay: f.pay || null, rcpt: !!f.rcpt, part: f.part || null, fee: pp && pp.pct ? Math.round(a * (pp.pct || 0) * 100) / 100 : null, due: due || null,
@@ -238,13 +238,13 @@ export function entryView(k) {
 function pricesSheet(ui) {
   let list = O.priceList().map((x) => ({ ...x }));
   if (!list.length) list = O.services().slice(0, 8).map((x) => ({ name: x.name, price: x.price || null }));      // πρώτη φορά: από όσα έχεις ήδη γράψει
-  import('../lessons/ui.js').then(({ sheet: sh }) => sh(`<div class="mid">💶 Τιμές υπηρεσιών</div><div class="small muted">Μπαίνουν μόνες τους όταν διαλέγεις υπηρεσία. Για κάποιον πελάτη με άλλη τιμή, γράψε το ποσό του και τσέκαρε «📌 Ειδική τιμή».</div>
+  import('../lessons/ui.js').then(({ sheet: sh }) => sh(`<div class="mid">💶 Τιμές υπηρεσιών</div><div class="small muted">Μπαίνουν μόνες τους όταν διαλέγεις υπηρεσία. Για κάποιον πελάτη με άλλη τιμή, γράψε το ποσό του και τσέκαρε «📌 Ειδική τιμή». Η 2η τιμή είναι αυτή που πληρώνει ο πελάτης με την έκπτωση 15% (άδειο = ακριβώς −15%).</div>
     <div data-pl style="margin:10px 0"></div>
     <button class="btn sm" data-add style="width:auto">+ Υπηρεσία</button>
     <button class="btn primary" data-ok style="margin-top:10px">Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-    const grab = () => el.querySelectorAll('[data-row]').forEach((r) => { const i = Number(r.dataset.row); list[i].name = r.querySelector('[name=pn]').value.trim(); list[i].price = parseAmount(r.querySelector('[name=pp]').value); });
+    const grab = () => el.querySelectorAll('[data-row]').forEach((r) => { const i = Number(r.dataset.row); list[i].name = r.querySelector('[name=pn]').value.trim(); list[i].price = parseAmount(r.querySelector('[name=pp]').value); const dv = parseAmount(r.querySelector('[name=pd]').value); list[i].dp = dv != null && dv !== O.disc15Default(list[i].price) ? dv : null; });
     const draw = () => {
-      el.querySelector('[data-pl]').innerHTML = list.map((x, i) => `<div class="row" data-row="${i}" style="gap:6px;margin:5px 0"><input name="pn" value="${esc(x.name || '')}" placeholder="Υπηρεσία" style="flex:1;min-width:0"><input name="pp" inputmode="decimal" value="${x.price != null ? cm(x.price) : ''}" placeholder="€" style="width:80px;flex:none"><button class="btn sm ghost" data-rm="${i}" style="width:auto;flex:none">✕</button></div>`).join('');
+      el.querySelector('[data-pl]').innerHTML = list.map((x, i) => `<div class="row" data-row="${i}" style="gap:6px;margin:5px 0"><input name="pn" value="${esc(x.name || '')}" placeholder="Υπηρεσία" style="flex:1;min-width:0"><input name="pp" inputmode="decimal" value="${x.price != null ? cm(x.price) : ''}" placeholder="€" style="width:70px;flex:none"><input name="pd" inputmode="decimal" data-nocalc value="${x.dp != null ? cm(x.dp) : O.disc15Default(x.price) != null ? cm(O.disc15Default(x.price)) : ''}" placeholder="−15%" title="Τιμή με έκπτωση 15%" style="width:70px;flex:none"><button class="btn sm ghost" data-rm="${i}" style="width:auto;flex:none">✕</button></div>`).join('');
       el.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { grab(); list.splice(Number(b.dataset.rm), 1); draw(); }; });
     };
     draw();
