@@ -94,6 +94,10 @@ export function update() {
         if (X.ready()) for (const x of CE.toNotify()) { const at = CE.startMs(x.e);
           ns.push({ id: `ce:${x.k}`, at, title: `💶 ${X.title(x.e)}`, text: 'Καταχώρησε το έξοδο: ποιος πλήρωσε;', hash: '#/calexp',
             actions: [{ label: 'Πλήρωσε ο Α', hash: CE.formHash(x, 'Α') }, { label: 'Πλήρωσε η Β', hash: CE.formHash(x, 'Β') }, { label: '✕ Όχι', hash: `#/calexp/no/${encodeURIComponent(x.k)}` }] }); } }
+      // 🌡️💊 ό,τι έγραψε ο άλλος στην Υγεία (πυρετός/φάρμακο) τις τελευταίες 3 ώρες: ειδοποίηση μία φορά, μόλις έρθει με τον συγχρονισμό
+      if (P.appHealth !== false) { const { tsOf } = await import('./hlc.js'); const me = store.state.user;
+        for (const r of store.records('hlog', ['shared'])) { const ts = tsOf(r._t?.type); if (!['temp', 'med'].includes(r.k) || !r._cu || r._cu === me || ts < now - 3 * H) continue;
+          ns.push({ id: `hn:${r.id}`, at: ts, title: `${r.k === 'temp' ? '🌡️' : '💊'} ${r._cu}: ${r.k === 'temp' ? `${String(r.val ?? '').replace('.', ',')}°C` : `${r.title || 'φάρμακο'}${r.val != null && r.val !== '' ? ` ${String(r.val).replace('.', ',')} ${r.unit || ''}` : ''}`}`, text: `Υγεία · ${String(r.t || '').slice(11, 16)}`, hash: `#/health/log/${r.child || 'hprofile'}` }); } }
       const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
       // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
       const days = {};
