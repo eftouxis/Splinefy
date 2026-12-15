@@ -222,7 +222,7 @@ export default {
 };
 function syncLine() {
   const s = window.__ui?.sync?.() || {};
-  return s.err ? `Τελευταίο πρόβλημα: ${s.err}` : s.last ? `Τελευταίος συγχρονισμός: ${new Date(s.last).toLocaleString('el-GR')}` : 'Δεν έχει γίνει ακόμα συγχρονισμός';
+  return s.err ? `Τελευταίο πρόβλημα: ${s.err}` : s.last ? `Τελευταίος συγχρονισμός: ${new Date(s.last).toLocaleString('el-GR', { hour12: false })}` : 'Δεν έχει γίνει ακόμα συγχρονισμός';
 }
 
 /** pick a backup (this device or OneDrive) → see what changes → restore (synced to every device) */
