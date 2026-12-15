@@ -16,6 +16,7 @@ import { remDone, remSnooze, odoSheet } from './cars.js';
 import * as TD from '../tidy.js';
 import * as O2 from '../office.js';
 import { tsOf } from '../hlc.js';
+import * as H from '../health.js';
 import { homeCard as calExpCard, bindPay as bindCalExp } from './calexp.js';
 
 let viewSel = null, monthOff = 0, allCats = false;
@@ -152,14 +153,37 @@ function otherCard() {
     }
     l.push({ r, sp: sp.id, isNew: tsOf(r._t?.type) > seen, del: !!r._x });
   }
+  const hl = healthNews(seen, me);
   const dx = disIds(SEEN_O); for (let i = l.length - 1; i >= 0; i--) if (dx.has(`${l[i].r.id}~${l[i].r._m}`)) l.splice(i, 1);
-  if (!l.length) return '';
+  for (let i = hl.length - 1; i >= 0; i--) if (dx.has(hl[i].key)) hl.splice(i, 1);
+  if (!l.length && !hl.length) return '';
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
   const who = me === 'Άλκης' ? 'τη Χαρά' : 'τον Άλκη';
   // each line: ✏️ = open it to fix something (the change then shows up as news on the other's device)
   const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" ${del ? '' : `data-nav="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}"`}>${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Άλκης & Χαρά' : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
-  return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length})</b><button class="btn sm" data-seeno title="Εντάξει για όλα">OK για όλα</button></div>
-    <div class="small" style="margin-top:6px">${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;
+  const hline = (x) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" data-nav="${x.hash}">${x.txt}</span>${icoBtns(SEEN_O, x.key, null)}</div>`;
+  return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length + hl.length})</b><button class="btn sm" data-seeno title="Εντάξει για όλα">OK για όλα</button></div>
+    <div class="small" style="margin-top:6px">${hl.slice(0, 8).map(hline).join('')}${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;
+}
+/** 🌡️💊 υγεία: πυρετός / φάρμακο / συμβάν που έγραψε ο άλλος, και δόσεις φαρμάκων που σημείωσε (✓) — για να ξέρει ο ένας τι έκανε ο άλλος όταν το παιδί είναι άρρωστο */
+function healthNews(seen, me) {
+  const out = []; const hm = (t) => String(t || '').slice(11, 16); const dm = (t) => { const d = String(t || '').slice(0, 10); return d === today() ? '' : `${d.slice(8, 10)}/${d.slice(5, 7)} `; };
+  const kid = (r) => { const ps = H.profiles(); if (ps.length < 2) return ''; const p = ps.find((x) => x.id === H.childOf(r)); return p ? ` · ${esc(H.firstName(p))}` : ''; };
+  const num = (v) => String(v ?? '').replace('.', ',');
+  let recs = []; try { recs = store.records('hlog', ['shared']); } catch (_) { /* */ }
+  for (const r of recs) {
+    if (!['temp', 'med', 'sym'].includes(r.k) || !r._cu || r._cu === me || tsOf(r._t?.type) <= seen) continue;
+    const what = r.k === 'temp' ? `🌡️ <b>${esc(num(r.val))}°C</b>` : r.k === 'med' ? `💊 <b>${esc(r.title || 'Φάρμακο')}</b>${r.val != null && r.val !== '' ? ` ${esc(num(r.val))} ${esc(r.unit || '')}` : ''}` : `🤒 <b>${esc(r.title || String(r.text || '').slice(0, 40) || 'Συμβάν')}</b>`;
+    out.push({ at: tsOf(r._t.type), key: `${r.id}~${r._m}`, hash: `#/health/log/${esc(H.childOf(r))}`, txt: `➕ ${what}${kid(r)} <span class="muted">· ${dm(r.t)}${hm(r.t)}</span>` });
+  }
+  let meds = []; try { meds = store.records('med', ['shared']); } catch (_) { /* */ }
+  for (const m of meds) {
+    const ts = Math.max(tsOf(m._t?.given || '0'), tsOf(m._t?.taken || '0'));
+    if (!m._u || m._u === me || ts <= seen) continue;
+    const last = [...(m.given || []), ...Object.values(m.taken || {})].map(String).sort().pop();
+    out.push({ at: ts, key: `${m.id}~${m._m}`, hash: '#/meds', txt: `✓ 💊 <b>${esc(m.name || 'Φάρμακο')}</b>${m.who ? ` · ${esc(String(m.who).split(/\s+/)[0])}` : ''} <span class="muted">· δόθηκε${last ? ` ${dm(last.replace(' ', 'T'))}${hm(last.replace(' ', 'T'))}` : ''}</span>` });
+  }
+  return out.sort((a, b) => b.at - a.at);
 }
 function tidyCard() {
   const m = TD.misplaced(); const n = m.tx.length + m.rec.length; if (!n) return '';

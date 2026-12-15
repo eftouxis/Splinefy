@@ -175,7 +175,7 @@ export const appTitle = () => (profiles().some((p) => p.adult) ? 'Υγεία' : 
 
 // ---- diary (ημερολόγιο): kind → [icon, label, health?] ----
 export const LOGK = {
-  temp: ['🌡️', 'Θερμοκρασία', 1], med: ['💊', 'Φάρμακο', 1], sym: ['🤒', 'Σύμπτωμα', 1], visit: ['🩺', 'Γιατρός', 1], vacc: ['💉', 'Εμβόλιο', 1],
+  temp: ['🌡️', 'Θερμοκρασία', 1], med: ['💊', 'Φάρμακο', 1], sym: ['🤒', 'Συμβάν', 1], visit: ['🩺', 'Γιατρός', 1], vacc: ['💉', 'Εμβόλιο', 1],
   exam: ['🧪', 'Εξετάσεις', 1], note: ['📝', 'Σημείωση', 1], growth: ['📏', 'Μέτρηση', 0], teeth: ['🦷', 'Δόντι', 0], moment: ['⭐', 'Στιγμή', 0],
   sleep: ['😴', 'Ύπνος', 0], breast: ['🤱', 'Θηλασμός', 0], bottle: ['🍼', 'Μπιμπερό', 0], food: ['🥣', 'Φαγητό', 0], diaper: ['🧷', 'Πάνα', 0],
   pump: ['🫙', 'Άντληση', 0], bath: ['🛁', 'Μπάνιο', 0],
@@ -205,7 +205,8 @@ export function episodes(list, gapMin = 30) {
     if (g && EPK.has(x.k) && g.every((y) => EPK.has(y.k)) && g[0].t.slice(0, 10) === x.t.slice(0, 10) && (new Date(g[0].t) - new Date(x.t)) / 6e4 <= gapMin) g.push(x);
     else out.push([x]);
   }
-  return out.map((g) => g.slice().sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : ['temp', 'sym', 'med'].indexOf(a.k) - ['temp', 'sym', 'med'].indexOf(b.k))));
+  const ord = (k) => { const i = ['temp', 'sym', 'med'].indexOf(k); return i < 0 ? 9 : i; };
+  return out.map((g) => g.slice().sort((a, b) => ord(a.k) - ord(b.k) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)));
 }
 /** every single result: {key, value, unit, ref, flag, lab} */
 export function results() {
@@ -396,6 +397,21 @@ export function illnessStart(c = cur()) {
   let from = L[0].t.slice(0, 10);
   for (const x of L) { const d = x.t.slice(0, 10); if ((parseISO(from) - parseISO(d)) / 864e5 > 2.01) break; if (d < from) from = d; }
   return from;
+}
+/** 📤 για την παιδίατρο, όπως τα ζητάει: μέρα, και από κάτω «ώρα 🌡️ θερμοκρασία - φάρμακο» (φάρμακο χωρίς θερμοκρασία σε δική του γραμμή) · desc = λίγα λόγια πάνω πάνω */
+export function feverText(c = cur(), from = today(), to = today(), desc = '') {
+  const L = [...logs(c).filter((x) => x.k === 'temp' || x.k === 'med'), ...medDoses(c)].filter((x) => { const d = x.t.slice(0, 10); return d >= from && d <= to; }).sort((a, b) => (a.t < b.t ? 1 : -1));
+  const groups = episodes(L).reverse();
+  const out = []; if (desc.trim()) out.push(desc.trim(), '');
+  let day = '';
+  for (const g of groups) {
+    const d = g[0].t.slice(0, 10);
+    if (d !== day) { if (day) out.push(''); const dt = parseISO(d); out.push(`${DAYN[dt.getDay()]} ${dd(d)}`, ''); day = d; }
+    const tp = g.filter((x) => x.k === 'temp'), md = g.filter((x) => x.k === 'med');
+    const t = tp.map((x) => `🌡️ ${decS(x.val)}°C`).join(', '), m = md.map((x) => medTxt(x)).join(', ');
+    out.push(`${g[0].t.slice(11, 16)} ${t ? `${t}${m ? ` - ${m}` : ''}` : `💊 ${m}`}`);
+  }
+  return out.join('\n');
 }
 /** η αναφορά από `from` έως σήμερα: { from, to, text (για Viber/email), html (για PDF), n } */
 export function illnessReport(c = cur(), from = illnessStart(c)) {

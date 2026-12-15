@@ -1,5 +1,5 @@
 // #/health — 🩺 Υγεία παιδιών (ένα ή περισσότερα): ημερολόγιο (πυρετός, φάρμακα, συμπτώματα) και βιβλιάριο με αναζήτηση σε όλα (επισκέψεις, εξετάσεις, εμβόλια, ανάπτυξη, έγγραφα)
-import { esc, today, dFull, eur } from '../util.js';
+import { esc, today, dFull, eur, addDays } from '../util.js';
 import * as store from '../store.js';
 import * as H from '../health.js';
 import { sheet } from './lessons/ui.js';
@@ -7,7 +7,6 @@ import { rxSheet, medSheet, medCard, bindMeds } from './meds.js';
 import * as MD from '../meds.js';
 import { parseRx } from '../meds.js';
 import { editPhoto } from './photoedit.js';
-import { isApp } from '../native.js';
 
 const TABS_ADULT = [['sum', 'Σύνοψη'], ['log', 'Ημερολόγιο'], ['meds', 'Φάρμακα'], ['hist', 'Ιστορικό'], ['labs', 'Εξετάσεις'], ['guides', 'Οδηγίες γιατρού'], ['docs', 'Έγγραφα']];
 const TABS = [['sum', 'Σύνοψη'], ['log', 'Ημερολόγιο'], ['meds', 'Φάρμακα'], ['hist', 'Ιστορικό'], ['labs', 'Εξετάσεις'], ['vac', 'Εμβόλια'], ['growth', 'Ανάπτυξη'], ['docs', 'Έγγραφα']];
@@ -109,28 +108,28 @@ function sugg(inp, items, { after = null, max = 8, always = false, onPick = null
 }
 
 // ---------- diary ----------
-// συντομεύσεις: τα συχνά με ένα πάτημα, τα υπόλοιπα στο «⋯ Άλλο»
-const ADD = () => [['temp', '🌡️', 'Πυρετός'], ['med', '💊', 'Φάρμακο'], ['sym', '🤒', 'Σύμπτωμα'], ['ev', '🩹', 'Ενόχληση'], ['visit', '🩺', 'Γιατρός'], ['photo', '📷', 'Φωτογρ.'], ['note', '📝', 'Σημείωση'], ['more', '⋯', 'Άλλο']];
+// συντομεύσεις: λίγα και καθαρά — Πυρετός (με φάρμακο), Φάρμακο, Συμβάν (σύμπτωμα, ενόχληση, σημείωση: όλα ένα), Φωτογραφία, Οδηγίες, Άλλο
+const ADD = () => [['temp', '🌡️', 'Πυρετός'], ['med', '💊', 'Φάρμακο'], ['sym', '🤒', 'Συμβάν'], ['photo', '📷', 'Φωτογραφία'], ['guides', '📋', `Οδηγίες ${DR()}`], ['more', '＋', 'Άλλο']];
 const tiles = (more = true) => `<div class="h-tiles">${ADD().filter(([k]) => more || k !== 'more').map(([k, i, l]) => `<button class="h-tile" data-add="${k}"><span>${i}</span>${l}</button>`).join('')}</div>`;
 function addMenu() {
-  const ad = H.isAdult(); const kinds = Object.entries(H.LOGK).filter(([k, v]) => !['temp', 'med', 'sym', 'note', 'visit', 'vacc', 'exam'].includes(k) && (!ad || (v[2] && k !== 'vacc')));
+  const ad = H.isAdult();
   const row = (a, i, l, sub = '') => `<button class="item click" data-a="${a}" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit"><div class="dot">${i}</div><div class="grow"><div class="t">${l}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div></button>`;
   sheet(`<div class="row"><div class="mid grow">＋ Νέο${H.profiles().length > 1 ? ` · ${esc(H.firstName(H.profile()))}` : ''}</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
     <div style="margin-top:8px">${tiles(false)}</div>
     <div class="list" style="margin-top:10px">
-      ${row('docf', '📎', 'Αρχείο', 'PDF ή φωτογραφία από τη συσκευή')}
+      ${row('visit', '🩺', 'Επίσκεψη γιατρού', 'διάγνωση, φάρμακα, βάρος/ύψος')}
       ${row('lab', '🧪', 'Εξετάσεις', 'τιμές, όρια, φύλλο')}
       ${ad ? '' : row('vac', '💉', 'Εμβόλιο')}
-      ${row('guide', '📋', `Οδηγία ${DR()}`)}
-      ${kinds.map(([k, [i, l]]) => row(`log:${k}`, i, l)).join('')}</div>`, (el, close) => {
+      ${row('log:growth', '📏', 'Μέτρηση', 'βάρος, ύψος')}
+      ${row('docf', '📎', 'Αρχείο', 'PDF ή φωτογραφία από τη συσκευή')}</div>`, (el, close) => {
     el.querySelector('[data-x]').onclick = close;
-    el.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => { if (b.dataset.add === 'more') return; close(); doAdd(b.dataset.add); }));
+    el.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => { close(); doAdd(b.dataset.add); }));
     el.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { const a = b.dataset.a; close();
-      if (a === 'docf') pickFile(false); else if (a === 'lab') labSheet(); else if (a === 'vac') vacSheet(); else if (a === 'guide') guideSheet(); else logSheet(a.slice(4)); }));
+      if (a === 'docf') pickFile(false); else if (a === 'visit') visitSheet(); else if (a === 'lab') labSheet(); else if (a === 'vac') vacSheet(); else logSheet(a.slice(4)); }));
   });
 }
 function doAdd(k) {
-  if (k === 'more') addMenu(); else if (k === 'temp') feverNow(); else if (k === 'ev') evSheet(); else if (k === 'visit') visitSheet(); else if (k === 'photo') pickFile(true); else logSheet(k);
+  if (k === 'more') addMenu(); else if (k === 'temp') feverNow(); else if (k === 'guides') guidesSheet(); else if (k === 'ev') evSheet(); else if (k === 'visit') visitSheet(); else if (k === 'photo') pickFile(true); else logSheet(k);
 }
 /** 📷 camera (or 📎 a file) → crop/rotate if it is a photo → the document sheet */
 function pickFile(camera) {
@@ -148,14 +147,19 @@ const txLink = (x) => (x.tx && store.state.data[x.tx.split('/')[0]]?.recs.get(x.
 const drBox = (x) => (x.dr ? `<div class="small" style="margin-top:4px;white-space:pre-line;border-left:3px solid var(--teal);padding-left:7px">👩‍⚕️ ${hl(x.dr)}</div>` : '');
 const logRow = (x) => `<div class="h-item" ${x._med ? `data-medopen="${esc(x._med.id)}"` : `data-log="${esc(x.id)}"`}><div class="row" style="gap:8px;align-items:flex-start"><span class="small muted" style="min-width:38px">${esc(x.t.slice(11, 16))}</span><span>${H.LOGK[x.k]?.[0] || '•'}</span>
   <div class="grow"><div style="font-weight:600">${hl(logLine(x))}${x._med ? ' <span class="h-pill h-teal">αγωγή</span>' : ''}</div>${x.text ? `<div class="small" style="margin-top:2px;white-space:pre-line">${hl(x.text)}</div>` : ''}${txLink(x)}${drBox(x)}</div></div></div>`;
-/** one row for entries written together (🌡️ 37,5°C · 💊 Depon 7,5 ml): each part opens its own entry */
+/** one row for entries written together (🌡️ 37,5°C · 💊 Depon 7,5 ml): tapping anywhere opens them together (πυρετός + φάρμακο) */
+function openGroup(ids) {
+  const all = [...H.logs(), ...H.medDoses()]; const g = ids.split(' ').map((id) => all.find((x) => x.id === id)).filter(Boolean); if (!g.length) return;
+  if (g.some((x) => x.k === 'temp')) { feverNow(null, g); return; }
+  const own = g.find((x) => !x._med); if (own) logSheet(null, own); else medSheet(ui, g[0]._med);
+}
 function epRow(g) {
   if (g.length === 1) return logRow(g[0]);
-  return `<div class="h-item h-ep"><div class="row" style="gap:8px;align-items:flex-start"><span class="small muted" style="min-width:38px">${esc(g[0].t.slice(11, 16))}</span>
-    <div class="grow"><div class="row wrap" style="gap:4px 6px;font-weight:600">${g.map((x, i) => `${i ? '<span class="muted">·</span>' : ''}<button class="h-part" ${x._med ? `data-medopen="${esc(x._med.id)}"` : `data-log="${esc(x.id)}"`}>${part(x)}</button>`).join('')}</div>
+  return `<div class="h-item" data-grp="${esc(g.map((x) => x.id).join(' '))}"><div class="row" style="gap:8px;align-items:flex-start"><span class="small muted" style="min-width:38px">${esc(g[0].t.slice(11, 16))}</span>
+    <div class="grow"><div class="row wrap" style="gap:4px 6px;font-weight:600">${g.map((x, i) => `${i ? '<span class="muted">·</span>' : ''}<span>${part(x)}${x._med ? ' <span class="h-pill h-teal">αγωγή</span>' : ''}</span>`).join('')}</div>
     ${g.map((x) => (x.text ? `<div class="small" style="margin-top:2px;white-space:pre-line">${hl(x.text)}</div>` : '') + txLink(x) + drBox(x)).join('')}</div></div></div>`;
 }
-const relDay = (d) => { const t = today(); if (d === t) return 'Σήμερα'; const y = new Date(t); y.setDate(y.getDate() - 1); if (d === y.toISOString().slice(0, 10)) return 'Χθες'; return `${d.slice(8, 10)}/${d.slice(5, 7)}${d.slice(0, 4) === t.slice(0, 4) ? '' : '/' + d.slice(0, 4)}`; };
+const relDay = (d) => { const t = today(); if (d === t) return 'Σήμερα'; if (d === addDays(t, -1)) return 'Χθες'; return `${d.slice(8, 10)}/${d.slice(5, 7)}${d.slice(0, 4) === t.slice(0, 4) ? '' : '/' + d.slice(0, 4)}`; };
 const nowT = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 function logSheet(k, x = null) {
   k = x?.k || k || 'note'; const K = H.LOGK[k];
@@ -166,15 +170,15 @@ function logSheet(k, x = null) {
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc((x?.t || nowT()).slice(0, 10))}"></label><label class="f"><span>Ώρα</span><input type="time" name="tm" value="${esc((x?.t || nowT()).slice(11, 16))}"></label></div>
     ${k === 'temp' ? `<label class="f"><span>Θερμοκρασία °C</span><input name="val" inputmode="decimal" data-nocalc value="${esc(dec(x?.val))}" placeholder="38,5"></label><div class="chips" style="margin:-4px 0 10px">${['37,5', '38', '38,5', '39', '39,5'].map((t) => `<button type="button" class="chip" data-tv="${t}">${t}</button>`).join('')}</div>` : ''}
     ${k === 'growth' ? `<div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" data-nocalc value="${dec(x?.w)}"></label><label class="f"><span>Ύψος cm</span><input name="h" inputmode="decimal" data-nocalc value="${dec(x?.h)}"></label><label class="f"><span>Π.Κ. cm</span><input name="hc" inputmode="decimal" data-nocalc value="${dec(x?.hc)}"></label></div>` : ''}
-    ${k !== 'temp' && k !== 'growth' ? `<label class="f"><span>${{ med: 'Φάρμακο', sym: 'Σύμπτωμα', visit: 'Γιατρός / ειδικότητα', vacc: 'Εμβόλιο', exam: 'Εξετάσεις', teeth: 'Δόντι' }[k] || 'Τίτλος'}</span><input name="title" value="${esc(x?.title || '')}"></label>` : ''}
+    ${k !== 'temp' && k !== 'growth' ? `<label class="f"><span>${{ med: 'Φάρμακο', sym: 'Τι συμβαίνει', visit: 'Γιατρός / ειδικότητα', vacc: 'Εμβόλιο', exam: 'Εξετάσεις', teeth: 'Δόντι' }[k] || 'Τίτλος'}</span><input name="title" value="${esc(x?.title || '')}" ${k === 'sym' ? 'placeholder="π.χ. βήχας, εξάνθημα, χτύπησε στο γόνατο"' : ''}></label>${k === 'sym' ? '<div data-gm></div>' : ''}` : ''}
     ${amt ? `<div class="grid2"><label class="f"><span>Ποσότητα</span><input name="val" inputmode="decimal" data-nocalc value="${esc(dec(x?.val))}"></label><label class="f"><span>Μονάδα</span><input name="unit" value="${esc(x?.unit || (k === 'med' ? 'ml' : ''))}"></label></div>` : ''}
-    <label class="f"><span>Σημειώσεις</span><textarea name="text" rows="${k === 'note' || k === 'visit' ? 5 : 3}" placeholder="${k === 'sym' ? 'π.χ. βήχας τη νύχτα' : ''}">${esc(x?.text || '')}</textarea></label>
+    <label class="f"><span>Σημειώσεις</span><textarea name="text" rows="${k === 'note' || k === 'visit' ? 5 : 3}" placeholder="${k === 'sym' ? 'π.χ. βήχει τη νύχτα, ανεβάζει πυρετό όταν κοιμάται' : ''}">${esc(x?.text || '')}</textarea></label>
     ${k === 'med' && !x ? '<button type="button" class="btn sm" data-tomed style="width:auto;margin:-2px 0 10px">🔔 Θέλει πρόγραμμα με υπενθυμίσεις;</button>' : ''}
     ${k === 'sym' || k === 'visit' ? `${x?.dr || k === 'visit' ? '' : `<button type="button" class="btn sm" data-showdr style="width:auto;margin:0 0 10px">👩‍⚕️ + Τι είπε ${H.isAdult() ? 'ο γιατρός' : 'η παιδίατρος'}</button>`}
       <div data-drbox ${x?.dr || k === 'visit' ? '' : 'hidden'}><label class="f"><span>👩‍⚕️ ${k === 'visit' || H.isAdult() ? 'Τι είπε ο γιατρός (οδηγίες, φάρμακα)' : 'Τι είπε η παιδίατρος (επικόλληση από το μήνυμα)'}</span><textarea name="dr" rows="4" placeholder="π.χ. Fucicort 2 φορές την ημέρα για 3 ημέρες. Αν πονάει, παυσίπονο.">${esc(x?.dr || '')}</textarea></label>
       <div data-rxp class="small" style="margin:-4px 2px 8px"></div>
       ${x?.guide ? '' : `<label class="row" data-mkgl style="gap:8px;margin:0 2px 12px" hidden><input type="checkbox" name="mkg" ${k === 'sym' ? 'checked' : ''} style="width:auto"> <span class="small">Κράτα το ως οδηγία ${DR()} για την επόμενη φορά</span></label>`}</div>
-      <div data-gm></div>` : ''}
+      ${k === 'visit' ? '<div data-gm></div>' : ''}${k === 'sym' && !x ? `<label class="row" style="gap:8px;margin:0 2px 12px"><input type="checkbox" name="track" style="width:auto"> <span class="small">📈 Θέλω να γράφω κάθε μέρα πώς πάει (π.χ. ένα χτύπημα)</span></label>` : ''}` : ''}
     ${x && k === 'temp' ? '<button class="btn" data-adv>💡 Τι λένε οι οδηγίες γι\' αυτή τη θερμοκρασία</button>' : ''}
     ${x && ['sym', 'visit', 'note'].includes(k) && x.text ? `<button class="btn" data-mkguide>📋 Κάνε το οδηγία ${DR()}</button>` : ''}
     <button class="btn primary" data-ok>Αποθήκευση</button>${x ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
@@ -194,7 +198,9 @@ function logSheet(k, x = null) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-tomed]')?.addEventListener('click', () => { close(); medSheet(ui, null, { who: H.firstName(H.profile()), ...(g('title') ? { name: g('title') } : {}) }); });
     const gm = el.querySelector('[data-gm]');
-    const showG = () => { if (!gm) return; const gs = H.guidesFor(`${g('title')} ${g('text')}`); gm.innerHTML = gs.map(guideCard).join(''); };
+    // οι οδηγίες της παιδιάτρου που ταιριάζουν φαίνονται αμέσως, μόλις γράφεις το σύμπτωμα
+    const showG = () => { if (!gm) return; const gs = H.guidesFor(`${g('title')} ${g('text')}`); gm.innerHTML = gs.length ? `<div class="small" style="font-weight:700;margin:-4px 2px 0;color:var(--teal)">📋 Τι λένε οι οδηγίες ${DR()}</div>${gs.map(guideCard).join('')}` : ''; };
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-grx]'); if (!b) return; const gd = H.guides().find((y) => y.id === b.dataset.grx); if (gd) rxSheet(ui, { who: H.firstName(H.profile()) || null, text: gd.text }); });
     if (gm) { el.querySelector('[name=title]').addEventListener('input', showG); el.querySelector('[name=text]').addEventListener('input', showG); showG(); }
     const rxp = el.querySelector('[data-rxp]');
     const showRx = () => { if (!rxp) return; const l = parseRx(g('dr')); rxp.innerHTML = l.length ? `💊 Θα φτιαχτεί αγωγή στα Φάρμακα: ${l.map((p) => `<b>${esc(p.name)}</b> ${p.perDay}×/ημέρα${p.durN ? ` για ${p.durN} ${p.durU === 'm' ? 'μήνες' : p.durU === 'w' ? 'εβδομάδες' : 'ημέρες'}` : ''}`).join(', ')} — με ειδοποίηση, αφού πατήσεις Αποθήκευση.` : (g('dr') ? '<span class="muted">Δεν βρέθηκε φάρμακο με πρόγραμμα (χρειάζεται π.χ. «2 φορές την ημέρα για 3 ημέρες»).</span>' : ''); };
@@ -203,6 +209,11 @@ function logSheet(k, x = null) {
     el.querySelector('[data-mkguide]')?.addEventListener('click', () => { close(); guideSheet(null, { title: x.title || '', text: x.text, src: `${dFull(x.t.slice(0, 10))}` }); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (await ui.confirm('Διαγραφή της καταχώρισης;', 'Διαγραφή')) { await store.del(H.SP, x.id); close(); } });
     el.querySelector('[data-ok]').onclick = async () => {
+      if (k === 'sym' && !x && el.querySelector('[name=track]')?.checked) {   // με εξέλιξη: γίνεται «συμβάν» που ενημερώνεις κάθε μέρα
+        if (!g('title')) { ui.toast('Γράψε τι συμβαίνει'); return; }
+        const id = await store.put(H.spOf(), null, { ...C(), ups: [], type: 'hevent', title: g('title'), d: g('d') || today(), text: [g('text'), g('dr') && `👩‍⚕️ ${g('dr')}`].filter(Boolean).join('\n') || null });
+        close(); ui.toast('Αποθηκεύτηκε ✓'); setTimeout(() => evSheet(H.events().find((y) => y.id === id)), 60); return;
+      }
       const rec = { type: 'hlog', k, t: `${g('d') || today()}T${g('tm') || '12:00'}`, title: g('title') || null, text: g('text') || null, val: k === 'temp' || amt ? nv('val') : null, unit: amt ? g('unit') || null : null };
       if (k === 'sym' || k === 'visit') rec.dr = g('dr') || null;
       if (k === 'growth') Object.assign(rec, { w: nv('w'), h: nv('h'), hc: nv('hc') });
@@ -222,7 +233,6 @@ function logSheet(k, x = null) {
         }
         ui.toast('Αποθηκεύτηκε ✓'); return;
       }
-      if (!x && k === 'sym' && H.guidesFor(`${rec.title || ''} ${rec.text || ''}`).length) { info(`📋 Οδηγίες ${DR()}`, H.guidesFor(`${rec.title || ''} ${rec.text || ''}`).map(guideCard).join('')); return; }
       ui.toast('Αποθηκεύτηκε ✓');
     };
     setTimeout(() => el.querySelector(k === 'temp' ? '[name=val]' : '[name=title]')?.focus(), 50);
@@ -232,7 +242,8 @@ function logSheet(k, x = null) {
 // ---------- pediatrician's instructions ----------
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const whenTxt = (d) => { const t = new Date(); t.setHours(0, 0, 0, 0); const dd = new Date(d); dd.setHours(0, 0, 0, 0); const diff = Math.round((dd - t) / 864e5); return `${diff === 0 ? '' : diff === 1 ? 'αύριο ' : diff === -1 ? 'χθες ' : dFull(d.toISOString().slice(0, 10)) + ' '}${hhmm(d)}`; };
-const guideCard = (g) => `<div class="card" style="background:var(--chip);box-shadow:none;margin:8px 0;padding:10px 12px"><div class="row"><b class="grow">📋 ${esc(g.title)}</b>${g.src ? `<span class="small muted">${esc(g.src)}</span>` : ''}</div><div class="small" style="white-space:pre-line;margin-top:4px">${esc(g.text || '')}</div></div>`;
+const guideCard = (g) => `<div class="card" style="background:var(--chip);box-shadow:none;margin:8px 0;padding:10px 12px"><div class="row"><b class="grow">📋 ${esc(g.title)}</b>${g.src ? `<span class="small muted">${esc(g.src)}</span>` : ''}</div><div class="small" style="white-space:pre-line;margin-top:4px">${esc(g.text || '')}</div>
+  ${g.id && parseRx(g.text || '').length ? `<button type="button" class="btn sm" data-grx="${esc(g.id)}" style="width:auto;margin:8px 0 0">🔔 Υπενθυμίσεις για ${esc(parseRx(g.text).map((p) => p.name).join(', '))}</button>` : ''}</div>`;
 /** after a temperature: what the instructions say (give X ml of Y — with ✓ «Το έδωσα» — or wait) */
 function adviceSheet(rec) {
   const at = new Date(rec.t); const a = H.feverAdvice(H.childOf(rec), rec.val, at); const P = H.feverRules();
@@ -268,134 +279,99 @@ function adviceSheet(rec) {
     });
   });
 }
-/** 🌡️ «Πυρετός τώρα»: θερμοκρασία με ένα πάτημα + αμέσως τι λένε οι οδηγίες: ποιο αντιπυρετικό, πόσο, και από πότε επιτρέπεται το καθένα */
-function feverNow(child = null) {
+/** 🌡️ Πυρετός: θερμοκρασία + (αν δόθηκε) φάρμακο σε ένα βήμα. Δείχνει αμέσως τι λένε οι οδηγίες (ποιο αντιπυρετικό, πόσο, από πότε),
+ *  αλλά το τι δόθηκε το γράφεις πάντα εσύ — και όταν οι οδηγίες λένε «όχι ακόμα». edit = οι εγγραφές μιας γραμμής (θερμοκρασία [+ φάρμακο]) για αλλαγή. */
+function feverNow(child = null, edit = null) {
   if (child && H.profiles().some((p) => p.id === child)) { H.setCur(child); ui?.render(); }
+  const T0 = edit?.find((x) => x.k === 'temp') || null, M0 = edit?.find((x) => x.k === 'med' && !x._med) || null;
   const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 60 ? `${m}΄` : m < 48 * 60 ? `${Math.floor(m / 60)}ω${m % 60 ? ` ${m % 60}΄` : ''}` : `${Math.floor(m / 1440)} μέρες`; };
-  sheet(`<div class="row"><div class="mid grow">🌡️ Πυρετός</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
-    <div data-kids class="chips" style="margin-top:8px"></div>
+  const t0 = T0?.t || nowT();
+  // φάρμακα για επιλογή: των οδηγιών (με τη δόση για το βάρος του) + όσα έχετε δώσει πρόσφατα
+  const opts = () => {
+    const w = H.latestWeight()?.w; const out = [];
+    for (const d of (H.feverRules()?.drugs || []).filter((x) => x?.name)) { const ds = H.doseFor(d, w); out.push({ t: d.name, val: ds?.ml ?? null, unit: 'ml' }); }
+    const seen = new Set(out.map((o) => H.norm(o.t)));
+    for (const l of H.logs().filter((x) => x.k === 'med' && x.title)) { if (seen.has(H.norm(l.title)) || out.length >= 5) continue; seen.add(H.norm(l.title)); out.push({ t: l.title, val: l.val ?? null, unit: l.unit || 'ml' }); }
+    return out;
+  };
+  let pick = M0 ? { t: M0.title, val: M0.val, unit: M0.unit } : null;
+  sheet(`<div class="row"><div class="mid grow">🌡️ ${edit ? 'Πυρετός' : 'Πυρετός'}</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
+    ${edit ? '' : '<div data-kids class="chips" style="margin-top:8px"></div>'}
     <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn" data-st="-1" style="width:56px;margin:0;font-size:20px">−</button>
-      <input name="val" inputmode="decimal" data-nocalc placeholder="°C" autocomplete="off" style="flex:1;min-width:0;width:auto;text-align:center;font-size:26px;font-weight:800;padding:8px">
+      <input name="val" inputmode="decimal" data-nocalc placeholder="°C" autocomplete="off" value="${esc(dec(T0?.val))}" style="flex:1;min-width:0;width:auto;text-align:center;font-size:26px;font-weight:800;padding:8px">
       <button type="button" class="btn" data-st="1" style="width:56px;margin:0;font-size:20px">+</button></div>
     <div class="chips" style="margin:8px 0 4px;justify-content:center">${['37,5', '38', '38,5', '39', '39,5'].map((t) => `<button type="button" class="chip" data-tv="${t}">${t}</button>`).join('')}</div>
+    <div class="row" style="gap:8px;margin:6px 0 2px"><input type="date" name="d" value="${esc(t0.slice(0, 10))}" style="flex:1.3;min-width:0"><input type="time" name="tm" value="${esc(t0.slice(11, 16))}" style="flex:1;min-width:0"></div>
     <div data-adv></div>
-    <button class="btn primary" data-save>Αποθήκευση θερμοκρασίας</button>`, (el, close) => {
+    <div class="card" style="background:var(--chip);box-shadow:none;padding:10px 12px;margin:8px 0"><b>💊 Έδωσες φάρμακο;</b>
+      <div class="chips" data-meds style="margin-top:8px"></div>
+      <div data-other hidden class="row" style="gap:6px;margin-top:8px"><input name="mt" placeholder="Φάρμακο" style="flex:2;min-width:0"><input name="mv" inputmode="decimal" data-nocalc placeholder="ml" style="flex:1;min-width:0"></div></div>
+    <label class="f"><span>Σημείωση (προαιρετικά)</span><input name="text" value="${esc(T0?.text || '')}" placeholder="π.χ. πολύ ζεστός, τον έδωσα για τον ύπνο"></label>
+    <button class="btn primary" data-save>Αποθήκευση</button>${edit ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}`, (el, close) => {
     const inp = el.querySelector('[name=val]');
     const T = () => { const v = H.num(inp.value); return isNaN(v) ? null : v; };
-    const kids = () => { const ps = H.profiles(); el.querySelector('[data-kids]').innerHTML = ps.length > 1 ? ps.map((p) => `<button class="chip ${p.id === H.cur() ? 'on' : ''}" data-fc="${esc(p.id)}">${esc(H.firstName(p))}</button>`).join('') : ''; el.querySelectorAll('[data-fc]').forEach((b) => (b.onclick = () => { H.setCur(b.dataset.fc); ui?.render(); kids(); draw(); })); };
-    let a = null;
-    const draw = () => {
-      const box = el.querySelector('[data-adv]'); const c = H.cur(); const P = H.feverRules(); const t = T();
-      const last = H.logs(c).filter((x) => x.k === 'temp' || x.k === 'med').slice(0, 1)[0];
-      let h = last ? `<div class="small muted center" style="margin-bottom:8px">Τελευταία: ${H.episodes(H.logs(c).filter((x) => x.k === 'temp' || x.k === 'med'))[0].map((x) => `${H.LOGK[x.k][0]} ${esc(logLine(x))}`).join(' · ')} · ${relDay(last.t.slice(0, 10)).toLowerCase()} ${last.t.slice(11, 16)} (πριν ${ago(last.t)})</div>` : '';
-      if (H.isAdult()) { a = null; box.innerHTML = h; return; }
-      if (!P || !(P.drugs || []).some((d) => d?.name)) { a = null; box.innerHTML = h + `<div class="card" style="background:var(--chip);box-shadow:none">Δεν έχουν γραφτεί ακόμα οι οδηγίες της παιδιάτρου για τον πυρετό.<button class="btn" data-fe>📋 Γράψε τις οδηγίες πυρετού</button></div>`; el.querySelector('[data-fe]').onclick = () => { close(); feverSheet(); }; return; }
-      a = H.feverAdvice(c, t ?? undefined, new Date());
-      const w = a.weight; const old = w && (new Date() - new Date(w.d)) / 864e5 > 90;
-      if (a.state === 'ok') h += `<div class="card h-adv ok">✅ ${esc(a.reason)}</div>`;
-      else if (a.state === 'give') h += `<div class="card h-adv give"><div class="small muted">${t == null ? 'Αν χρειαστεί αντιπυρετικό τώρα:' : 'Σύμφωνα με τις οδηγίες:'}</div>
-        <div style="font-size:24px;font-weight:800;margin:2px 0">💊 ${esc(a.drug.name)}${a.dose ? ` ${dec(a.dose.ml)} ml` : ''}</div>
-        ${a.dose ? `<div class="small muted">${esc(a.dose.how)}${w ? ` · βάρος ${dFull(w.d)}` : ''}</div>` : `<div class="small" style="color:var(--red)">${w ? 'Λείπει κάτι από τη δόση στις οδηγίες.' : 'Δεν υπάρχει βάρος: γράψε μια 📏 Μέτρηση.'}</div>`}
-        ${old ? `<div class="small" style="color:var(--amber);margin-top:3px">⚠️ Το βάρος είναι παλιό (${dFull(w.d)})</div>` : ''}
-        <div class="small" style="margin-top:5px">${esc(a.reason)}</div>
-        ${a.dose ? `<button class="btn primary" data-gave style="margin-top:10px">✓ Το έδωσα${t != null ? ` · μαζί με ${dec(t)}°C` : ''}</button>` : ''}</div>`;
-      else { const nx = (a.all || []).filter((n) => n.at).sort((x, y) => x.at - y.at)[0]; const ds = nx && H.doseFor(P.drugs.find((d) => d.name === nx.name), w?.w);
-        h += `<div class="card h-adv wait"><b>⏳ Όχι ακόμα αντιπυρετικό</b>${nx ? `<div style="margin-top:4px">Το επόμενο: <b>${esc(nx.name)}${ds ? ` ${dec(ds.ml)} ml` : ''}</b> από <b>${whenTxt(nx.at)}</b></div>` : ''}</div>`; }
-      // κάθε φάρμακο: πότε δόθηκε, από πότε ξανά
-      h += `<div class="list" style="margin:8px 0">${(a.all || []).map((n) => { const okNow = !n.at || n.at <= new Date();
-        return `<div class="item"><div class="grow"><div class="t">${esc(n.name)}</div><div class="s">${n.last ? `τελευταία ${whenTxt(new Date(n.last.t))} (πριν ${ago(n.last.t)})${n.last.val != null ? ` · ${dec(n.last.val)} ${esc(n.last.unit || '')}` : ''}` : 'δεν έχει δοθεί πρόσφατα'}</div></div>
-          <b style="white-space:nowrap;color:${okNow ? 'var(--green)' : 'var(--red)'}">${okNow ? '✓ τώρα' : `από ${whenTxt(n.at)}`}</b></div>`; }).join('')}</div>
-        <div class="small muted" style="margin:0 2px 6px">${esc(P.drugs.filter((d) => d?.name && d.everyH).map((d) => `${d.name} κάθε ${d.everyH}ω`).join(' · '))}${P.crossH ? ` · ανάμεσα στα δύο ${esc(P.crossH)}ω` : ''} · από ${esc(P.threshold)}°C</div>
-        ${P.notes ? `<div class="small" style="white-space:pre-line;margin:0 2px 6px">📋 ${esc(P.notes)}</div>` : ''}
-        <div class="row wrap" style="gap:12px;margin:0 2px 4px"><button class="h-lnk" data-allg>📋 Όλες οι οδηγίες</button><button class="h-lnk" data-fe>✎ Αλλαγή οδηγιών</button><button class="h-lnk" data-rep>📤 Για την παιδίατρο</button></div>`;
-      box.innerHTML = h;
-      el.querySelector('[data-allg]').onclick = () => { close(); guidesSheet(); };
-      el.querySelector('[data-rep]').onclick = () => { close(); reportSheet(); };
-      el.querySelector('[data-fe]').onclick = () => { close(); feverSheet(); };
-      el.querySelector('[data-gave]')?.addEventListener('click', async () => {
-        const at = nowT(), tv = T(), r = C();
-        if (tv != null) await store.put(H.spOf(), null, { ...r, type: 'hlog', k: 'temp', t: at, val: tv });
-        await store.put(H.spOf(), null, { ...r, type: 'hlog', k: 'med', t: at, title: a.drug.name, val: a.dose.ml, unit: 'ml', text: tv != null ? null : 'Αντιπυρετικό (οδηγίες)' });
-        close(); ui.toast(`✓ ${a.drug.name} ${dec(a.dose.ml)} ml`);
-      });
+    const kids = () => { const box = el.querySelector('[data-kids]'); if (!box) return; const ps = H.profiles(); box.innerHTML = ps.length > 1 ? ps.map((p) => `<button class="chip ${p.id === H.cur() ? 'on' : ''}" data-fc="${esc(p.id)}">${H.face(p)} ${esc(H.firstName(p))}</button>`).join('') : ''; box.querySelectorAll('[data-fc]').forEach((b) => (b.onclick = () => { H.setCur(b.dataset.fc); ui?.render(); kids(); meds(); draw(); })); };
+    const meds = () => {
+      const o = opts(); const box = el.querySelector('[data-meds]'); const other = pick && !o.some((x) => H.norm(x.t) === H.norm(pick.t));
+      box.innerHTML = `<button type="button" class="chip ${pick ? '' : 'on'}" data-mi="-1">Όχι</button>${o.map((x, i) => `<button type="button" class="chip ${pick && H.norm(pick.t) === H.norm(x.t) ? 'on' : ''}" data-mi="${i}">${esc(x.t)}${x.val != null ? ` ${dec(x.val)} ${esc(x.unit)}` : ''}</button>`).join('')}<button type="button" class="chip ${other ? 'on' : ''}" data-mi="o">Άλλο…</button>`;
+      el.querySelector('[data-other]').hidden = !other; if (other) { el.querySelector('[name=mt]').value = pick.t || ''; el.querySelector('[name=mv]').value = dec(pick.val); }
+      box.querySelectorAll('[data-mi]').forEach((b) => (b.onclick = () => { const v = b.dataset.mi;
+        if (v === '-1') pick = null; else if (v === 'o') { pick = { t: '', val: null, unit: 'ml' }; meds(); el.querySelector('[data-other]').hidden = false; el.querySelector('[name=mt]').focus(); return; } else pick = { ...o[Number(v)] };
+        meds(); }));
     };
-    kids(); draw();
+    const draw = () => {
+      const box = el.querySelector('[data-adv]'); const c = edit ? H.childOf(edit[0]) : H.cur(); const P = H.feverRules(); const t = T();
+      const last = !edit && H.logs(c).filter((x) => x.k === 'temp' || x.k === 'med')[0];
+      let h = last ? `<div class="small muted center" style="margin:6px 0">Τελευταία: ${H.episodes(H.logs(c).filter((x) => x.k === 'temp' || x.k === 'med'))[0].map((x) => `${H.LOGK[x.k][0]} ${esc(logLine(x))}`).join(' · ')} · ${relDay(last.t.slice(0, 10)).toLowerCase()} ${last.t.slice(11, 16)} (πριν ${ago(last.t)})</div>` : '';
+      if (edit || H.isAdult(c) || !P || !(P.drugs || []).some((d) => d?.name)) { box.innerHTML = h + (!edit && !H.isAdult(c) && !P ? `<div class="small muted center" style="margin:4px 0">Δεν έχουν γραφτεί οδηγίες πυρετού · <button class="h-lnk" data-fe>γράψ' τες</button></div>` : ''); el.querySelector('[data-fe]')?.addEventListener('click', () => { close(); feverSheet(); }); return; }
+      const a = H.feverAdvice(c, t ?? undefined, new Date()); const w = a.weight;
+      if (a.state === 'ok') h += `<div class="h-adv ok card">✅ ${esc(a.reason)}</div>`;
+      else if (a.state === 'give') h += `<div class="h-adv give card"><div class="small muted">${t == null ? 'Αν χρειαστεί αντιπυρετικό τώρα:' : 'Σύμφωνα με τις οδηγίες:'}</div><div style="font-size:21px;font-weight:800;margin:2px 0">💊 ${esc(a.drug.name)}${a.dose ? ` ${dec(a.dose.ml)} ml` : ''}</div><div class="small">${esc(a.reason)}</div>${w && (new Date() - new Date(w.d)) / 864e5 > 90 ? `<div class="small" style="color:var(--amber)">⚠️ Το βάρος είναι παλιό (${dFull(w.d)})</div>` : ''}</div>`;
+      else { const nx = (a.all || []).filter((n) => n.at).sort((x, y) => x.at - y.at)[0]; h += `<div class="h-adv wait card"><b>⏳ Όχι ακόμα αντιπυρετικό</b>${nx ? `<div class="small" style="margin-top:3px">Το επόμενο: <b>${esc(nx.name)}</b> από <b>${whenTxt(nx.at)}</b></div>` : ''}</div>`; }
+      h += `<div class="small muted" style="margin:4px 2px">${(a.all || []).map((n) => { const okNow = !n.at || n.at <= new Date(); return `${esc(n.name)}: ${n.last ? `τελ. ${whenTxt(new Date(n.last.t))}` : '—'} → <b style="color:${okNow ? 'var(--green)' : 'var(--red)'}">${okNow ? 'τώρα' : whenTxt(n.at)}</b>`; }).join(' · ')}</div>`;
+      box.innerHTML = h;
+      // η πρόταση των οδηγιών φαίνεται πάνω στο κουμπί του φαρμάκου
+      el.querySelectorAll('[data-meds] [data-mi]').forEach((b) => b.classList.toggle('h-sug', a.state === 'give' && b.textContent.startsWith(a.drug.name)));
+    };
+    kids(); meds(); draw();
     inp.addEventListener('input', draw);
     el.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => { inp.value = b.dataset.tv; draw(); }));
     el.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { const v = T() ?? 37.5; inp.value = dec(Math.round((v + Number(b.dataset.st) / 10) * 10) / 10); draw(); }));
     el.querySelector('[data-x]').onclick = close;
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm('Διαγραφή της θερμοκρασίας και του φαρμάκου της;', 'Διαγραφή'))) return; for (const x of [T0, M0].filter(Boolean)) await store.del(x._sp || H.SP, x.id); close(); });
     el.querySelector('[data-save]').onclick = async () => {
-      const tv = T(); if (tv == null) { ui.toast('Γράψε θερμοκρασία'); inp.focus(); return; }
-      await store.put(H.spOf(), null, { ...C(), type: 'hlog', k: 'temp', t: nowT(), val: tv }); close(); ui.toast(`✓ ${dec(tv)}°C`);
+      const tv = T(); if (tv == null && !pick) { ui.toast('Γράψε θερμοκρασία'); inp.focus(); return; }
+      if (pick && !el.querySelector('[data-other]').hidden) pick = { t: el.querySelector('[name=mt]').value.trim(), val: (() => { const v = H.num(el.querySelector('[name=mv]').value); return isNaN(v) ? null : v; })(), unit: 'ml' };
+      if (pick && !pick.t) { ui.toast('Γράψε ποιο φάρμακο'); return; }
+      const at = `${el.querySelector('[name=d]').value || today()}T${el.querySelector('[name=tm]').value || nowT().slice(11)}`; const note = el.querySelector('[name=text]').value.trim() || null;
+      const r = edit ? (edit[0].child ? { child: edit[0].child } : {}) : C(); const sp = T0?._sp || M0?._sp || H.spOf();
+      if (tv != null) await store.put(sp, T0?.id || null, { ...(T0 ? {} : r), type: 'hlog', k: 'temp', t: at, val: tv, text: note });
+      else if (T0) await store.del(sp, T0.id);
+      if (pick) await store.put(sp, M0?.id || null, { ...(M0 ? {} : r), type: 'hlog', k: 'med', t: at, title: pick.t, val: pick.val, unit: pick.unit || 'ml', ...(tv == null ? { text: note } : {}) });
+      else if (M0) await store.del(sp, M0.id);
+      close(); ui.toast(`✓ ${[tv != null && `${dec(tv)}°C`, pick && `${pick.t}${pick.val != null ? ` ${dec(pick.val)} ml` : ''}`].filter(Boolean).join(' · ')}`);
     };
   });
 }
-// ---------- 📤 η τελευταία αρρώστια για την παιδίατρο ----------
-/** the report as a picture (PNG): for Viber, with the temperature chart */
-async function reportImage(rep) {
-  const W = 1000, PAD = 44, F = H.feverFrom();
-  const cv = document.createElement('canvas'); const x = cv.getContext('2d');
-  const font = (sz, b) => `${b ? 700 : 400} ${sz}px -apple-system, Segoe UI, Roboto, sans-serif`;
-  const lines = rep.text.split('\n'); const items = []; let sec = 0;
-  for (const l of lines) {
-    if (!l.trim()) { sec = 2; items.push({ gap: 14 }); continue; }
-    if (!items.length) { items.push({ t: l, sz: 38, b: 1 }); sec = 1; continue; }
-    if (sec === 1) { items.push({ t: l, sz: 27, c: '#556' }); continue; }
-    const m = l.match(/^(\d\d:\d\d)\s+(.*)$/);
-    if (m) { const v = m[2].match(/🌡️ ([\d,]+)°C/); items.push({ tm: m[1], t: m[2], sz: 28, c: v && H.num(v[1]) >= F ? '#c0392b' : m[2].startsWith('💊') ? '#1b7a6e' : '#1d2733', b: !!v && H.num(v[1]) >= F }); continue; }
-    if (/^\s{4,}/.test(l)) { items.push({ t: l.trim(), sz: 24, c: '#445', ind: 1 }); continue; }
-    items.push({ t: l.trim(), sz: 29, b: 1, day: 1 });
-  }
-  // chart (plain SVG → image, no foreignObject)
-  let chart = null; const svg = (rep.html.match(/<svg[\s\S]*?<\/svg>/) || [])[0];
-  if (svg) { chart = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" ')); }); }
-  const wrap = (it) => { x.font = font(it.sz, it.b); const maxW = W - PAD * 2 - (it.tm ? 100 : it.ind ? 100 : 0); const out = []; let cur = '';
-    for (const w of it.t.split(' ')) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } out.push(cur); return out; };
-  const chartH = chart ? Math.round((W - PAD * 2) * 340 / 1280) + 20 : 0;
-  let h = PAD; for (const it of items) { if (it.gap) { h += it.gap; continue; } if (it.day) h += 14; h += wrap(it).length * it.sz * 1.38; }
-  h += chartH + PAD;
-  cv.width = W; cv.height = Math.ceil(h); x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height); x.textBaseline = 'top';
-  let y = PAD, chartDone = !chart;
-  for (const it of items) {
-    if (it.gap) { if (!chartDone) { x.drawImage(chart, PAD, y + 6, W - PAD * 2, chartH - 20); y += chartH; chartDone = true; } y += it.gap; continue; }
-    if (it.day) { y += 14; x.fillStyle = '#eef2f5'; x.fillRect(PAD - 10, y - 6, W - PAD * 2 + 20, it.sz * 1.38 + 4); }
-    x.font = font(it.sz, it.b); x.fillStyle = it.c || '#1d2733';
-    if (it.tm) { x.save(); x.font = font(it.sz, 0); x.fillStyle = '#778'; x.fillText(it.tm, PAD, y); x.restore(); }
-    for (const l of wrap(it)) { x.font = font(it.sz, it.b); x.fillStyle = it.c || '#1d2733'; x.fillText(l, PAD + (it.tm || it.ind ? 100 : 0), y); y += it.sz * 1.38; }
-  }
-  const b = await new Promise((r) => cv.toBlob(r, 'image/png'));
-  return new File([b], `${rep.name}_${rep.from}.png`, { type: 'image/png' });
-}
+// ---------- 📤 οι πυρετοί για την παιδίατρο (μόνο από το 📤 πάνω δεξιά) ----------
 function reportSheet() {
-  const st = H.illnessStart(); if (!st) { ui.toast('Δεν υπάρχουν καταγραφές ακόμα'); return; }
-  let from = st;
-  sheet(`<div class="row"><div class="mid grow">📤 Για ${H.isAdult() ? 'τον γιατρό' : 'την παιδίατρο'} · ${esc(H.firstName(H.profile()))}</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
-    <div class="small muted" style="margin:4px 2px 8px">Η τελευταία αρρώστια: θερμοκρασίες, φάρμακα, συμπτώματα και σημειώσεις, μέρα–μέρα.</div>
-    <div class="row" style="gap:8px;align-items:center"><label class="f grow" style="margin:0"><span>Από</span><input type="date" name="from" value="${esc(st)}"></label><div class="small muted" data-n style="padding-top:18px"></div></div>
-    <pre data-pv style="white-space:pre-wrap;font:13px/1.45 system-ui;background:var(--chip);border-radius:12px;padding:10px 12px;max-height:38vh;overflow:auto;margin:10px 0"></pre>
-    <button class="btn primary" data-sh="text">💬 Στείλε ως κείμενο (Viber, email…)</button>
-    <button class="btn" data-sh="img">🖼️ Στείλε ως εικόνα, με διάγραμμα</button>
-    ${isApp ? '' : '<button class="btn" data-sh="pdf">📄 PDF / εκτύπωση</button>'}
-    <button class="btn ghost" data-sh="copy">📋 Αντιγραφή</button>`, (el, close) => {
-    let rep = null;
-    const draw = () => { rep = { ...H.illnessReport(H.cur(), from), name: H.firstName(H.profile()) || 'report' }; el.querySelector('[data-pv]').textContent = rep.text; el.querySelector('[data-n]').textContent = `${rep.n} καταγραφές`; };
+  const t = today(); const yd = addDays(t, -1); const st = H.illnessStart() || t;
+  const R = [['t', 'Σήμερα', t, t], ['y', 'Χθες', yd, yd], ['2', 'Χθες + σήμερα', yd, t], ['all', 'Όλη η αρρώστια', st, t]];
+  let rg = 't';
+  sheet(`<div class="row"><div class="mid grow">🌡️ Πυρετοί για ${H.isAdult() ? 'τον γιατρό' : 'την παιδίατρο'} · ${esc(H.firstName(H.profile()))}</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div>
+    <div class="chips" data-rg style="margin:10px 0 8px">${R.map(([k, l]) => `<button type="button" class="chip ${k === rg ? 'on' : ''}" data-r="${k}">${l}</button>`).join('')}</div>
+    <label class="f"><span>Λίγα λόγια (προαιρετικά)</span><textarea name="desc" rows="2" placeholder="π.χ. βήχει πολύ, ανεβάζει πυρετό όταν κοιμάται"></textarea></label>
+    <pre data-pv style="white-space:pre-wrap;font:14px/1.5 system-ui;background:var(--chip);border-radius:12px;padding:10px 12px;max-height:40vh;overflow:auto;margin:6px 0 10px"></pre>
+    <button class="btn primary" data-sh>💬 Στείλε (Viber, email…)</button><button class="btn ghost" data-cp>📋 Αντιγραφή</button>`, (el, close) => {
+    let txt = '';
+    const draw = () => { const r = R.find((x) => x[0] === rg); txt = H.feverText(H.cur(), r[2], r[3], el.querySelector('[name=desc]').value); el.querySelector('[data-pv]').textContent = txt.trim() ? txt : 'Δεν υπάρχουν θερμοκρασίες σε αυτό το διάστημα.'; };
     draw();
-    el.querySelector('[name=from]').addEventListener('change', (e) => { from = e.target.value || st; draw(); });
+    el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { rg = b.dataset.r; el.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+    el.querySelector('[name=desc]').addEventListener('input', draw);
     el.querySelector('[data-x]').onclick = close;
-    const copy = async () => { try { await navigator.clipboard.writeText(rep.text); ui.toast('Αντιγράφηκε ✓'); } catch { ui.toast('Δεν αντιγράφηκε'); } };
-    el.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = async () => {
-      const k = b.dataset.sh;
-      if (k === 'copy') return copy();
-      if (k === 'text') { try { if (navigator.share) { await navigator.share({ text: rep.text }); return; } } catch (e) { if (e?.name === 'AbortError') return; } return copy(); }
-      if (k === 'img') {
-        b.disabled = true; try { const f = await reportImage(rep);
-          try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
-          const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); ui.toast('Κατέβηκε η εικόνα ✓');
-        } finally { b.disabled = false; } return;
-      }
-      if (k === 'pdf') { const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
-        fr.srcdoc = rep.html; fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch { ui.toast('Δεν άνοιξε η εκτύπωση'); } setTimeout(() => fr.remove(), 60000); }; }
-    }));
+    const copy = async () => { try { await navigator.clipboard.writeText(txt); ui.toast('Αντιγράφηκε ✓'); } catch { ui.toast('Δεν αντιγράφηκε'); } };
+    el.querySelector('[data-cp]').onclick = copy;
+    el.querySelector('[data-sh]').onclick = async () => { try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { if (e?.name === 'AbortError') return; } copy(); };
   });
 }
 function feverSheet() {
@@ -448,8 +424,9 @@ function guidesSheet() {
     <div class="card" style="margin-top:10px"><div class="row"><b class="grow">🌡️ Πυρετός</b><button class="btn sm" data-fe style="width:auto;margin:0">${P ? '✎' : '+ Γράψε'}</button></div>
     ${P ? `<div class="small" style="margin-top:6px">Αντιπυρετικό από ${esc(P.threshold)}°C${P.crossH ? ` · ${esc(P.drugs?.[0]?.name || '')} ↔ ${esc(P.drugs?.[1]?.name || '')}: διαφορά ${esc(P.crossH)}ω` : ''}</div>
       <div class="small" style="margin-top:6px">${esc(H.firstName(H.profile()))}${w ? ` (${dec(w.w)} kg, ${dFull(w.d)})` : ' (χωρίς βάρος)'}:<br>${doses}</div>` : '<div class="small muted" style="margin-top:6px">Δεν έχουν γραφτεί ακόμα.</div>'}</div>
-    <div class="row" style="margin:12px 2px 4px"><b class="grow">Συμπτώματα</b><button class="btn sm" data-ng style="width:auto;margin:0">+ Οδηγία</button></div>
-    <div class="list">${H.guides().map((g) => `<div class="item" data-g="${esc(g.id)}"><div class="grow"><div class="t">${esc(g.title)}</div><div class="s">${esc((g.text || '').slice(0, 80))}</div></div></div>`).join('') || '<div class="item muted small">Καμία ακόμα. Γράψε μία εδώ, ή άνοιξε μια παλιά καταχώριση στο Ημερολόγιο → «Κάνε το οδηγία».</div>'}</div>`, (el, close) => {
+    <div class="row" style="margin:12px 2px 4px"><b class="grow">Για συμπτώματα</b><button class="btn sm" data-ng style="width:auto;margin:0">+ Οδηγία</button></div>
+    ${H.guides().map((g) => guideCard(g).replace('<b class="grow">', `<b class="grow" data-g="${esc(g.id)}" style="cursor:pointer">`).replace('</b>', ' <span class="small muted" style="font-weight:400">✎</span></b>')).join('') || '<div class="small muted" style="margin:4px 2px">Καμία ακόμα. Γράψε μία εδώ ή στο «Τι είπε η παιδίατρος» ενός Συμβάντος.</div>'}`, (el, close) => {
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-grx]'); if (!b) return; const gd = H.guides().find((y) => y.id === b.dataset.grx); if (gd) { close(); rxSheet(ui, { who: H.firstName(H.profile()) || null, text: gd.text }); } });
     el.querySelector('[data-x]').onclick = close;
     el.querySelector('[data-fe]').onclick = () => { close(); feverSheet(); };
     el.querySelector('[data-ng]').onclick = () => { close(); guideSheet(); };
@@ -529,14 +506,13 @@ const TAB = {
     const g = H.growth(), gw = [...g].reverse().find((x) => x.w != null), gh = [...g].reverse().find((x) => x.h != null);
     const lab = H.labs().find((l) => (l.rows || []).some((r) => H.ANALYTES[r[0]]?.[1] !== 'Αλλεργία'));
     const ill = H.visits().filter((v) => v.kind === 'Νόσος').slice(0, 8);
-    const fev = H.lastFever(), recent = H.episodes([...H.logs().filter((x) => H.LOGK[x.k]?.[2]), ...H.medDoses()].sort((a, b) => (a.t < b.t ? 1 : -1))).slice(0, 4), open = H.events().filter((e) => !e.done);
-    const fevTxt = fev && !recent.some((g) => g.includes(fev.last)) ? `<div class="small click" style="margin-top:10px" data-gotab="log">🌡️ <b>Τελευταίος πυρετός:</b> ${fev.from !== fev.to ? `${relDay(fev.from)} – ` : ''}${relDay(fev.to)} · έως ${dec(fev.max)}°C${fev.meds.length ? ` · ${esc(fev.meds.join(', '))}` : ''}</div>` : '';
-    const diary = `<div class="card"><div class="row"><b class="grow">Ημερολόγιο</b><button class="h-lnk" data-guides style="margin-right:14px">📋 Οδηγίες</button><button class="h-lnk" data-gotab="log">όλο ›</button></div>
-      <div style="margin-top:10px">${tiles()}</div>
+    const fev = H.lastFever(), recent = H.episodes([...H.logs(), ...H.medDoses()].sort((a, b) => (a.t < b.t ? 1 : -1))).slice(0, 4), open = H.events().filter((e) => !e.done);
+    const fevTxt = fev && !recent.some((g) => g.includes(fev.last)) ? `<div class="small" style="margin-top:10px">🌡️ <b>Τελευταίος πυρετός:</b> ${fev.from !== fev.to ? `${relDay(fev.from)} – ` : ''}${relDay(fev.to)} · έως ${dec(fev.max)}°C${fev.meds.length ? ` · ${esc(fev.meds.join(', '))}` : ''}</div>` : '';
+    const diary = `<div class="card">${tiles()}
       ${open.map((e) => evRow(e)).join('')}
       ${H.medsFor().filter((m) => !MD.status(m).over).map((m) => `<div class="h-medon">${medCard(m, true)}</div>`).join('')}
-      ${recent.length ? `<div class="list h-recent" style="margin-top:8px">${recent.map((g) => `<div class="h-item h-ep" style="padding:8px 2px"><div class="row" style="gap:8px;align-items:flex-start"><span class="small muted" style="min-width:74px">${relDay(g[0].t.slice(0, 10))} ${g[0].t.slice(11, 16)}</span>
-        <div class="grow row wrap" style="gap:2px 6px">${g.map((x, i) => `${i ? '<span class="muted">·</span>' : ''}<button class="h-part" ${x._med ? `data-medopen="${esc(x._med.id)}"` : `data-log="${esc(x.id)}"`}>${part(x)}</button>`).join('')}</div></div></div>`).join('')}</div>` : ''}
+      ${recent.length ? `<div class="list h-recent" style="margin-top:8px">${recent.map((g) => `<div class="h-item" ${g.length > 1 ? `data-grp="${esc(g.map((x) => x.id).join(' '))}"` : g[0]._med ? `data-medopen="${esc(g[0]._med.id)}"` : `data-log="${esc(g[0].id)}"`} style="padding:9px 2px"><div class="row" style="gap:8px;align-items:flex-start"><span class="small muted" style="min-width:74px">${relDay(g[0].t.slice(0, 10))} ${g[0].t.slice(11, 16)}</span>
+        <div class="grow row wrap" style="gap:2px 6px">${g.map((x, i) => `${i ? '<span class="muted">·</span>' : ''}<span>${part(x)}</span>`).join('')}</div><span class="muted">›</span></div></div>`).join('')}</div>` : ''}
       ${fevTxt}</div>`;
     return `${diary}<div class="card"><div class="row"><b class="grow">Στοιχεία</b><button class="btn sm ghost" data-prof style="width:auto">✎</button></div>
       <table class="t" style="font-size:13.5px;margin-top:4px">
@@ -559,21 +535,19 @@ const TAB = {
     ${(() => { const qc = H.quick(14); return qc.length ? `<div class="card"><b>Γρήγορη αναζήτηση</b><div class="chips" style="margin-top:8px">${qc.map((c) => `<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''; })()}`;
   },
   log() {
-    const ad = H.isAdult(); const lf = ad ? 'health' : logF;
-    const L = H.logs().filter((x) => lf === 'all' || (lf === 'health' ? H.LOGK[x.k]?.[2] : !H.LOGK[x.k]?.[2]));
+    const L = H.logs();   // όλα μαζί, χωρίς χωρισμό σε «υγεία / φροντίδα»
     const days = new Map(); const push = (d, x) => { if (!days.has(d)) days.set(d, []); days.get(d).push(x); };
     for (const x of L) push(x.t.slice(0, 10), x);
-    if (lf !== 'care') for (const x of H.medDoses()) push(x.t.slice(0, 10), x);   // δόσεις από τα 💊 Φάρμακα (αγωγές)
+    for (const x of H.medDoses()) push(x.t.slice(0, 10), x);   // δόσεις από τα 💊 Φάρμακα (αγωγές)
     // ενοχλήσεις / τραυματισμοί: τα ανοιχτά πάνω· η αρχή και κάθε «πώς είναι» στη μέρα τους
-    const EV = lf === 'care' ? [] : H.events();
+    const EV = H.events();
     for (const e of EV) { push(e.d, { _ev: e, t: `${e.d}T00:02` }); for (const u of e.ups || []) if (u.d !== e.d) push(u.d, { _evu: u, _ev: e, t: `${u.d}T00:03` }); }
     // εξετάσεις και επισκέψεις μπαίνουν κι αυτές στη μέρα τους· πατάς και ανοίγουν
-    if (lf !== 'care') { for (const l of H.labs()) push(l.d, { _lab: l, t: `${l.d}T00:00` }); for (const v of H.visits()) push(v.d, { _visit: v, t: `${v.d}T00:01` }); }
+    { for (const l of H.labs()) push(l.d, { _lab: l, t: `${l.d}T00:00` }); for (const v of H.visits()) push(v.d, { _visit: v, t: `${v.d}T00:01` }); }
     for (const [d, xs] of days) xs.sort((a, b) => (a.t < b.t ? 1 : -1)); const ord = [...days.keys()].sort().reverse(); const days2 = new Map(ord.map((d) => [d, days.get(d)]));
-    const n = ad ? 0 : H.logs().filter((x) => !H.LOGK[x.k]?.[2]).length;
-    let h = `<div class="card" style="padding:12px">${tiles()}<div class="row" style="margin-top:8px;gap:14px"><span class="grow"></span>${H.illnessStart() ? `<button class="h-lnk" data-rep>📤 Για ${ad ? 'τον γιατρό' : 'την παιδίατρο'}</button>` : ''}<button class="h-lnk" data-guides>📋 Οδηγίες ${DR()}</button></div></div>
+    let h = `<div class="card" style="padding:12px">${tiles()}</div>
       ${EV.filter((e) => !e.done).length ? `<div class="card" style="padding:4px 14px"><div class="small muted" style="margin-top:8px">Σε εξέλιξη</div>${EV.filter((e) => !e.done).map(evRow).join('')}</div>` : ''}
-      ${n ? `<div class="chips" style="margin-bottom:10px">${[['health', 'Υγεία'], ['care', 'Φροντίδα μωρού'], ['all', 'Όλα']].map(([k, l]) => `<button class="chip ${logF === k ? 'on' : ''}" data-logf="${k}">${l}</button>`).join('')}</div>` : ''}`;
+`;
     if (!days2.size) return h + '<div class="card muted center">Τίποτα ακόμα.</div>';
     let shown = 0;
     for (const [d, xs] of days2) {
@@ -844,7 +818,7 @@ function profSheet(isNew = false, adult0 = false) {
 const EVF = [['better', '🙂 Καλύτερα'], ['same', '😐 Ίδια'], ['worse', '😣 Χειρότερα']];
 function evSheet(e = null) {
   let f = null;
-  sheet(`<div class="mid">${e ? '🩹 ' + esc(e.title) : '🩹 Ενόχληση ή τραυματισμός'}</div>
+  sheet(`<div class="mid">${e ? '🩹 ' + esc(e.title) : '🩹 Συμβάν με εξέλιξη'}</div>
     ${e ? `<div class="small muted" style="margin:2px 0 8px">${dFull(e.d)}${e.text ? ' · ' + esc(e.text) : ''} <a href="#" data-evedit style="color:var(--brand)">αλλαγή</a></div>` : ''}
     <div data-evform ${e ? 'hidden' : ''}>
       <label class="f"><span>Τι έγινε</span><input name="title" value="${esc(e?.title || '')}" placeholder="π.χ. Στραμπούληγμα αριστερού αστραγάλου"></label>
@@ -889,12 +863,12 @@ function bindBody(root, closeInfo, me = null) {
   on('[data-visit]', (b, e) => { if (e.target.closest('button')) return; visitSheet(H.visits().find((x) => x.id === b.dataset.visit)); });
   on('[data-vac]', (b) => vacSheet(H.vaccines().find((x) => x.id === b.dataset.vac)));
   on('[data-labedit]', (b) => labSheet(H.labs().find((x) => x.id === b.dataset.labedit)));
-  on('[data-log]', (b, e) => { if (e.target.closest('[data-txlink]')) return; logSheet(null, H.logs().find((x) => x.id === b.dataset.log)); });
+  on('[data-log]', (b, e) => { if (e.target.closest('[data-txlink]')) return; const x = H.logs().find((y) => y.id === b.dataset.log); if (!x) return; if (x.k === 'temp') feverNow(null, [x]); else logSheet(null, x); });
   on('[data-newlog]', (b) => logSheet(b.dataset.newlog));
   on('[data-guides]', () => guidesSheet());
-  on('[data-rep]', () => reportSheet());
   on('[data-ev]', (b) => evSheet(H.events().find((x) => x.id === b.dataset.ev)));
   on('[data-add]', (b) => doAdd(b.dataset.add));
+  on('[data-grp]', (b) => openGroup(b.dataset.grp));
   on('[data-medopen]', (b) => { const m = MD.all().find((x) => x.id === b.dataset.medopen); if (m) medSheet(ui, m); });
 }
 
@@ -906,6 +880,7 @@ export function healthBadge() { const n = H.profiles().reduce((a, p) => a + H.va
 export default {
   live: true, keepScroll: true,
   html(p) {
+    if (p[1] && p[0] !== 'fever' && p[1] !== H.cur() && H.profiles().some((c) => c.id === p[1])) H.setCur(p[1]);   // από ειδοποίηση: #/health/log/<παιδί>
     const TB = H.isAdult() ? TABS_ADULT : TABS.filter(([k]) => k !== 'growth' || !H.isAdult()); const tab = tabOf(TB, p);
     if (!H.hasData()) {
       return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
@@ -925,8 +900,8 @@ export default {
     ui = u; const TB = H.isAdult() ? TABS_ADULT : TABS.filter(([k]) => k !== 'growth' || !H.isAdult()); const tab = tabOf(TB, p);
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
     root.querySelector('[data-hexp]')?.addEventListener('click', () => sheet(`<div class="mid">📤 Εξαγωγή ιστορικού</div>
-      ${H.illnessStart() ? '<button class="btn primary" data-x="ill" style="width:100%;margin-top:10px">🤒 Η τελευταία αρρώστια — για την παιδίατρο</button>' : ''}
-      <button class="btn ${H.illnessStart() ? '' : 'primary'}" data-x="pdf" style="width:100%;margin-top:10px">📄 Όλο το ιστορικό σε PDF</button>
+      ${H.logs().some((x) => x.k === 'temp') ? `<button class="btn primary" data-x="ill" style="width:100%;margin-top:10px">🌡️ Πυρετοί για ${H.isAdult() ? 'τον γιατρό' : 'την παιδίατρο'}</button>` : ''}
+      <button class="btn" data-x="pdf" style="width:100%;margin-top:10px">📄 Όλο το ιστορικό σε PDF</button>
       <div class="small muted" style="margin:4px 2px 8px">Ανοίγει η εκτύπωση: διάλεξε «Αποθήκευση ως PDF».</div>
       <button class="btn" data-x="txt" style="width:100%">📝 Αρχείο κειμένου — για να το στείλεις στον Claude</button>
       <button class="btn ghost" data-no style="width:100%;margin-top:6px">Άκυρο</button>`, (el, close) => {
