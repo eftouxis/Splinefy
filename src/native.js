@@ -5,6 +5,8 @@ const N = window.SplinefyApp || null;
 export const isApp = !!N;
 export const appVersion = () => { try { return N ? N.version() : 0; } catch (_) { return 0; } };
 
+/** the page the widget / notification asked for (apk), set before the first render */
+export let takeHash = () => {};
 if (N) {
   document.documentElement.classList.add('in-app');
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
@@ -36,7 +38,7 @@ if (N) {
   };
   bars(); addEventListener('DOMContentLoaded', bars);
   // widget / notification → that page, even if the app was in the background or reloaded meanwhile (apk 10+)
-  const take = () => { try { const h = typeof N.takeHash === 'function' ? N.takeHash() : ''; if (h && h[0] === '#' && location.hash !== h) location.hash = h; } catch (_) { /* */ } };
+  const take = takeHash = () => { try { const h = typeof N.takeHash === 'function' ? N.takeHash() : ''; if (h && h[0] === '#' && location.hash !== h) location.hash = h; } catch (_) { /* */ } };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(take, 60); });
   addEventListener('load', () => setTimeout(take, 60));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', bars);
