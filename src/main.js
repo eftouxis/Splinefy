@@ -271,13 +271,13 @@ async function start() {
     scheduleSync(5000);
     if (syncState.fresh) { import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); }      // reminders by email: the list when it changes
   });
-  render();
+  render(); window.__splinefyUp = true;           // η Αρχική φάνηκε: ο φύλακας εκκίνησης (boot.js) σταματά
   syncNow(false);
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); else refreshSyncBadge(); }, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(false); });
   if ('serviceWorker' in navigator && !CONFIG.devServer && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
 }
-start();
+start().catch((e) => { console.error('start', e); if (!window.__splinefyUp) window.__bootFail?.(); });
 
 // Κινήσεις από το μενού / «Όλες οι κινήσεις»: καθαρή σελίδα (χωρίς την παλιά αναζήτηση). Το «‹ πίσω» από μια κίνηση την κρατάει.
 document.addEventListener('click', (e) => { if (e.target.closest?.('a[href="#/list"]')) window.__listSet?.({ q: '', clear: 1 }); }, true);

@@ -23,7 +23,7 @@ export async function signIn(silent = false) {
   location.assign(`${AUTH}/authorize?${q}`);
 }
 async function tokenRequest(body) {
-  const r = await fetch(`${AUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  const r = await fetch(`${AUTH}/token`, { signal: AbortSignal.timeout?.(20000), method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: CONFIG.clientId, scope: SCOPES, ...body }) });
   const j = await r.json();
   if (!r.ok) throw Object.assign(new Error(j.error_description || j.error), { code: j.error });
