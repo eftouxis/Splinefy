@@ -5,6 +5,7 @@
 import * as store from './store.js';
 import * as X from './calendar.js';
 import { memory } from './ledger.js';
+import { isLesson } from './gcal.js';
 import { norm, addDays, today } from './util.js';
 
 const KW = /(κουρε|κομμωτ|κουρει|barber|γιατρ|παιδιατρ|οδοντ|ορθοδοντ|οφθαλμ|δερματολ|γυναικολ|καρδιολ|ορθοπαιδ|ωρλ|αλλεργιολ|ενδοκριν|μικροβιολ|αιματολ|φυσικοθερ|ψυχολογ|ψυχοθερ|λογοθερ|εργοθερ|διαιτολ|βετεριν|κτηνιατρ|κτεο|service|σερβις|συνεργει|λαστιχ|λαδια|πλυσιμο αυτοκ|μανικιουρ|πεντικιουρ|νυχια|μασαζ|αισθητικ|αποτριχ|φροντιστ|διδακτρ|συνδρομ|ενοικ|νοικι|ασφαλ|τελη κυκλ|εφορια|πληρωμ|πληρωσ|δοση )/;
@@ -15,7 +16,11 @@ async function setP(f) { const sp = mine(); if (!sp) return; await store.put(sp,
 const tk = (e) => norm(X.title(e)).replace(/[^a-z0-9α-ω ]+/g, ' ').replace(/\s+/g, ' ').trim();
 export const startMs = (e) => (e.ad ? new Date(`${e.a}T09:00`).getTime() : new Date(e.a).getTime());
 export const dayOfE = (e) => X.dayOf(e.a, e.ad);
-const skip = (e) => e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`);
+const lessonMemo = new Map();
+const lesson = (e) => { const k = `${e.s}|${e.l || ''}`; if (!lessonMemo.has(k)) { let v = false; try { v = isLesson(X.title(e), e.l || ''); } catch (_) { /* */ } lessonMemo.set(k, v); } return lessonMemo.get(k); };
+setInterval(() => lessonMemo.clear(), 60000);
+// γενέθλια, ακυρωμένα, αργίες, και τα ιδιαίτερα μαθήματα (μαθητής = έσοδο: αυτά τα ρωτάει το «Πλήρωσε;» των Μαθημάτων)
+const skip = (e) => e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`) || lesson(e);
 
 /** από πότε μετράει (ορίζεται μία φορά, την πρώτη φορά που τρέχει) */
 export function since() {
