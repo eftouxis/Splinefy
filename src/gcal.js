@@ -91,6 +91,8 @@ function studentOf(title, list, loc = '') {
   return hit.length === 1 ? hit[0] : null;
 }
 
+/** είναι μάθημα; (τίτλος συμβάντος = μαθητής, όπως στον έλεγχο του ημερολογίου) — για να μη θεωρηθεί έξοδο */
+export const isLesson = (title, loc = '') => L.hasLessons() && !!studentOf(title, [...L.students(), ...(L.archive() || [])], loc);
 /** suggestions: [{key, stu, d, kind:'time'|'add'|'gone', h, time, was}] */
 export async function check() {
   const p = pref(); if (!connected()) throw new Error('δεν έχει ρυθμιστεί');

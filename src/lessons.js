@@ -278,7 +278,9 @@ export function endAt(l) {
   if (!m) return new Date(`${l.d}T21:00`).getTime();
   return new Date(`${l.d}T${m[1].padStart(2, '0')}:${m[2]}`).getTime() + (l.h || 1) * 36e5;
 }
-/** 🔔 «Πλήρωσε;» στο κινητό: μία ειδοποίηση στη λήξη κάθε μαθήματος (ή του τελευταίου του μήνα, για όσους πληρώνουν μηνιαία),
+/** η ειδοποίηση «Πλήρωσε;» έρχεται ένα τέταρτο πριν τελειώσει το μάθημα (Άλκης, 14/12/2026) */
+export const PAY_EARLY = 15 * 60000;
+/** 🔔 «Πλήρωσε;» στο κινητό: μία ειδοποίηση 15΄ πριν τη λήξη κάθε μαθήματος (ή του τελευταίου του μήνα, για όσους πληρώνουν μηνιαία),
  *  για ό,τι δεν έχει ήδη απαντηθεί και δεν είναι ήδη προπληρωμένο. [{k, at, st, a, mode, d, m}] */
 export function payNotifs(days = 21) {
   const t = today(); const A = acks(); const out = []; const to = addDays(t, days);
@@ -288,17 +290,17 @@ export function payNotifs(days = 21) {
     if (st.pay === 'lesson') {
       for (const l of lessons({ stu: st.id, from: addDays(t, -1), to })) {
         const k = `${st.id}|${l.d}`; if (A.has(k)) continue;
-        if (ended(l)) { const x = open.get(k); if (x) out.push({ k, at: endAt(l), st, a: x.a, mode: 'lesson', d: l.d }); continue; }
+        if (ended(l)) { const x = open.get(k); if (x) out.push({ k, at: endAt(l) - PAY_EARLY, st, a: x.a, mode: 'lesson', d: l.d }); continue; }
         if (balance(st.id, l.d, true) <= 0.005) continue;                 // προπληρωμένο
-        out.push({ k, at: endAt(l), st, a: Math.round(l.v * 100) / 100, mode: 'lesson', d: l.d });
+        out.push({ k, at: endAt(l) - PAY_EARLY, st, a: Math.round(l.v * 100) / 100, mode: 'lesson', d: l.d });
       }
     } else {
       for (const m of [t.slice(0, 7), addDays(`${t.slice(0, 7)}-28`, 7).slice(0, 7)]) {
         const k = `${st.id}|M|${m}`; if (A.has(k)) continue;
         const ls = lessons({ stu: st.id, from: `${m}-01`, to: eom(m) }); const last = ls[ls.length - 1]; if (!last || last.d < addDays(t, -1) || last.d > to) continue;
-        if (ended(last)) { const x = open.get(k); if (x) out.push({ k, at: endAt(last), st, a: x.a, mode: 'month', d: last.d, m }); continue; }
+        if (ended(last)) { const x = open.get(k); if (x) out.push({ k, at: endAt(last) - PAY_EARLY, st, a: x.a, mode: 'month', d: last.d, m }); continue; }
         if (balance(st.id, last.d, true) <= 0.005) continue;
-        out.push({ k, at: endAt(last), st, a: Math.round(ls.reduce((s, l) => s + l.v, 0) * 100) / 100, mode: 'month', d: last.d, m, n: ls.length });
+        out.push({ k, at: endAt(last) - PAY_EARLY, st, a: Math.round(ls.reduce((s, l) => s + l.v, 0) * 100) / 100, mode: 'month', d: last.d, m, n: ls.length });
       }
     }
   }
