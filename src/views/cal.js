@@ -81,7 +81,7 @@ function grid() {
 const isSel = (e) => !!sel && sel.keys.has(X.keyOf(e));
 const dshort = (v) => { const d = new Date(v); return `${DN[d.getDay()].slice(0, 3)} ${d.getDate()} ${MSHORT[d.getMonth()]}`; };
 function selTxt(a, b) {
-  const ks = [...sel.keys]; if (ks.length !== 1) return [`${ks.length} επιλεγμένα`, 'πάτα κι άλλα · 🗑 διαγραφή'];
+  const ks = [...sel.keys]; if (ks.length !== 1) return [`${ks.length} επιλεγμένα`, 'πάτα κι άλλα · έξοδος με ✓'];
   const e = evByKey(ks[0]); if (!e) return ['Επιλογή', ''];
   const A = a || e.a, B = b || e.b;
   return [copyMode ? 'Αντιγραφή' : 'Μετακίνηση', e.ad ? whenTxt({ ...e, a: A, b: B }) : `${hm(A)} – ${hm(B)}  ${dshort(A)}`];
@@ -95,11 +95,10 @@ function select(e, add = false) {
 }
 const rekey = (old, nu) => { if (sel && sel.keys.has(old)) { sel.keys.delete(old); sel.keys.add(nu); } };
 function topBar() {
-  if (sel) { [...sel.keys].forEach((k) => { if (!evByKey(k)) sel.keys.delete(k); }); if (!sel.keys.size) sel = null; }
   if (sel) {
     const [a, b] = selTxt();
     return `<div class="cx-top cx-selbar"><button class="btn sm ghost" data-sdone style="font-size:20px">✓</button><div class="cx-ttl" data-stxt><b>${esc(a)}</b><span>${esc(b)}</span></div>
-      <button class="btn sm ghost" data-sdel style="font-size:19px">🗑</button><button class="btn sm ghost" data-sundo style="font-size:20px" ${sel.hist.length ? '' : 'disabled'}>↶</button></div>`;
+      <button class="btn sm ghost" data-scx style="font-size:12.5px;font-weight:700;width:auto">${[...sel.keys].map(evByKey).filter(Boolean).every(X.isX) ? 'Επαναφορά' : 'Ακύρωση'}</button><button class="btn sm ghost" data-sdel style="font-size:19px">🗑</button><button class="btn sm ghost" data-sundo style="font-size:20px" ${sel.hist.length ? '' : 'disabled'}>↶</button></div>`;
   }
   const [a, b] = title();
   return `<div class="cx-top"><button class="btn sm ghost" data-back>‹</button>
@@ -279,6 +278,7 @@ function bindTop() {
   if (sel) {
     q('[data-sdone]').onclick = () => { sel = null; paint(); };
     q('[data-sdel]').onclick = selDel;
+    q('[data-scx]').onclick = selCancel;
     q('[data-sundo]').onclick = () => { const f = sel?.hist.pop(); if (f) f(); refreshBar(); };
     return;
   }
@@ -294,12 +294,23 @@ function bindTop() {
 /** 🗑: σβήνει όσα είναι επιλεγμένα (στα επαναλαμβανόμενα μόνο αυτή τη φορά) · Αναίρεση: ξαναφτιάχνονται */
 function selDel() {
   const list = [...(sel?.keys || [])].map(evByKey).filter(Boolean); sel = null; if (!list.length) return paint();
-  const p = Promise.allSettled(list.map((e) => X.del(e, 'one').then(() => e))).then((r) => {
+  const p = X.pool(list, (e) => X.del(e, 'one').then(() => e)).then((r) => {
     const ok = r.filter((x) => x.status === 'fulfilled').map((x) => x.value); if (!ok.length) throw r[0].reason;
     if (ok.length < r.length) setTimeout(() => ui.toast(`${r.length - ok.length} δεν διαγράφηκαν: ${fmtErr(r.find((x) => x.status === 'rejected').reason)}`, 5000), 6200);
     return ok;
   });
-  paintSoon(p, list.length === 1 ? 'Διαγράφηκε ✓' : `Διαγράφηκαν ${list.length} ✓`, (gone) => paintSoon(Promise.all(gone.map((e) => X.save(null, { cal: e.cal, s: e.s, l: e.l, n: e.n, ad: e.ad, a: e.a, b: e.b }))), 'Επανήλθαν'));
+  paintSoon(p, list.length === 1 ? 'Διαγράφηκε ✓' : `Διαγράφηκαν ${list.length} ✓`, (gone) => paintSoon(X.pool(gone, (e) => X.save(null, { cal: e.cal, s: e.s, l: e.l, n: e.n, ad: e.ad, a: e.a, b: e.b })), 'Επανήλθαν'));
+}
+/** Ακύρωση: μένουν στο ημερολόγιο με ❌ και χωρίς ειδοποιήσεις (στα επαναλαμβανόμενα μόνο αυτή τη φορά) · αν είναι όλα ήδη ακυρωμένα: Επαναφορά */
+function selCancel() {
+  const list = [...(sel?.keys || [])].map(evByKey).filter(Boolean); sel = null; if (!list.length) return paint();
+  const on = !list.every(X.isX); const todo = list.filter((e) => X.isX(e) !== on);
+  const p = X.pool(todo, (e) => X.cancel(e, on)).then((r) => {
+    const ok = r.filter((x) => x.status === 'fulfilled').map((x) => x.value); if (!ok.length) throw r[0].reason;
+    if (ok.length < r.length) setTimeout(() => ui.toast(`${r.length - ok.length} δεν άλλαξαν: ${fmtErr(r.find((x) => x.status === 'rejected').reason)}`, 5000), 6200);
+    return ok;
+  });
+  paintSoon(p, on ? `Ακυρώθηκ${todo.length === 1 ? 'ε' : 'αν ' + todo.length} ✓` : `Επανήλθ${todo.length === 1 ? 'ε' : 'αν ' + todo.length} ✓`, (done) => paintSoon(X.pool(done, (e) => X.cancel(e, !on)), 'Αναιρέθηκε'));
 }
 function bind() {
   const q = (s) => root.querySelector(s);
@@ -327,7 +338,7 @@ function slotAt(x, y) {
 }
 function onClick(ev) {
   if (drag || Date.now() - (onClick.block || 0) < 400) return;
-  if (sel) { const el = ev.target.closest('.cx-ev'); const e = el && evByKey(el.dataset.k); if (e) select(e, true); else if (!ev.target.closest('.cx-h')) sel = null; paint(); return; }
+  if (sel) { const el = ev.target.closest('.cx-ev'); const e = el && evByKey(el.dataset.k); if (e) { select(e, true); paint(); } return; }   // πάτημα δίπλα: η επιλογή μένει (έξοδος μόνο με ✓)
   const el = ev.target.closest('.cx-ev'); if (el) { const e = evByKey(el.dataset.k); if (e) details(e); return; }
   const col = ev.target.closest('.cx-col'); if (!col) return;
   const m = Math.floor(slotAt(ev.clientX, ev.clientY).m / 30) * 30;

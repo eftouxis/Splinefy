@@ -203,7 +203,9 @@ function calOp(q) {
       if (!!o.ad !== ev.isAllDayEvent()) { if (o.ad) ev.setAllDayDates(day(o.na), day(o.nb)); else ev.setTime(new Date(o.na), new Date(o.nb)); } else setTimes(ev, !!o.ad, o.na, o.nb);
       return json({ ok: 1, e: pack(ev, 0) });
     }
-    if (q.op === 'title') { const c = getCal(o.cal); const ev = find(c, o.id, o.a); ev.setTitle(o.s || '(χωρίς τίτλο)'); return json({ ok: 1, e: pack(ev, 0) }); }   // ακύρωση / επαναφορά
+    if (q.op === 'title') { const c = getCal(o.cal); const ev = find(c, o.id, o.a); ev.setTitle(o.s || '(χωρίς τίτλο)');
+      if (o.x === 1) ev.removeAllReminders(); else if (o.x === 0) ev.resetRemindersToDefault();   // ακυρωμένο: χωρίς ειδοποιήσεις
+      return json({ ok: 1, e: pack(ev, 0) }); }   // ακύρωση / επαναφορά
     if (q.op === 'del') {
       const c = getCal(o.cal); const ev = find(c, o.id, o.a);
       if (o.scope === 'all' && ev.isRecurringEvent()) { ev.getEventSeries().deleteEventSeries(); return json({ ok: 1 }); }
