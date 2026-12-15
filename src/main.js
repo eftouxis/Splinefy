@@ -271,11 +271,23 @@ async function start() {
     scheduleSync(5000);
     if (syncState.fresh) { import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); }      // reminders by email: the list when it changes
   });
+  native.takeHash();                                // widget / ειδοποίηση: κατευθείαν σε εκείνη τη σελίδα (όχι πρώτα η Αρχική)
   render(); window.__splinefyUp = true;           // η Αρχική φάνηκε: ο φύλακας εκκίνησης (boot.js) σταματά
   syncNow(false);
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); else refreshSyncBadge(); }, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(false); });
-  if ('serviceWorker' in navigator && !CONFIG.devServer && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  if ('serviceWorker' in navigator && !CONFIG.devServer && location.protocol === 'https:') {
+    // η εφαρμογή ανοίγει από τα αποθηκευμένα αρχεία (sw.js)· νέα έκδοση κατεβαίνει στο παρασκήνιο και μπαίνει όταν φύγεις
+    // από την εφαρμογή ή όταν γυρίσεις σε αυτήν (όχι μέσα σε φόρμα / ανοιχτό φύλλο)
+    const SW = navigator.serviceWorker, hadSW = !!SW.controller; let newVer = false, checked = Date.now();
+    const safe = () => !FORM.test(location.hash) && !document.querySelector('.sheet-bg');
+    SW.addEventListener('controllerchange', () => { if (!hadSW || newVer) return; newVer = true; if (document.visibilityState === 'hidden') location.reload(); });
+    document.addEventListener('visibilitychange', () => {
+      if (newVer && (document.visibilityState === 'hidden' || safe())) { location.reload(); return; }
+      if (document.visibilityState === 'visible' && Date.now() - checked > 5 * 60000) { checked = Date.now(); SW.getRegistration().then((r) => r?.update()).catch(() => {}); }
+    });
+    SW.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  }
 }
 start().catch((e) => { console.error('start', e); if (!window.__splinefyUp) window.__bootFail?.(); });
 
