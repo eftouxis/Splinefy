@@ -8,7 +8,12 @@ const LS = { get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)
 export const ready = () => !!RM.pref().url && !!RM.pref().key;
 export let scriptOld = false;
 
+let inflight = 0, wseq = 0;                     // αλλαγές σε εξέλιξη: όσο τρέχουν, ό,τι φέρνει το Google μπορεί να είναι παλιό
 async function call(op, o = null, params = {}) {
+  if (!o) return call0(op, o, params);
+  inflight++; wseq++; try { return await call0(op, o, params); } finally { inflight--; wseq++; }
+}
+async function call0(op, o, params) {
   const r = RM.pref(); if (!r.url || !r.key) throw new Error('noscript');
   const res = o ? await fetch(r.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: r.key, op, o }) })
     : await fetch(`${r.url}?${new URLSearchParams({ k: r.key, op, ...params })}`, { redirect: 'follow' });
@@ -75,8 +80,11 @@ export async function fetchRange(from, to) {
   busy = (async () => {
     if (!cals.length) await loadCals();
     const ids = [...new Set([...visible(), ...visible(true)].map((c) => c.id))]; if (!ids.length) return;
+    const seq = wseq;
     const j = await call('ev', null, { from, to, cals: ids.join(',') });
-    const fresh = (j.ev || []).map((e) => fromSrv(e, ids[e.c]));
+    if (inflight || seq !== wseq) return;                                       // άλλαξε κάτι στο μεταξύ: ξανά την επόμενη φορά
+    const now0 = Date.now(); Object.keys(tomb).forEach((k) => { if (tomb[k] < now0) delete tomb[k]; }); LS.set('calx.tomb', tomb);
+    const fresh = (j.ev || []).map((e) => fromSrv(e, ids[e.c])).filter((e) => !tomb[keyOf(e)]);
     if (j.bd) LS.set('calx.bd', j.bd);
     const set = new Set(ids);
     evs = evs.filter((e) => !(set.has(e.cal) && dayOf(e.a, e.ad) <= to && dayOf(e.b, e.ad, true) >= from) || e.tmp).concat(fresh);
@@ -94,6 +102,12 @@ export async function peek(from, to) {
 }
 /** κατάσταση γενεθλίων στο script: 'ok', 'noapi', 'auth' ή μήνυμα λάθους */
 export const bdState = () => LS.get('calx.bd', 'ok');
+/** fn για κάθε στοιχείο, το πολύ n μαζί· επιστρέφει allSettled */
+export async function pool(list, fn, n = 4) {
+  const out = new Array(list.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; try { out[k] = { status: 'fulfilled', value: await fn(list[k]) }; } catch (reason) { out[k] = { status: 'rejected', reason }; } } }));
+  return out;
+}
 export const forget = () => { got = {}; LS.set('calx.got', got); };
 
 // ---- αλλαγές: φαίνονται αμέσως, γράφονται στο Google από πίσω· αν αποτύχει, γυρνάνε πίσω
@@ -106,7 +120,7 @@ export const title = (e) => e.bt || String(e.s || '').replace(XP, '') || '(χω�
 export async function cancel(e, on) {
   const s = on ? '❌ ' + String(e.s || '').replace(XP, '') : String(e.s || '').replace(XP, '');
   const nu = { ...e, s, tmp: 1 }; replace(e, nu);
-  try { const j = await call('title', { cal: e.cal, id: e.id, a: e.a, s }); const done = fromSrv(j.e, e.cal); replace(nu, { ...done, ...(e.bt ? { bt: e.bt } : {}), ...(e.bp ? { bp: e.bp } : {}) }); return done; } catch (x) { replace(nu, e); throw x; }
+  try { const j = await call('title', { cal: e.cal, id: e.id, a: e.a, s, x: on ? 1 : 0 }); const done = fromSrv(j.e, e.cal); replace(nu, { ...done, ...(e.bt ? { bt: e.bt } : {}), ...(e.bp ? { bp: e.bp } : {}) }); return done; } catch (x) { replace(nu, e); throw x; }
 }
 export async function move(e, na, nb) {
   const nu = { ...e, a: na, b: nb, tmp: 1 }; replace(e, nu);
@@ -125,10 +139,11 @@ export async function save(e, f) {
   } catch (x) { replace(nu, e || null); throw x; }
 }
 /** scope: 'one' (μόνο αυτό) · 'fwd' (αυτό και τα επόμενα) · 'all' (όλη η σειρά) */
+let tomb = LS.get('calx.tomb', {});            // όσα σβήστηκαν πρόσφατα: να μην ξαναφανούν από παλιά απάντηση του Google
 export async function del(e, scope = 'one') {
   const gone = evs.filter((x) => x.cal === e.cal && x.id === e.id && (scope === 'all' || (scope === 'fwd' ? x.a >= e.a : x.a === e.a)));
-  evs = evs.filter((x) => !gone.includes(x)); persist();
-  try { await call('del', { cal: e.cal, id: e.id, a: e.a, scope }); } catch (x) { evs = evs.concat(gone); persist(); throw x; }
+  evs = evs.filter((x) => !gone.includes(x)); const ks = gone.map(keyOf); ks.forEach((k) => { tomb[k] = Date.now() + 5 * 6e4; }); LS.set('calx.tomb', tomb); persist();
+  try { await call('del', { cal: e.cal, id: e.id, a: e.a, scope }); } catch (x) { ks.forEach((k) => delete tomb[k]); LS.set('calx.tomb', tomb); evs = evs.concat(gone); persist(); throw x; }
   if (scope !== 'one') forget();
 }
 /** για το widget: τα επόμενα γεγονότα από τη συσκευή (ό,τι έχει φορτωθεί) */
