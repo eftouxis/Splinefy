@@ -82,7 +82,7 @@ const card = (m, home = false) => {
   return `<div class="${home ? '' : 'item'}" data-med="${esc(m.id)}" style="cursor:pointer;${home ? 'margin-top:8px' : ''}">
     <div class="grow"><div class="t" style="white-space:normal">💊 ${esc(m.name)}${m.who ? ` <span class="muted">· ${esc(disp(m.who))}</span>` : ''}${nt ? ` <span class="small">${nt}</span>` : ''}</div>
       <div class="s" style="white-space:normal">${nx && !s.over ? `<span class="${late ? 'neg' : ''}"><b>Επόμενη: ${M.when(nx.at)}</b> (${M.inTxt(nx.at)})</span><br>${[prog, cur ? `κάθε ${String(cur.h).replace('.', ',')} ώρες` : home ? '' : M.schedTxt(m), m.dose ? esc(m.dose) : ''].filter(Boolean).join(' · ')}` : `τελείωσε · ${s.done} δόσεις`}</div>${!home && M.tracked(m) ? recentHtml(m, s) : ''}</div>
-    ${nx && !s.over && M.tracked(m) ? `<button type="button" class="btn sm primary" data-give="${esc(m.id)}" style="width:auto">✓ Δόθηκε</button>` : ''}</div>`;
+    ${nx && !s.over && M.tracked(m) ? `<div style="display:flex;flex-direction:column;gap:6px;flex:none"><button type="button" class="btn sm primary" data-give="${esc(m.id)}" style="width:auto;margin:0">✓ Δόθηκε</button>${late ? `<button type="button" class="btn sm" data-nodose="${esc(m.id)}|${nx.at}" style="width:auto;margin:0">✕ Δεν δόθηκε</button>` : ''}</div>` : ''}</div>`;
 };
 export function medsCard() {                       // home: the doses due now, to tick like the Εργασίες
   const l = M.pending(); if (!l.length) return '';
@@ -109,11 +109,13 @@ export function bindMeds(root, ui) {
     e.stopPropagation(); const [id, at] = b.dataset.nodose.split('|'); const m = M.all().find((x) => x.id === id); if (!m) return;
     sheet(`<div class="mid">💊 ${esc(m.name)}${m.who ? ` · ${esc(disp(m.who))}` : ''}</div><div class="small muted" style="margin-bottom:10px">δόση ${M.when(Number(at))}</div>
       <button class="btn" data-x="skip">✕ Δεν ${!m.who || disp(m.who) === store.state.user ? 'το πήρα' : 'δόθηκε'} αυτή τη φορά</button>
+      ${M.doses(m).filter((d) => d.given == null && !d.missed && d.at < Date.now() - 30 * 60000).length > 1 ? `<button class="btn" data-x="late">✕ Δεν δόθηκαν όλες οι καθυστερημένες (${M.doses(m).filter((d) => d.given == null && !d.missed && d.at < Date.now() - 30 * 60000).length})</button>` : ''}
       <button class="btn" data-x="stop" style="color:var(--red)">■ Σταμάτησε το φάρμακο</button>
       <button class="btn ghost" data-x="">Άκυρο</button>`, (el, close) => {
       el.querySelectorAll('[data-x]').forEach((x) => { x.onclick = async () => {
         close(); const k = x.dataset.x;
         if (k === 'skip') { await M.skipDose(m, Number(at)); ui.toast(`${m.name}: παραλείφθηκε η δόση`, 6000, { label: 'Αναίρεση', fn: () => M.unskip(M.all().find((y) => y.id === id), Number(at)) }); }
+        if (k === 'late') { const c = await M.skipLate(m); const nx = M.status(M.all().find((y) => y.id === id) || m).next; ui.toast(`${m.name}: ${c} δόσεις χάθηκαν${nx ? ` — επόμενη ${M.when(nx.at)}` : ''}`); }
         if (k === 'stop') { await store.put(m._sp, m.id, { stopped: M.local(Date.now()) }); ui.toast(`${m.name}: σταμάτησε — δεν θα εμφανίζεται άλλο`, 6000, { label: 'Αναίρεση', fn: () => store.put(m._sp, m.id, { stopped: null }) }); }
       }; });
     });
@@ -301,6 +303,7 @@ export default {
     ${off.length ? sec('Τελείωσαν', off.slice(0, 20).map((m) => card(m)).join('')) : ''}`;
   },
   mount(root, [who] = [], ui) {
+    H.linkMedLogs();
     root.querySelector('[data-back]').addEventListener('click', () => ui.back());
     root.querySelector('[data-new]').addEventListener('click', () => medSheet(ui, null, who ? { who } : {}));
     root.querySelector('[data-rx]').addEventListener('click', () => rxSheet(ui, { who }));

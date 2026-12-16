@@ -101,6 +101,7 @@ export default {
     <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>`;
   },
   mount(root, p, ui) {
+    H.linkMedLogs();                                   // «💊 Φάρμακο» για αγωγή που τρέχει → ✓ στη δόση της
     bindConfirm(root, ui);
     root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; monthOff = 0; try { localStorage.setItem(LS_KEY, per); } catch (_) { /* private mode */ } ui.render(); }));
     root.querySelector('[data-allcats]')?.addEventListener('click', () => { allCats = !allCats; ui.render(); });
@@ -173,15 +174,15 @@ function healthNews(seen, me) {
   let recs = []; try { recs = store.records('hlog', ['shared']); } catch (_) { /* */ }
   for (const r of recs) {
     if (!['temp', 'med', 'sym'].includes(r.k) || !r._cu || r._cu === me || tsOf(r._t?.type) <= seen) continue;
-    const what = r.k === 'temp' ? `🌡️ <b>${esc(num(r.val))}°C</b>` : r.k === 'med' ? `💊 <b>${esc(r.title || 'Φάρμακο')}</b>${r.val != null && r.val !== '' ? ` ${esc(num(r.val))} ${esc(r.unit || '')}` : ''}` : `🤒 <b>${esc(r.title || String(r.text || '').slice(0, 40) || 'Συμβάν')}</b>`;
-    out.push({ at: tsOf(r._t.type), key: `${r.id}~${r._m}`, hash: `#/health/log/${esc(H.childOf(r))}`, txt: `➕ ${what}${kid(r)} <span class="muted">· ${dm(r.t)}${hm(r.t)}</span>` });
+    const what = r.k === 'temp' ? `🌡️ μέτρησε <b>${esc(num(r.val))}°C</b>` : r.k === 'med' ? `💊 έδωσε <b>${esc(r.title || 'φάρμακο')}</b>${r.val != null && r.val !== '' ? ` ${esc(num(r.val))} ${esc(r.unit || '')}` : ''}` : `🤒 έγραψε <b>${esc(r.title || String(r.text || '').slice(0, 40) || 'συμβάν')}</b>`;
+    out.push({ at: tsOf(r._t.type), key: `${r.id}~${r._m}`, hash: `#/health/log/${esc(H.childOf(r))}`, txt: `${what}${kid(r)} <span class="muted">· ${dm(r.t)}${hm(r.t)}</span>` });
   }
   let meds = []; try { meds = store.records('med', ['shared']); } catch (_) { /* */ }
   for (const m of meds) {
     const ts = Math.max(tsOf(m._t?.given || '0'), tsOf(m._t?.taken || '0'));
     if (!m._u || m._u === me || ts <= seen) continue;
     const last = [...(m.given || []), ...Object.values(m.taken || {})].map(String).sort().pop();
-    out.push({ at: ts, key: `${m.id}~${m._m}`, hash: '#/meds', txt: `✓ 💊 <b>${esc(m.name || 'Φάρμακο')}</b>${m.who ? ` · ${esc(String(m.who).split(/\s+/)[0])}` : ''} <span class="muted">· δόθηκε${last ? ` ${dm(last.replace(' ', 'T'))}${hm(last.replace(' ', 'T'))}` : ''}</span>` });
+    out.push({ at: ts, key: `${m.id}~${m._m}`, hash: '#/meds', txt: `💊 ✓ έδωσε δόση <b>${esc(m.name || 'φάρμακο')}</b>${m.who ? ` · ${esc(String(m.who).split(/\s+/)[0])}` : ''}${last ? ` <span class="muted">· ${dm(last.replace(' ', 'T'))}${hm(last.replace(' ', 'T'))}</span>` : ''}` });
   }
   return out.sort((a, b) => b.at - a.at);
 }
