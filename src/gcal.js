@@ -1,6 +1,6 @@
 // Google Calendar (read only): the private lessons in the calendar («Όνομα», «Όνομα - Γ΄ Λυκείου» …) are compared with the
 // lessons of the app; differences (other time, other duration, moved / extra lesson, not in the calendar) become suggestions
-// — other time / day / duration are applied by themselves; a new lesson or one missing from the calendar is asked. Nothing before «sync from» is touched.
+// — other time / day / duration and a lesson missing from the calendar (or «❌» cancelled there) are applied by themselves (with ↶); a new lesson is asked. Nothing before «sync from» is touched.
 import * as store from './store.js';
 import * as L from './lessons.js';
 import { today, addDays, norm } from './util.js';
@@ -108,9 +108,11 @@ export async function check() {
   last = { via, at: Date.now() };
   // όχι μόνο οι «ενεργοί»: ένας περιστασιακός μαθητής (χωρίς πρόγραμμα) βρίσκεται κι όταν ξανακάνετε μάθημα μετά από μήνες
   const stus = L.students().filter((s) => !(s.end && s.end < from) && !(s.start && s.start > to));
-  const now = Date.now(); const ev = raw.map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const st = studentOf(e.summary, stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: e.summary }; }).filter(Boolean);
+  // «❌ Όνομα» = ακυρωμένο από το 📅 Ημερολόγιο: μετράει σαν να λείπει (ο μαθητής όμως «υπάρχει» στο ημερολόγιο)
+  const XP = /^\s*❌\s*/; const evAll = raw.map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const t = String(e.summary || ''); const st = studentOf(t.replace(XP, ''), stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 100) / 100, time: `${hm(a)}–${hm(b)}`, title: t, x: XP.test(t) }; }).filter(Boolean);
+  const ev = evAll.filter((e) => !e.x);
   const ign = new Set(p.ign || []); const out = [];
-  const seenStu = new Set(ev.map((e) => e.stu));
+  const seenStu = new Set(evAll.map((e) => e.stu));
   for (const s of stus) {
     const mine = ev.filter((e) => e.stu === s.id); const ls = L.lessons({ stu: s.id, from, to, all: true });
     for (const e of mine) {
@@ -139,7 +141,15 @@ export async function apply(x) {
     }, 'Μεταφορά μαθήματος από το ημερολόγιο');
     return;
   }
+  if (x.kind === 'gone') { const r = store.anyRecord(L.LSP, `lx:${x.stu}:${x.d}`); x.prev = r && !r._x ? { h: r.h ?? null, time: r.time ?? null } : null; }
   await store.put(L.LSP, `lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null });
+}
+/** ↶ σε ακύρωση που πέρασε μόνη της: το μάθημα ξαναμπαίνει και δεν ξαναρωτάει γι' αυτό */
+export async function undo(x) {
+  const id = `lx:${x.stu}:${x.d}`;
+  const v = x.prev || { h: x.was.h, time: x.was.time || null };              // όχι διαγραφή: ένα σβησμένο lx δεν ξαναζωντανεύει με put
+  await store.put(L.LSP, id, { type: 'lx', stu: x.stu, d: x.d, h: v.h, time: v.time });
+  await ignore(x);
 }
 export async function ignore(x) { const p = pref(); await setPref({ ign: [...(p.ign || []), x.key].slice(-400) }); }
 export { studentOf };   // για δοκιμές
