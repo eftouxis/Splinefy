@@ -416,7 +416,7 @@ export async function gcalRun(ui, interactive = false) {
     const gone = all.filter((x) => x.kind === 'gone'); const goneOk = gone.length <= 10;
     const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move' || (x.kind === 'add' && x.occ) || (x.kind === 'gone' && goneOk));
     for (const x of auto) await GC.apply(x);
-    if (auto.length) gcAuto = [...auto, ...gcAuto].slice(0, 20);
+    if (auto.length) { const ks = new Set(auto.map((x) => x.key)); gcAuto = [...auto, ...gcAuto.filter((x) => !ks.has(x.key))].slice(0, 20); }   // η ίδια αλλαγή μία φορά
     gcRes = all.filter((x) => !auto.includes(x)); res = { auto: auto.length, ask: gcRes.length };
   } catch (e) { gcErr = e.message; }
   gcBusy = false; ui.render?.();

@@ -132,23 +132,28 @@ export async function check() {
   for (let i = out.length - 1; i >= 0; i--) if (out[i].used) out.splice(i, 1);
   return out.map((x) => ({ ...x, key: `${x.stu}|${x.d}|${x.kind}|${x.h}|${x.time}` })).filter((x) => !ign.has(x.key)).sort((a, b) => (a.d < b.d ? -1 : 1));
 }
+/** put σε lx· αν είχε σβηστεί κάποτε, ένα απλό put δεν το ξαναζωντανεύει (και η αλλαγή «περνούσε» ξανά και ξανά) */
+async function setLx(id, fields) {
+  const r = store.anyRecord(L.LSP, id);
+  if (r && r._x) await store.putMany(L.LSP, [{ id, set: fields, undel: true }], { quiet: true }); else await store.put(L.LSP, id, fields);
+}
 /** accept: the lesson of that day takes the calendar's hours / time (or «did not happen») */
 export async function apply(x) {
   if (x.kind === 'move') {
     await store.batch(async () => {
-      await store.put(L.LSP, `lx:${x.stu}:${x.from}`, { type: 'lx', stu: x.stu, d: x.from, h: 0, time: null, mvTo: x.d });
-      await store.put(L.LSP, `lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null, mv: x.from });
+      await setLx(`lx:${x.stu}:${x.from}`, { type: 'lx', stu: x.stu, d: x.from, h: 0, time: null, mvTo: x.d });
+      await setLx(`lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null, mv: x.from });
     }, 'Μεταφορά μαθήματος από το ημερολόγιο');
     return;
   }
   if (x.kind === 'gone') { const r = store.anyRecord(L.LSP, `lx:${x.stu}:${x.d}`); x.prev = r && !r._x ? { h: r.h ?? null, time: r.time ?? null } : null; }
-  await store.put(L.LSP, `lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null });
+  await setLx(`lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null });
 }
 /** ↶ σε ακύρωση που πέρασε μόνη της: το μάθημα ξαναμπαίνει και δεν ξαναρωτάει γι' αυτό */
 export async function undo(x) {
   const id = `lx:${x.stu}:${x.d}`;
   const v = x.prev || { h: x.was.h, time: x.was.time || null };              // όχι διαγραφή: ένα σβησμένο lx δεν ξαναζωντανεύει με put
-  await store.put(L.LSP, id, { type: 'lx', stu: x.stu, d: x.d, h: v.h, time: v.time });
+  await setLx(id, { type: 'lx', stu: x.stu, d: x.d, h: v.h, time: v.time });
   await ignore(x);
 }
 export async function ignore(x) { const p = pref(); await setPref({ ign: [...(p.ign || []), x.key].slice(-400) }); }
