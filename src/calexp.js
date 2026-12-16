@@ -20,7 +20,10 @@ const lessonMemo = new Map();
 const lesson = (e) => { const k = `${e.s}|${e.l || ''}`; if (!lessonMemo.has(k)) { let v = false; try { v = isLesson(X.title(e), e.l || ''); } catch (_) { /* */ } lessonMemo.set(k, v); } return lessonMemo.get(k); };
 setInterval(() => lessonMemo.clear(), 60000);
 // γενέθλια, ακυρωμένα, αργίες, και τα ιδιαίτερα μαθήματα (μαθητής = έσοδο: αυτά τα ρωτάει το «Πλήρωσε;» των Μαθημάτων)
-const skip = (e) => e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`) || lesson(e);
+// μόνο τα ημερολόγια που διάλεξες (Άλκης, 16/12: το κοινό με τη Χαρά, που εκείνη ξεχνάει να περνάει τα έξοδα) — κανένα = ανενεργό
+export const chosen = () => P().cals || [];
+export async function setCals(ids) { await setP({ cals: ids }); lessonMemo.clear(); mm = null; try { await loadHist(true); } catch (_) { /* */ } }
+const skip = (e) => !chosen().includes(e.cal) || e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`) || lesson(e);
 
 /** από πότε μετράει (ορίζεται μία φορά, την πρώτη φορά που τρέχει) */
 export function since() {
@@ -91,8 +94,12 @@ function matches() {
   const t = today(); const m = new Map(); const used = new Set();
   const txs = txsNear(addDays(t, -14 - BACK)).filter((r) => r.desc).map((r) => ({ r, n: clean(r.desc) }));
   const evs = X.inRange(addDays(t, -14), addDays(t, 60), true).filter((e) => judge(e)).sort((a, b) => startMs(a) - startMs(b));
+  // επαναλαμβανόμενα έξοδα (π.χ. συνδρομή) με το ίδιο όνομα, ενεργά τη μέρα του συμβάντος: δεν ρωτάει καθόλου
+  const recs = store.records('rec').filter((r) => r.kind === 'Έξοδο' && r.name).map((r) => ({ r, n: clean(r.name) }));
   for (const e of evs) {
     const n = tk(e), d = dayOfE(e), pv = prevDay(n, d);
+    const rc = recs.find((x) => (!x.r.end || x.r.end >= addDays(d, -45)) && (!x.r.start || x.r.start <= addDays(d, 45)) && sameName(n, x.n));
+    if (rc) { m.set(X.keyOf(e), { desc: rc.r.name, a: rc.r.a, rec: 1 }); continue; }
     let lo = hist ? addDays(d, -BACK) : addDays(d, -7); if (pv && addDays(pv, 4) > lo) lo = addDays(pv, 4);
     const hi = addDays(d, 3);
     const c = txs.filter((x) => !used.has(x.r) && x.r.d >= lo && x.r.d <= hi && sameName(n, x.n))
