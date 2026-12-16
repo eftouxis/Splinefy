@@ -383,10 +383,14 @@ function onMove(ev) {
   if (ev.cancelable) ev.preventDefault();
   drag.lx = p.clientX; drag.ly = p.clientY; place();
   // κοντά στις άκρες: κύλιση πάνω/κάτω, ή αλλαγή ημερών (δεξιά/αριστερά)
-  clearInterval(drag.auto); const H = innerHeight, W = innerWidth;
-  if (p.clientY < 140 || p.clientY > H - 90 || p.clientX < 30 || p.clientX > W - 30) drag.auto = setInterval(() => {
+  // πάνω όριο = κάτω άκρη της σταθερής κεφαλίδας (μπάρα + μέρες + ολοήμερα), κάτω = πάνω άκρη της μπάρας πλοήγησης / αστεριών
+  clearInterval(drag.auto); const W = innerWidth;
+  const top = (root.querySelector('.cx-sticky')?.getBoundingClientRect().bottom || 120) + 50;
+  const bot = Math.min(innerHeight, ...[...document.querySelectorAll('#nav, .cx-bar')].map((n) => n.getBoundingClientRect().top).filter((y) => y > 0)) - 50;
+  const speed = () => Math.min(28, 6 + Math.max(top - drag.ly, drag.ly - bot, 0) / 3);
+  if (p.clientY < top || p.clientY > bot || p.clientX < 30 || p.clientX > W - 30) drag.auto = setInterval(() => {
     if (!drag) return;
-    if (drag.ly < 140) scrollBy(0, -12); else if (drag.ly > H - 90) scrollBy(0, 12);
+    if (drag.ly < top && scrollY > 0) scrollBy(0, -speed()); else if (drag.ly > bot) scrollBy(0, speed());
     if (!drag.rs && (drag.lx < 30 || drag.lx > W - 30)) { const bs = root.querySelector('[data-bs]'); bs.classList.add('free'); bs.scrollLeft += drag.lx < 30 ? -Math.max(6, cw / 12) : Math.max(6, cw / 12); }
     place();
   }, 30);
