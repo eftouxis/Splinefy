@@ -31,11 +31,16 @@ export default {
   html() {
     if (!X.ready()) return '<div class="card">📅 Χρειάζεται το script του ημερολογίου (Ρυθμίσεις → «Υπενθυμίσεις με email»).</div>';
     const pend = CE.pending(); const { yes, other } = CE.upcoming(60); const no = CE.noList();
-    const row = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow" style="min-width:0"><span class="t" style="white-space:normal;overflow-wrap:anywhere">${esc(X.title(x.e))}</span><br><span class="small muted">${whenTxt(x.e)} · ${x.lg ? `<span class="pos">✓ έχει καταχωρηθεί${x.lg.desc ? ` («${esc(x.lg.desc)}» ${eur(x.lg.a)}, ${dShort(x.lg.d)})` : ''}, δεν θα ρωτήσει</span>` : esc(CE.why(x.j))}</span></span>
+    const row = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow" style="min-width:0"><span class="t" style="white-space:normal;overflow-wrap:anywhere">${esc(X.title(x.e))}</span><br><span class="small muted">${whenTxt(x.e)} · ${x.lg?.rec ? `<span class="pos">✓ επαναλαμβανόμενο έξοδο «${esc(x.lg.desc)}», δεν θα ρωτήσει</span>` : x.lg ? `<span class="pos">✓ έχει καταχωρηθεί${x.lg.desc ? ` («${esc(x.lg.desc)}» ${eur(x.lg.a)}, ${dShort(x.lg.d)})` : ''}, δεν θα ρωτήσει</span>` : esc(CE.why(x.j))}</span></span>
       <button class="btn sm ghost" data-no="${esc(x.k)}" title="Δεν είναι έξοδο" style="width:auto;flex:none">✕ Όχι έξοδο</button></div>`;
     const orow = (x) => `<div class="item" style="gap:8px">${dot(x.e)}<span class="grow" style="min-width:0"><span class="t" style="white-space:normal;overflow-wrap:anywhere">${esc(X.title(x.e))}</span> <span class="small muted">${whenTxt(x.e)}</span></span>
       <button class="btn sm ghost" data-yes="${esc(x.k)}" style="width:auto;flex:none">＋ Έξοδο</button></div>`;
-    return `<h2 style="margin-top:4px">💶 Προγραμματισμένα έξοδα από ημερολόγιο</h2>
+    const ch = CE.chosen();
+    const pick = `<details class="card small" ${ch.length ? '' : 'open'}><summary class="mid" style="cursor:pointer">Ημερολόγιο για έλεγχο: ${ch.length ? esc(ch.map((id) => X.nm(X.cal(id)) || '?').join(', ')) : '<span class="neg">κανένα</span>'}</summary>
+      <div class="muted" style="margin:6px 0">Ελέγχει μόνο αυτά (π.χ. το κοινό με τη Β). Αν δεν φαίνεται κάποιο, άναψέ το στο ⋮ του Ημερολογίου.</div>
+      <div class="list">${X.visible(true).map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-cecal="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${ch.includes(c.id) ? 'checked' : ''}><span class="grow">${esc(X.nm(c))}</span></label>`).join('') || '<div class="item muted">—</div>'}</div></details>`;
+    if (!ch.length) return `<h2 style="margin-top:4px">💶 Προγραμματισμένα έξοδα από ημερολόγιο</h2>${pick}<div class="card small muted">Διάλεξε ημερολόγιο για να αρχίσει να ρωτάει.</div>`;
+    return `<h2 style="margin-top:4px">💶 Προγραμματισμένα έξοδα από ημερολόγιο</h2>${pick}
       ${loading ? '<div class="small muted center">φόρτωση ημερολογίου…</div>' : ''}${err ? `<div class="small neg">${esc(err)}</div>` : ''}
       ${pend.length ? `<div class="card"><div class="mid">Για καταχώρηση</div><div class="list" style="margin-top:6px">${pend.map(payRow).join('')}</div></div>` : ''}
       <div class="card"><div class="mid">Έρχονται <span class="small muted">(${yes.length} · 2 μήνες)</span></div>
@@ -48,6 +53,9 @@ export default {
     const s = params[0] || '';
     if (s.startsWith('no/')) { const k = s.slice(3); CE.done(k).then(() => { ui.toast('Εντάξει, αυτή τη φορά χωρίς καταχώρηση'); ui.go('#/calexp'); }); return; }
     bindPay(root, ui);
+    root.querySelectorAll('[data-cecal]').forEach((cb) => cb.addEventListener('change', async () => {
+      const ids = [...root.querySelectorAll('[data-cecal]:checked')].map((x) => x.dataset.cecal); await CE.setCals(ids); ui.render(); import('../native.js').then((n) => n.update()).catch(() => {});
+    }));
     const all = () => { const u = CE.upcoming(60); return [...u.yes, ...u.other]; };
     root.querySelectorAll('[data-no]').forEach((b) => b.addEventListener('click', async () => { const x = all().find((y) => y.k === b.dataset.no); if (!x) return; await CE.mark(x.e, false); ui.toast(`«${X.title(x.e)}»: δεν είναι έξοδο`); ui.render(); }));
     root.querySelectorAll('[data-yes]').forEach((b) => b.addEventListener('click', async () => { const x = all().find((y) => y.k === b.dataset.yes); if (!x) return; await CE.mark(x.e, true); ui.toast(`«${X.title(x.e)}»: έξοδο ✓`); ui.render(); }));
