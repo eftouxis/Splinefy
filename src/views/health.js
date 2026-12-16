@@ -906,6 +906,7 @@ export default {
       <div data-body>${q ? search() : ((TOK = []), TAB[tab]())}</div>`;
   },
   mount(root, p, u) {
+    H.linkMedLogs();
     ui = u; const TB = H.isAdult() ? TABS_ADULT : TABS.filter(([k]) => k !== 'growth' || !H.isAdult()); const tab = tabOf(TB, p);
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
     root.querySelector('[data-hexp]')?.addEventListener('click', () => sheet(`<div class="mid">📤 Εξαγωγή ιστορικού</div>

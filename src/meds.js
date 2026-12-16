@@ -119,6 +119,16 @@ export async function skipDose(m, at) {
   if (isTimes(m)) { await store.put(m._sp, m.id, { skip: { ...(m.skip || {}), [k]: 1 } }); return; }
   await store.put(m._sp, m.id, { given: [...(m.given || []), k].sort(), skip: { ...(m.skip || {}), [k]: 1 } });     // «κάθε N ώρες»: η επόμενη μετράει από την ώρα της χαμένης
 }
+/** «✕ Δεν δόθηκαν»: όλες οι δόσεις που έχουν περάσει (πάνω από μισή ώρα) χωρίς ✓ γίνονται χαμένες — η αγωγή προχωράει στην επόμενη */
+export async function skipLate(m, now = Date.now()) {
+  let n = 0;
+  for (let i = 0; i < 60; i++) {
+    const cur = all().find((x) => x.id === m.id) || m;
+    const d = doses(cur, now + 24 * H).find((x) => x.given == null && !x.missed && x.at < now - 30 * 60000); if (!d) break;
+    await skipDose(cur, d.at); n++;
+  }
+  return n;
+}
 export async function unskip(m, at) { const sk = { ...(m.skip || {}) }; const k = local(at); delete sk[k]; const f = { skip: sk }; if (!isTimes(m)) f.given = (m.given || []).filter((g) => g !== k); await store.put(m._sp, m.id, f); }
 export async function ungive(m) {
   if (isTimes(m)) { const tk = { ...(m.taken || {}) }; const last = Object.entries(tk).sort((a, b) => (a[1] < b[1] ? 1 : -1))[0]; if (last) delete tk[last[0]]; await store.put(m._sp, m.id, { taken: tk }); return; }

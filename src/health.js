@@ -296,6 +296,29 @@ export function lastDose(dr, c, at = new Date()) {
 }
 /** δόσεις που δόθηκαν από τα 💊 Φάρμακα (αγωγές με υπενθύμιση) σε αυτό το πρόσωπο, σαν εγγραφές του ημερολογίου (μόνο για ανάγνωση) */
 export function medsFor(c = cur()) { const p = profile(c); const f = firstName(p), full = String(p.name || '').trim(); return f ? MD.all().filter((m) => m.who && (m.who.trim() === f || m.who.trim() === full)) : []; }
+/** «💊 Φάρμακο» γραμμένο στο ημερολόγιο (ή στον πυρετό) για φάρμακο που τρέχει σαν αγωγή (π.χ. Aerolin με υπενθυμίσεις):
+ *  γίνεται «✓ Δόθηκε» στη δόση της αγωγής που είναι πιο κοντά σε εκείνη την ώρα, και η χωριστή εγγραφή φεύγει (αλλιώς φαίνεται διπλό
+ *  και η αγωγή μένει «σε καθυστέρηση»). Μόνο εγγραφές που έγραψε αυτή η συσκευή/ο ίδιος, για να μη μετρηθεί δύο φορές από δύο κινητά. */
+let linking = false;
+export async function linkMedLogs() {
+  if (linking) return 0; linking = true; let n = 0;
+  try {
+    const me = store.state.user;
+    for (const p of profiles()) {
+      const act = () => medsFor(p.id).filter((m) => !m.stopped && MD.tracked(m) && m.start); if (!act().length) continue;
+      for (const r of logs(p.id).filter((x) => x.k === 'med' && x.title && (!x._cu || x._cu === me)).reverse()) {
+        const ms = act();
+        const at = new Date(r.t).getTime(); if (isNaN(at)) continue; const tt = norm(r.title);
+        const m = ms.find((x) => { const mn = norm(x.name); return mn.length >= 3 && (tt.includes(mn) || mn.includes(tt)) && at >= new Date(x.start).getTime() - 3 * 36e5; }); if (!m) continue;
+        const open = MD.doses(m, at + 6 * 36e5).filter((d) => d.given == null && !d.missed && d.at <= at + 4 * 36e5);
+        if (!open.length) continue;
+        const d = m.mode === 'times' ? open.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a)) : open[0];
+        await MD.giveDose(m, d.at, at); await store.del(r._sp || SP, r.id, { quiet: true }); n++;
+      }
+    }
+  } catch (e) { console.warn('linkMedLogs', e); } finally { linking = false; }
+  return n;
+}
 export function medDoses(c = cur()) {
   const out = [];
   for (const m of medsFor(c)) for (const d of MD.doses(m, Date.now())) if (d.given != null) out.push({ id: `${m.id}@${d.given}`, _med: m, k: 'med', t: MD.local(d.given), title: m.name, text: m.dose || null });
