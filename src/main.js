@@ -249,6 +249,13 @@ async function start() {
     const on = sub.querySelector('a.on'); const i = on ? links.indexOf(on.getAttribute('href')) : location.hash.replace(/\/$/, '') === `#/${m[1]}` ? 0 : -1;
     if (i >= 0 && links[i + dir]) ui.go(links[i + dir]);
   }, { passive: true });
+  // «πίσω» του κινητού (apk): πατάει το ΠΡΩΤΟ .sheet-bg της σελίδας. Με δύο φύλλα το ένα πάνω στο άλλο (π.χ. «Σίγουρα;» πάνω σε φόρμα)
+  // κλείνει πρώτα το πάνω. Πραγματικό άγγιγμα στο κάτω φύλλο δεν γίνεται (το σκεπάζει το πάνω), οπότε αυτό πιάνει μόνο το «πίσω».
+  document.addEventListener('click', (e) => {
+    const t = e.target; if (!t?.classList?.contains('sheet-bg')) return;
+    const top = [...document.querySelectorAll('.sheet-bg')].pop(); if (!top || top === t) return;
+    e.stopPropagation(); e.preventDefault(); top.click();
+  }, true);
   // «πίσω»: πρώτα κλείνει το ανοιχτό φύλλο· άδειες θέσεις ιστορικού από φύλλα που έκλεισαν με κουμπί προσπερνιούνται
   let lastPop = 0, histLen = history.length;
   window.addEventListener('popstate', () => {
