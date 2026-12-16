@@ -33,11 +33,12 @@ export function showCard(c, u = ui) {
     ${c.note ? `<div class="small" style="margin-top:10px">📝 ${esc(c.note)}</div>` : ''}
     <div class="small muted" style="margin:10px 2px">Η οθόνη μένει ανοιχτή. Αν δεν διαβάζει, ανέβασε τη φωτεινότητα.</div>
     <button class="btn" data-edit>✏️ Αλλαγές</button>`, (el, close) => {
-    const leave = () => { wake(false); if (/^#\/cards\/./.test(location.hash)) history.replaceState(null, '', '#/cards'); };   // να μην ξανανοίξει
-    const done = () => { leave(); close(); };
-    el.parentElement.addEventListener('click', (e) => { if (e.target === el.parentElement) leave(); });
-    el.querySelector('[data-x]').onclick = done;
-    el.querySelector('[data-edit]').onclick = () => { leave(); close(); editSheet(c); };
+    // όπως κι αν κλείσει (✕, έξω, «πίσω» του κινητού): η οθόνη σβήνει κανονικά. Το ιστορικό το χειρίζεται το sheet() — όχι replaceState εδώ,
+    // γιατί χαλούσε τη θέση του φύλλου και το «πίσω» ξαναγύριζε στο #/cards/pin/N → η κάρτα ξανάνοιγε
+    const bgEl = el.parentElement, close0 = bgEl._close; bgEl._close = () => { wake(false); close0(); };
+    el.parentElement.addEventListener('click', (e) => { if (e.target === el.parentElement) wake(false); });
+    el.querySelector('[data-x]').onclick = () => { wake(false); close(); };
+    el.querySelector('[data-edit]').onclick = () => { wake(false); close(); editSheet(c); };
   });
 }
 
@@ -175,6 +176,7 @@ export default {
     });
     // άνοιγμα κατευθείαν: #/cards/pin/N ή #/cards/<id>
     if (p[0] && !document.querySelector('.sheet-bg')) {
+      try { history.replaceState(history.state, '', '#/cards'); } catch (_) { /* */ }   // μία φορά: το «πίσω» / ✕ γυρίζει στις Κάρτες και δεν την ξανανοίγει
       const c = p[0] === 'pin' ? K.byPin(p[1]) : K.all().find((x) => x.id === p[0]);
       if (c) showCard(c, u); else if (p[0] === 'pin') u.toast(`Δεν έχεις ορίσει κάρτα για το 📌 ${p[1]} — άνοιξε μια κάρτα → Αλλαγές → Συντόμευση`, 6000);
     }
