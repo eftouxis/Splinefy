@@ -284,3 +284,15 @@ td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--m
 svg.cash { display: block; max-width: 100%; height: auto; }
 .cash-pop { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 9999; pointer-events: none; max-width: 90vw; animation: cashpop 1.7s ease-out forwards; filter: drop-shadow(0 6px 12px #0004); }
 @keyframes cashpop { 0% { opacity: 0; transform: translate(-50%, -120%) rotate(-6deg) scale(.8); } 25% { opacity: 1; transform: translate(-50%, -50%) rotate(2deg) scale(1.05); } 40% { transform: translate(-50%, -50%) rotate(0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 30%) scale(.9); } }
+/* ρολόι με δείκτες (src/datefix.js) */
+.clk-bg { z-index: 40; }
+.clk { max-width: 360px; touch-action: none; }
+.clk-t { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 2px 0 10px; font-size: 44px; }
+.clk-t button { appearance: none; border: 0; border-radius: 10px; background: var(--chip); color: var(--ink); font: 600 44px system-ui; padding: 2px 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.clk-t button.on { background: var(--brand); color: #fff; } :root[data-theme="dark"] .clk-t button.on { color: #10161c; }
+.clk-d { display: block; width: min(100%, 280px); margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.clk-face { fill: var(--chip); } .clk-hand { stroke: var(--brand); stroke-width: 2; } .clk-dot { fill: var(--brand); }
+.clk-d text { fill: var(--ink); font: 500 15px system-ui; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.clk-d text.sm { font-size: 12.5px; fill: var(--muted); } .clk-d text.on { fill: #fff; font-weight: 700; } :root[data-theme="dark"] .clk-d text.on { fill: #10161c; }
+.clk-b { gap: 8px; margin-top: 8px; } .clk-b .btn { width: auto; margin-top: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clk-t button.on { color: #10161c; } :root:not([data-theme="light"]) .clk-d text.on { fill: #10161c; } }
