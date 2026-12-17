@@ -281,7 +281,7 @@ body.cx-dragging { overflow: hidden; touch-action: none; }
 td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; }
 [data-meds] .chip, [data-dch] .chip { background: var(--card); } [data-meds] .chip.on, [data-dch] .chip.on { background: var(--brand); } .chip.h-sug:not(.on) { box-shadow: inset 0 0 0 2px var(--teal); }
 /* 💶 χαρτονομίσματα στο «Πλήρωσε;» (src/cash.js) */
-svg.cash { display: block; max-width: 100%; height: auto; }
+.cash { display: flex; align-items: center; max-width: 100%; overflow: hidden; } .cash img { flex: none; position: relative; }
 .cash-pop { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 9999; pointer-events: none; max-width: 90vw; animation: cashpop 1.7s ease-out forwards; filter: drop-shadow(0 6px 12px #0004); }
 @keyframes cashpop { 0% { opacity: 0; transform: translate(-50%, -120%) rotate(-6deg) scale(.8); } 25% { opacity: 1; transform: translate(-50%, -50%) rotate(2deg) scale(1.05); } 40% { transform: translate(-50%, -50%) rotate(0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 30%) scale(.9); } }
 /* ρολόι με δείκτες (src/datefix.js) */

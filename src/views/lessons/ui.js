@@ -2,7 +2,7 @@
 import { esc, eur, today, dShort, dFull, parseAmount, addDays, pad, MONTHS, MONTHS_GEN, norm } from '../../util.js';
 import * as store from '../../store.js';
 import * as L from '../../lessons.js';
-import { svg as cashSvg, pop as cashPop } from '../../cash.js';
+import { html as cashHtml, pop as cashPop } from '../../cash.js';
 
 export const fmtH = (h) => {
   if (!h) return '0';
@@ -461,7 +461,7 @@ export function confirmCard() {
         return `<div class="row" style="padding:2px 0 2px 8px;border-bottom:1px solid var(--line)"><span class="grow">${dShort(l.d)}${tm(l) ? ' · ' + tm(l) : ''} · ${hoursTxt(l.h)}</span><span>${eur(u)}${Math.abs(u - l.v) > 0.004 ? ` <span class="muted">(από ${eur(l.v)})</span>` : ''}</span></div>`; }).join('')}</details>` : '';
     return `<div class="item" style="display:block"><div class="row"><b class="grow click" data-gostu="${esc(x.st.id)}" style="text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px">${nm} ›</b><span class="small muted">${when}</span></div>
       <div class="small" style="margin:4px 0 6px">${pt ? 'Πλήρωσε τα μαθήματα;' : x.mode === 'lesson' ? (x.parts?.[0]?.n > 1 ? 'Πλήρωσε τα μαθήματα;' : 'Πλήρωσε το μάθημα;') : `Πλήρωσε τα μαθήματα του ${MONTHS_GEN[Number(x.m.slice(5)) - 1]};`}${pt ? ` <span class="muted">${pt}</span>` : x.full && x.full - x.a > 0.005 ? ` <span class="muted">(υπόλοιπο από ${eur(x.full)} — έχει δώσει ήδη ${eur(x.full - x.a)})</span>` : ''}</div>
-      ${det}<div style="margin:0 0 6px">${cashSvg(x.a, 22)}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm green" data-pyes="${i}" style="width:auto">✓ Ναι, ${eur(x.a)}</button>
+      ${det}<div style="margin:0 0 6px">${cashHtml(x.a, 30)}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm green" data-pyes="${i}" style="width:auto">✓ Ναι, ${eur(x.a)}</button>
         <button class="btn sm" data-pother="${i}" style="width:auto">Άλλο ποσό</button><button class="btn sm ghost" data-plater="${i}" style="width:auto">Όχι ακόμα</button>
         ${x.mode === 'lesson' ? `<button class="btn sm ghost" data-pnot="${i}" style="width:auto">Δεν έγινε</button>` : ''}</div></div>`;
   };
