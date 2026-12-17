@@ -2,7 +2,7 @@
 // weekly schedule → lessons (not on «αργία» days) · per-day overrides (extra / cancelled / other hours)
 // value = hours × price per hour · balance = opening + lessons up to today − payments.
 import { records, state } from './store.js';
-import { today, addDays, parseISO, iso, pad } from './util.js';
+import { today, addDays, parseISO, iso, pad, eur } from './util.js';
 
 export const LSP = 'a';                 // private space of Α
 export const hasLessons = () => state.user === 'Α' && !!state.data[LSP];
@@ -284,28 +284,48 @@ export const PAY_EARLY = 15 * 60000;
  *  για ό,τι δεν έχει ήδη απαντηθεί και δεν είναι ήδη προπληρωμένο. [{k, at, st, a, mode, d, m}] */
 export function payNotifs(days = 21) {
   const t = today(); const A = acks(); const out = []; const to = addDays(t, days);
-  const open = new Map(toConfirm().map((x) => [x.k, x]));                // ό,τι έχει ήδη τελειώσει: ακριβώς όπως η κάρτα
+  const open = new Map(toConfirm().flatMap((x) => x.ks.map((k) => [k, x])));                // ό,τι έχει ήδη τελειώσει: ακριβώς όπως η κάρτα
   for (const st of students()) {
     if (st.pay !== 'lesson' && st.pay !== 'month') continue;
     if (st.pay === 'lesson') {
       for (const l of lessons({ stu: st.id, from: addDays(t, -1), to })) {
         const k = `${st.id}|${l.d}`; if (A.has(k)) continue;
-        if (ended(l)) { const x = open.get(k); if (x) out.push({ k, at: endAt(l) - PAY_EARLY, st, a: x.a, mode: 'lesson', d: l.d }); continue; }
-        if (balance(st.id, l.d, true) <= 0.005) continue;                 // προπληρωμένο
-        out.push({ k, at: endAt(l) - PAY_EARLY, st, a: Math.round(l.v * 100) / 100, mode: 'lesson', d: l.d });
+        if (ended(l)) { const x = open.get(k); if (x) out.push({ k, at: endAt(l) - PAY_EARLY, st, a: x.a, parts: x.parts, mode: 'lesson', d: l.d }); continue; }
+        const b = balance(st.id, l.d, true); if (b <= 0.005) continue;   // προπληρωμένο
+        out.push({ k, at: endAt(l) - PAY_EARLY, st, a: Math.round(b * 100) / 100, parts: owedParts(st.id, l.d, true), mode: 'lesson', d: l.d });
       }
     } else {
       for (const m of [t.slice(0, 7), addDays(`${t.slice(0, 7)}-28`, 7).slice(0, 7)]) {
         const k = `${st.id}|M|${m}`; if (A.has(k)) continue;
         const ls = lessons({ stu: st.id, from: `${m}-01`, to: eom(m) }); const last = ls[ls.length - 1]; if (!last || last.d < addDays(t, -1) || last.d > to) continue;
-        if (ended(last)) { const x = open.get(k); if (x) out.push({ k, at: endAt(last) - PAY_EARLY, st, a: x.a, mode: 'month', d: last.d, m }); continue; }
-        if (balance(st.id, last.d, true) <= 0.005) continue;
-        out.push({ k, at: endAt(last) - PAY_EARLY, st, a: Math.round(ls.reduce((s, l) => s + l.v, 0) * 100) / 100, mode: 'month', d: last.d, m, n: ls.length });
+        if (ended(last)) { const x = open.get(k); if (x) out.push({ k, at: endAt(last) - PAY_EARLY, st, a: x.a, parts: x.parts, mode: 'month', d: last.d, m }); continue; }
+        const b = balance(st.id, last.d, true); if (b <= 0.005) continue;
+        out.push({ k, at: endAt(last) - PAY_EARLY, st, a: Math.round(b * 100) / 100, parts: owedParts(st.id, last.d, true), mode: 'month', d: last.d, m, n: ls.length });
       }
     }
   }
   return out;
 }
+/** ποια μαθήματα καλύπτει το χρέος: από το πιο πρόσφατο προς τα πίσω, ώσπου να βγει το ποσό (το παλιότερο μπορεί να είναι μισοπληρωμένο) */
+export function debtLessons(stu, asOf = today(), all = false) {
+  const bal = balance(stu, asOf, all); if (bal <= 0.005) return { bal: 0, ls: [] };
+  const t = today();
+  const done = lessons({ stu, to: asOf }).filter((l) => all || l.d < t || (l.d === t && started(l))).reverse(); const ls = []; let s = 0;
+  for (const l of done) { if (s >= bal - 0.005) break; ls.unshift(l); s += l.v; }
+  return { bal, ls };
+}
+const MSHORT = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοέ', 'Δεκ'];
+/** το χρέος ανά μήνα, νεότερος πρώτος: [{m:'2026-12', a:55}, {m:'2026-11', a:25}] (m null = παλιό υπόλοιπο) */
+export function owedParts(stu, asOf = today(), all = false) {
+  const { bal, ls } = debtLessons(stu, asOf, all); if (!ls.length && bal <= 0.005) return [];
+  const by = new Map(); let left = bal;
+  for (const l of [...ls].reverse()) { const a = Math.min(l.v, left); if (a <= 0.005) break; left -= a; const m = l.d.slice(0, 7); const o = by.get(m) || { a: 0, n: 0, d: l.d }; o.a += a; o.n++; o.d = l.d; by.set(m, o); }
+  const out = [...by].map(([m, o]) => ({ m, a: Math.round(o.a * 100) / 100, n: o.n, d: o.d }));
+  if (left > 0.5) out.push({ m: null, a: Math.round(left * 100) / 100, n: 0 });
+  return out;
+}
+/** «Δεκ 55 € + Νοέ 25 €» (κενό όταν είναι ένας μήνας)· parts[i].n = μαθήματα, .d = το παλιότερο */
+export const partsTxt = (parts) => (parts && parts.length > 1 ? parts.map((p) => `${p.m ? MSHORT[Number(p.m.slice(5)) - 1] : 'παλιό'} ${Math.abs(p.a - Math.round(p.a)) < 0.005 ? Math.round(p.a) + ' €' : eur(p.a)}`).join(' + ') : '');
 /** ό,τι περιμένει επιβεβαίωση, παλιότερα πρώτα */
 export function toConfirm(now = new Date()) {
   const t = today(); const A = acks(); const out = [];
@@ -325,13 +345,11 @@ export function toConfirm(now = new Date()) {
         mine.push({ mode: 'month', st, m, k, d: last.d, n: ls.length, a: Math.round(ls.reduce((s, l) => s + l.v, 0) * 100) / 100 });
       }
     }
-    // το ποσό που ρωτάει δεν ξεπερνάει αυτό που χρωστάει ακόμα (π.χ. έδωσε ήδη 60 από τα 80 του μήνα → ρωτάει για 20)
-    let left = Math.round(bal * 100) / 100;
-    for (const x of mine.sort((a, b) => (a.d < b.d ? 1 : -1))) {           // από το πιο πρόσφατο προς τα πίσω
-      if (left <= 0.005) break;
-      const a = Math.min(x.a, left); left = Math.round((left - a) * 100) / 100;
-      out.push({ ...x, full: x.a, a: Math.round(a * 100) / 100 });
-    }
+    // ένα «πλήρωσε;» ανά μαθητή, για ΟΛΟ το χρέος (Α, 17/12/2026: έμενε απλήρωτο μάθημα του Νοέμβρη και ρωτούσε μόνο τα 55 € του Δεκέμβρη, ήταν 80 €).
+    // Αν έχει δώσει ήδη κάτι, ρωτάει μόνο όσα χρωστάει ακόμα (π.χ. έδωσε 60 από τα 80 του μήνα → 20). ks = όλες οι ερωτήσεις που κλείνουν με την απάντηση
+    if (!mine.length) continue;
+    mine.sort((a, b) => (a.d < b.d ? 1 : -1));
+    out.push({ ...mine[0], ks: mine.map((x) => x.k), full: mine[0].a, a: Math.round(bal * 100) / 100, parts: owedParts(st.id) });
   }
   return out.sort((a, b) => (a.d < b.d ? -1 : 1));
 }
