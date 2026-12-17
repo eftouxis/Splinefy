@@ -1,6 +1,6 @@
 // Google Calendar (read only): the private lessons in the calendar («Όνομα», «Όνομα - Γ΄ Λυκείου» …) are compared with the
 // lessons of the app; differences (other time, other duration, moved / extra lesson, not in the calendar) become suggestions
-// — other time / day / duration and a lesson missing from the calendar (or «❌» cancelled there) are applied by themselves (with ↶); a new lesson is asked. Nothing before «sync from» is touched.
+// — other time / day / duration, a new lesson and a lesson missing from the calendar (or «❌» cancelled there) are applied by themselves (new + cancelled with ↶, «↶ Όλα» for many); nothing is asked. Nothing before «sync from» is touched.
 import * as store from './store.js';
 import * as L from './lessons.js';
 import { today, addDays, norm } from './util.js';
@@ -96,7 +96,7 @@ export const isLesson = (title, loc = '') => L.hasLessons() && !!studentOf(title
 /** suggestions: [{key, stu, d, kind:'time'|'add'|'gone', h, time, was}] */
 export async function check() {
   const p = pref(); if (!connected()) throw new Error('δεν έχει ρυθμιστεί');
-  // ένας μήνας πίσω και ένας μπροστά (ώρα/ημέρα/διάρκεια περνάνε μόνες τους· νέα ή χαμένα μαθήματα ρωτάνε)
+  // ένας μήνας πίσω και ένας μπροστά (όλα περνάνε μόνα τους)
   const t = today(); const from = [p.from, addDays(t, -31)].sort()[1], to = addDays(t, 31);
   let raw = viaScript() ? await scriptEvents(p.cal || 'Εργασία', from, to) : null; let via = raw ? 'script' : 'google';
   if (!raw) {
@@ -146,13 +146,13 @@ export async function apply(x) {
     }, 'Μεταφορά μαθήματος από το ημερολόγιο');
     return;
   }
-  if (x.kind === 'gone') { const r = store.anyRecord(L.LSP, `lx:${x.stu}:${x.d}`); x.prev = r && !r._x ? { h: r.h ?? null, time: r.time ?? null } : null; }
+  if (x.kind === 'gone' || x.kind === 'add') { const r = store.anyRecord(L.LSP, `lx:${x.stu}:${x.d}`); x.prev = r && !r._x ? { h: r.h ?? null, time: r.time ?? null } : null; }
   await setLx(`lx:${x.stu}:${x.d}`, { type: 'lx', stu: x.stu, d: x.d, h: x.h, time: x.time || null });
 }
-/** ↶ σε ακύρωση που πέρασε μόνη της: το μάθημα ξαναμπαίνει και δεν ξαναρωτάει γι' αυτό */
+/** ↶ σε ακύρωση ή νέο μάθημα που πέρασε μόνο του: γυρίζει όπως ήταν και δεν ξαναπερνάει (ίδιο γεγονός) */
 export async function undo(x) {
   const id = `lx:${x.stu}:${x.d}`;
-  const v = x.prev || { h: x.was.h, time: x.was.time || null };              // όχι διαγραφή: ένα σβησμένο lx δεν ξαναζωντανεύει με put
+  const v = x.prev || (x.kind === 'add' ? { h: 0, time: null } : { h: x.was.h, time: x.was.time || null });   // νέο → φεύγει (ή ξανά ακυρωμένο)              // όχι διαγραφή: ένα σβησμένο lx δεν ξαναζωντανεύει με put
   await setLx(id, { type: 'lx', stu: x.stu, d: x.d, h: v.h, time: v.time });
   await ignore(x);
 }

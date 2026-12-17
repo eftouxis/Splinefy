@@ -387,16 +387,17 @@ import * as NV from '../../native.js';
 /** εικονίδιο ημερολογίου με τη σημερινή ημερομηνία */
 export const calIcon = () => { const d = new Date(); return `<span style="display:inline-flex;flex-direction:column;width:22px;flex:none;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)"><i style="background:#e05a4f;color:#fff;font:700 6px/8px system-ui;font-style:normal;text-align:center;letter-spacing:.3px">${['ΙΑΝ', 'ΦΕΒ', 'ΜΑΡ', 'ΑΠΡ', 'ΜΑΪ', 'ΙΟΥΝ', 'ΙΟΥΛ', 'ΑΥΓ', 'ΣΕΠ', 'ΟΚΤ', 'ΝΟΕ', 'ΔΕΚ'][d.getMonth()]}</i><i style="color:#222;font:700 12px/14px system-ui;font-style:normal;text-align:center">${d.getDate()}</i></span>`; };
 let gcRes = null, gcAt = 0, gcErr = '', gcBusy = false, gcAuto = [];     // gcAuto: όσα πέρασαν μόνα τους (ώρα, ημέρα, διάρκεια)
+const undoable = () => gcAuto.filter((x) => (x.kind === 'gone' || x.kind === 'add') && !x.undone);
 const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημα που δεν υπάρχει στην εφαρμογή', gone: 'δεν είναι στο ημερολόγιο', move: 'μεταφορά' };
 export function gcalCard() {
   if (!GC.connected()) return '';
-  if (GC.viaScript() && !gcErr && !(gcRes && gcRes.length) && !gcAuto.some((x) => x.kind === 'gone' && !x.undone)) return '';      // μόνος του σε κάθε άνοιγμα: η κάρτα όταν κάτι ρωτάει ή ακυρώθηκε μόνο του (για ↶)
+  if (GC.viaScript() && !gcErr && !(gcRes && gcRes.length) && !undoable().length) return '';      // μόνος του σε κάθε άνοιγμα: η κάρτα όταν κάτι ρωτάει ή μπήκε/ακυρώθηκε μόνο του (για ↶)
   if (NV.isApp && !GC.viaScript()) return `<a class="card" href="#/settings" style="display:block;text-decoration:none;color:inherit"><div class="row" style="gap:8px">${calIcon()}<b class="grow">Συγχρονισμός από ημερολόγιο</b><span class="muted">›</span></div>
     <div class="small muted" style="margin-top:6px">Στην εφαρμογή Android ο έλεγχος γίνεται μέσω του script: βάλε το «Κλειδί» στις Ρυθμίσεις → Υπενθυμίσεις με email.</div></a>`;
   const head = `<div class="row" style="flex-wrap:nowrap"><b class="grow" style="display:flex;align-items:center;gap:8px;min-width:0">${calIcon()}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Συγχρονισμός από ημερολόγιο</span></b><button class="btn sm ghost" data-gcheck title="Έλεγχος" style="flex:none;width:auto;font-size:18px;padding:4px 10px" ${gcBusy ? 'disabled' : ''}><span style="display:inline-block;${gcBusy ? 'animation:spin 1s linear infinite' : ''}">🔄</span></button></div>`;
   if (gcErr) return `<div class="card">${head}<div class="small neg" style="margin-top:6px">${esc(gcErr)}</div></div>`;
   const autoTxt = gcAuto.length ? `<details class="small" style="margin-top:6px" ${gcAuto.some((x) => x.kind === 'gone' && !x.undone) ? 'open' : ''}><summary class="pos" style="cursor:pointer">✓ ${gcAuto.length} ${gcAuto.length === 1 ? 'αλλαγή πέρασε' : 'αλλαγές πέρασαν'} από το ημερολόγιο</summary>
-    ${gcAuto.map((x, i) => x.kind === 'gone' ? `<div class="muted row" style="padding:2px 0 2px 8px;gap:6px"><span class="grow">${esc(L.label(L.student(x.stu)))} · ${dShort(x.d)}${x.was.time ? ' ' + esc(x.was.time) : ''} → ${x.d >= today() ? 'ακυρώθηκε' : 'δεν έγινε'}</span>${x.undone ? '<span>↶ ✓</span>' : `<button class="btn sm ghost" data-gundo="${i}" style="width:auto;padding:2px 8px">↶</button>`}</div>` : `<div class="muted" style="padding:2px 0 2px 8px">${esc(L.label(L.student(x.stu)))} · ${x.kind === 'move' ? `${dShort(x.from)} → ${dShort(x.d)} ${esc(x.time)}` : `${dShort(x.d)} · ${x.was && Math.abs(x.was.h - x.h) > 0.01 ? `${hoursTxt(x.was.h)} → <b>${hoursTxt(x.h)}</b> · ` : ''}${esc(x.time)}`}</div>`).join('')}</details>` : '';
+    ${gcAuto.map((x, i) => x.kind === 'add' ? `<div class="muted row" style="padding:2px 0 2px 8px;gap:6px"><span class="grow">${esc(L.label(L.student(x.stu)))} · ${dShort(x.d)} ${esc(x.time)} → νέο μάθημα</span>${x.undone ? '<span>↶ ✓</span>' : `<button class="btn sm ghost" data-gundo="${i}" style="width:auto;padding:2px 8px">↶</button>`}</div>` : x.kind === 'gone' ? `<div class="muted row" style="padding:2px 0 2px 8px;gap:6px"><span class="grow">${esc(L.label(L.student(x.stu)))} · ${dShort(x.d)}${x.was.time ? ' ' + esc(x.was.time) : ''} → ${x.d >= today() ? 'ακυρώθηκε' : 'δεν έγινε'}</span>${x.undone ? '<span>↶ ✓</span>' : `<button class="btn sm ghost" data-gundo="${i}" style="width:auto;padding:2px 8px">↶</button>`}</div>` : `<div class="muted" style="padding:2px 0 2px 8px">${esc(L.label(L.student(x.stu)))} · ${x.kind === 'move' ? `${dShort(x.from)} → ${dShort(x.d)} ${esc(x.time)}` : `${dShort(x.d)} · ${x.was && Math.abs(x.was.h - x.h) > 0.01 ? `${hoursTxt(x.was.h)} → <b>${hoursTxt(x.h)}</b> · ` : ''}${esc(x.time)}`}</div>`).join('')}${undoable().length > 2 ? '<button class="btn sm ghost" data-gundoall style="width:auto;margin-top:6px">↶ Όλα</button>' : ''}</details>` : '';
   if (!gcRes) return `<div class="card">${head}${autoTxt}</div>`;
   if (!gcRes.length) return `<div class="card">${head}${autoTxt || '<div class="small pos" style="margin-top:4px">✓ Όλα ίδια με το ημερολόγιο</div>'}</div>`;
   return `<div class="card" style="border-left:4px solid #4285f4">${head}
@@ -405,19 +406,18 @@ export function gcalCard() {
     ${gcRes.length > 1 ? '<button class="btn sm" data-gall style="margin-top:10px">✓ Όλα</button>' : ''}${autoTxt}
 </div>`;
 }
-/** έλεγχος ημερολογίου: ώρα/ημέρα/διάρκεια και χαμένο/ακυρωμένο μάθημα περνάνε μόνα τους (με ↶), νέο μάθημα ρωτάει (κάρτα στα Μαθήματα) */
+/** έλεγχος ημερολογίου: ώρα/ημέρα/διάρκεια, νέο και χαμένο/ακυρωμένο μάθημα περνάνε όλα μόνα τους (νέο/ακυρωμένο με ↶, πολλά μαζί «↶ Όλα») */
 export async function gcalRun(ui, interactive = false) {
   if (gcBusy) return null; let res = null; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.render?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
   try {
     if (NV.isApp && !GC.viaScript()) throw new Error('βάλε το «Κλειδί» του script στις Ρυθμίσεις → Υπενθυμίσεις με email');
     if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
     const all = await GC.check();
-    // αλλαγή ώρας, ημέρας, διάρκειας και μάθημα που λείπει (ή ❌ ακυρώθηκε): περνάνε μόνα τους, με ↶ — ερώτηση μόνο για νέο μάθημα
-    // ασφάλεια: πάνω από 10 «λείπουν» μαζί (π.χ. άλλαξε όνομα ημερολογίου) → ρωτάει
-    const gone = all.filter((x) => x.kind === 'gone'); const goneOk = gone.length <= 10;
-    const auto = all.filter((x) => x.kind === 'time' || x.kind === 'move' || (x.kind === 'add' && x.occ) || (x.kind === 'gone' && goneOk));
+    // όλα περνάνε μόνα τους (3.037: και τα νέα μαθήματα), με ↶ για νέο και ακυρωμένο — αν το σβήσει ή το κάνει «❌» στο ημερολόγιο, ακυρώνεται μόνο του
+    // Άλκης: «ας τα κάνει όλα μόνο του, το ημερολόγιο είναι απόλυτα ενημερωμένο» — καμία ερώτηση· για πολλά μαζί υπάρχει «↶ Όλα»
+    const auto = all;
     for (const x of auto) await GC.apply(x);
-    if (auto.length) { const ks = new Set(auto.map((x) => x.key)); gcAuto = [...auto, ...gcAuto.filter((x) => !ks.has(x.key))].slice(0, 20); }   // η ίδια αλλαγή μία φορά
+    if (auto.length) { const ks = new Set(auto.map((x) => `${x.stu}|${x.d}`)); gcAuto = [...auto, ...gcAuto.filter((x) => !ks.has(`${x.stu}|${x.d}`))].slice(0, 20); }   // ένα μάθημα μία φορά: η νεότερη αλλαγή του
     gcRes = all.filter((x) => !auto.includes(x)); res = { auto: auto.length, ask: gcRes.length };
   } catch (e) { gcErr = e.message; }
   gcBusy = false; ui.render?.();
@@ -433,6 +433,7 @@ export function bindGcal(root, ui) {
   root.querySelectorAll('[data-gok]').forEach((b) => b.addEventListener('click', async () => { const x = gcRes[Number(b.dataset.gok)]; await GC.apply(x); gcRes = gcRes.filter((y) => y !== x); ui.render(); }));
   root.querySelectorAll('[data-gno]').forEach((b) => b.addEventListener('click', async () => { const x = gcRes[Number(b.dataset.gno)]; await GC.ignore(x); gcRes = gcRes.filter((y) => y !== x); ui.render(); }));
   root.querySelectorAll('[data-gundo]').forEach((b) => b.addEventListener('click', async () => { const x = gcAuto[Number(b.dataset.gundo)]; if (!x || x.undone) return; await GC.undo(x); x.undone = 1; ui.render(); }));
+  root.querySelector('[data-gundoall]')?.addEventListener('click', async () => { for (const x of undoable()) { await GC.undo(x); x.undone = 1; } ui.render(); });
   root.querySelector('[data-gall]')?.addEventListener('click', async () => { for (const x of gcRes) await GC.apply(x); gcRes = []; ui.render(); });
   gcalAuto(ui);
 }
