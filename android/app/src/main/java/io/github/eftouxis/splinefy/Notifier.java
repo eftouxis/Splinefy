@@ -84,9 +84,9 @@ public class Notifier {
                 .setAutoCancel(true)
                 .setContentIntent(pi);
         Icon big = emojiIcon(o.optString("title")); if (big != null) b.setLargeIcon(big);
-        // 💶 πληρωμή με ποσό («eur»): τα χαρτονομίσματα/κέρματα του ποσού ως μεγάλη εικόνα (ίδιο σχέδιο με src/cash.js)
+        // 💶 πληρωμή με ποσό («eur»): τα χαρτονομίσματα/κέρματα του ποσού ως μεγάλη εικόνα (όπως το src/cash.js)
         double eur = o.optDouble("eur", 0);
-        if (eur > 0) { Bitmap cash = cashBitmap(eur); if (cash != null) b.setStyle(new Notification.BigPictureStyle().bigPicture(cash).setSummaryText(o.optString("text"))); }
+        if (eur > 0) { Bitmap cash = cashBitmap(c, eur); if (cash != null) b.setStyle(new Notification.BigPictureStyle().bigPicture(cash).setSummaryText(o.optString("text"))); }
         // κουμπιά (π.χ. «Πλήρωσε;» → «Ναι» / «Άλλο ποσό»): το καθένα ανοίγει την εφαρμογή σε δική του σελίδα και κλείνει την ειδοποίηση
         JSONArray acts = o.optJSONArray("actions");
         if (acts != null) for (int k = 0; k < acts.length() && k < 3; k++) {
@@ -112,59 +112,55 @@ public class Notifier {
     }
 
     private static final double[] DEN = {500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01};
-    private static int noteCol(double v) {
-        if (v >= 500) return 0xFF8A5BB5; if (v >= 200) return 0xFFC9A23A; if (v >= 100) return 0xFF3FA35A;
-        if (v >= 50) return 0xFFE8913A; if (v >= 20) return 0xFF3F7CC4; if (v >= 10) return 0xFFD0574A; return 0xFF8D9399;
+
+    /** εικόνα (res/drawable-nodpi, επίσημες της ΕΚΤ: χαρτονομίσματα με «SPECIMEN», κέρματα η κοινή όψη) και πραγματικό μέγεθος σε mm */
+    private static int res(double v) {
+        if (v >= 500) return R.drawable.eur_n500; if (v >= 200) return R.drawable.eur_n200; if (v >= 100) return R.drawable.eur_n100;
+        if (v >= 50) return R.drawable.eur_n50; if (v >= 20) return R.drawable.eur_n20; if (v >= 10) return R.drawable.eur_n10;
+        if (v >= 5) return R.drawable.eur_n5; if (v >= 2) return R.drawable.eur_c200; if (v >= 1) return R.drawable.eur_c100;
+        if (v >= 0.5) return R.drawable.eur_c50; if (v >= 0.2) return R.drawable.eur_c20; if (v >= 0.1) return R.drawable.eur_c10;
+        if (v >= 0.05) return R.drawable.eur_c5; if (v >= 0.02) return R.drawable.eur_c2; return R.drawable.eur_c1;
+    }
+    private static float[] mm(double v) {      // χαρτονόμισμα: πλάτος, ύψος · κέρμα: διάμετρος ×1,6 (να φαίνεται δίπλα στα χαρτονομίσματα)
+        if (v >= 500) return new float[]{160, 82}; if (v >= 200) return new float[]{153, 77}; if (v >= 100) return new float[]{147, 77};
+        if (v >= 50) return new float[]{140, 77}; if (v >= 20) return new float[]{133, 72}; if (v >= 10) return new float[]{127, 67};
+        if (v >= 5) return new float[]{120, 62};
+        float d = v >= 2 ? 25.75f : v >= 1 ? 23.25f : v >= 0.5 ? 24.25f : v >= 0.2 ? 22.25f : v >= 0.1 ? 19.75f : v >= 0.05 ? 21.25f : v >= 0.02 ? 18.75f : 16.25f;
+        return new float[]{d * 1.6f, d * 1.6f};
     }
 
-    /** 45 € → 20 + 20 + 5: απλά δικά μας χαρτονομίσματα (ορθογώνια με χρώμα + αξία) και κέρματα, σε μια σειρά */
-    static Bitmap cashBitmap(double amount) {
+    /** 45 € → 20 + 20 + 5: τα χαρτονομίσματα (και κέρματα) του ποσού σε μια σειρά, για τη μεγάλη εικόνα της ειδοποίησης */
+    static Bitmap cashBitmap(Context ctx, double amount) {
         try {
             long c = Math.round(amount * 100); java.util.List<Double> xs = new java.util.ArrayList<>();
             for (double v : DEN) { long u = Math.round(v * 100); while (c >= u && xs.size() < 14) { xs.add(v); c -= u; } }
             if (xs.isEmpty()) return null;
-            int W = 1024, H = 512, nw = 420, nh = 224, r = 56, pad = 40;
-            int notes = 0; for (double v : xs) if (v >= 5) notes++;
-            int coins = xs.size() - notes;
-            int coinsW = coins == 0 ? 0 : Math.min(coins * (2 * r + 10), notes == 0 ? W - 2 * pad : W / 2);
-            int areaN = W - 2 * pad - (coins > 0 && notes > 0 ? coinsW + 20 : coinsW);
-            float scale = 0.67f;
-            if (notes > 0 && areaN < nw * scale) scale = areaN / (float) nw;
-            float stepN = notes <= 1 ? 0 : Math.min(nw * scale + 16, (areaN - nw * scale) / (float) (notes - 1));
+            int W = 1024, H = 512, pad = 36; int notes = 0; for (double v : xs) if (v >= 5) notes++;
+            float ov = notes > 3 ? 0.45f : 1f;           // πολλά χαρτονομίσματα: το ένα πάνω στο άλλο (φαίνεται η αξία αριστερά)
+            // πλάτος σε mm, για να βρούμε την κλίμακα (px ανά mm, το πολύ 2,6: ποτέ μεγαλύτερο από το πραγματικό στα 72 dpi)
+            float tot = 0; int ni = 0, ci = 0, coins = xs.size() - notes;
+            for (double v : xs) { float[] m = mm(v);
+                if (v >= 5) { ni++; tot += ni < notes ? m[0] * ov + (ov == 1f ? 4 : 0) : m[0]; }
+                else { ci++; tot += ci < coins ? m[0] * (coins > 4 ? 0.65f : 1f) + (coins > 4 ? 0 : 2) : m[0]; } }
+            if (notes > 0 && coins > 0) tot += 8;
+            float k = Math.min(2.6f, (W - 2 * pad) / tot); k = Math.min(k, (H - 2 * pad) / 82f);
             Bitmap bm = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(bm);
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG);
-            t.setColor(0xFFFFFFFF); t.setFakeBoldText(true);
-            float usedN = notes == 0 ? 0 : nw * scale + stepN * (notes - 1);
-            float x = (W - usedN - (coins > 0 ? coinsW + (notes > 0 ? 20 : 0) : 0)) / 2f;
-            float y = (H - nh * scale) / 2f;
-            int i = 0;
+            Paint img = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), sh = new Paint(Paint.ANTI_ALIAS_FLAG); sh.setColor(0x40000000);
+            float x = (W - tot * k) / 2f; ni = 0; ci = 0;
             for (double v : xs) {
-                if (v < 5) continue;
-                float w = nw * scale, h = nh * scale, rx = x + stepN * i, ry = y + (i % 2 == 0 ? -10 : 10);
-                p.setStyle(Paint.Style.FILL); p.setColor(0x33000000); cv.drawRoundRect(rx + 6, ry + 8, rx + w + 6, ry + h + 8, 18, 18, p);
-                p.setColor(noteCol(v)); cv.drawRoundRect(rx, ry, rx + w, ry + h, 18, 18, p);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(0x88FFFFFF);
-                cv.drawRoundRect(rx + 18 * scale, ry + 18 * scale, rx + w - 18 * scale, ry + h - 18 * scale, 10, 10, p);
-                p.setStyle(Paint.Style.FILL); p.setColor(0x55FFFFFF); cv.drawCircle(rx + w - 110 * scale, ry + h / 2, 62 * scale, p);
-                t.setTextAlign(Paint.Align.LEFT); t.setTextSize(110 * scale); cv.drawText(String.valueOf((int) v), rx + 34 * scale, ry + h / 2 + 40 * scale, t);
-                t.setTextAlign(Paint.Align.CENTER); t.setTextSize(80 * scale); cv.drawText("€", rx + w - 110 * scale, ry + h / 2 + 28 * scale, t);
-                i++;
-            }
-            float cx = W - pad - coinsW + r, step = coins <= 1 ? 0 : Math.min(2 * r + 10, (coinsW - 2 * r) / (float) (coins - 1));
-            if (notes == 0) cx = (W - (2 * r + step * (coins - 1))) / 2f + r;
-            Paint ct = new Paint(Paint.ANTI_ALIAS_FLAG); ct.setColor(0xFF333333); ct.setFakeBoldText(true); ct.setTextAlign(Paint.Align.CENTER);
-            int j = 0;
-            for (double v : xs) {
-                if (v >= 5) continue;
-                float px = cx + step * j, py = H / 2f + (j % 2 == 0 ? -8 : 8);
-                p.setStyle(Paint.Style.FILL); p.setColor(0x33000000); cv.drawCircle(px + 4, py + 6, r, p);
-                p.setColor(v >= 1 ? 0xFFD9B44A : v >= 0.1 ? 0xFFE3C25A : 0xFFC07A45); cv.drawCircle(px, py, r, p);
-                if (v >= 1) { p.setColor(0xFFC9CCD0); cv.drawCircle(px, py, r - 22, p); }
-                else { p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); p.setColor(0x66FFFFFF); cv.drawCircle(px, py, r - 12, p); }
-                ct.setTextSize(v >= 1 ? 52 : 42);
-                cv.drawText(v >= 1 ? String.valueOf((int) v) : String.valueOf(Math.round(v * 100)), px, py + (v >= 1 ? 18 : 15), ct);
-                j++;
+                float[] m = mm(v); float w = m[0] * k, h = m[1] * k, y = (H - h) / 2f;
+                Bitmap src = android.graphics.BitmapFactory.decodeResource(ctx.getResources(), res(v));
+                if (v >= 5) {
+                    ni++; cv.drawRoundRect(x + 3, y + 5, x + w + 3, y + h + 5, 8, 8, sh);
+                    if (src != null) cv.drawBitmap(src, null, new android.graphics.RectF(x, y, x + w, y + h), img);
+                    x += ni < notes ? w * ov + (ov == 1f ? 4 * k : 0) : w + (coins > 0 ? 8 * k : 0);
+                } else {
+                    ci++; cv.drawCircle(x + w / 2 + 2, y + h / 2 + 4, w / 2, sh);
+                    if (src != null) cv.drawBitmap(src, null, new android.graphics.RectF(x, y, x + w, y + h), img);
+                    x += coins > 4 ? w * 0.65f : w + 2 * k;
+                }
+                if (src != null) src.recycle();
             }
             return bm;
         } catch (Exception ex) { return null; }
