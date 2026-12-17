@@ -153,7 +153,7 @@ const payQ = {
   html: () => '<div class="card center small muted">…</div>',
   mount(root, [s = ''], ui) {
     const act = s.split('/')[0], k = s.slice(act.length + 1);
-    const x = L.toConfirm(new Date(Date.now() + L.PAY_EARLY + 60000)).find((y) => y.k === k);     // η ειδοποίηση έρχεται 15΄ πριν τελειώσει
+    const x = L.toConfirm(new Date(Date.now() + L.PAY_EARLY + 60000)).find((y) => y.ks.includes(k));     // η ειδοποίηση έρχεται 15΄ πριν τελειώσει
     ui.go('#/lessons');
     if (!x) { setTimeout(() => ui.toast('Δεν χρωστάει κάτι για αυτό το μάθημα (ή έχει ήδη απαντηθεί)', 4000), 300); return; }
     setTimeout(() => { if (act === 'yes') confirmPay(ui, x, x.a, x.mode === 'lesson' ? x.d : today()); else confirmOther(ui, x); }, 300);

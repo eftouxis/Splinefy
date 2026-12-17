@@ -452,28 +452,28 @@ export function confirmCard() {
       <button class="btn sm ghost" data-pnudge style="margin-top:4px">Όχι τώρα</button></div>` : '';
   if (!list.length) return setup;
   const row = (x, i) => {
-    const nm = esc(L.label(x.st)); const bal = L.balance(x.st.id);
+    const nm = esc(L.label(x.st)); const bal = L.balance(x.st.id); const pt = L.partsTxt(x.parts);
     const when = x.mode === 'lesson' ? `${dShort(x.d)}${x.l.time ? ' · ' + esc(String(x.l.time).slice(0, 5)) : ''} · ${hoursTxt(x.l.h)}` : `${MONTHS[Number(x.m.slice(5)) - 1]} · ${x.n} ${x.n === 1 ? 'μάθημα' : 'μαθήματα'}`;
-    const all = bal > x.a + 0.5 ? `<button class="btn sm green" data-pall="${i}" style="width:auto">✓ Όλο ${eur(bal)}</button>` : '';
     const dl = debtLessons(x.st.id).ls;
     const det = dl.length ? `<details class="small" style="margin:2px 0 6px" ${dl.length <= 4 ? 'open' : ''}><summary class="muted" style="cursor:pointer">${dl.length} ${dl.length === 1 ? 'μάθημα' : 'μαθήματα'} απλήρωτα · ${eur(bal)}</summary>
       ${dl.map((l, j) => { const over = j === 0 ? dl.reduce((a, q) => a + q.v, 0) - bal : 0; const u = l.v - (over > 0.004 ? over : 0);
         return `<div class="row" style="padding:2px 0 2px 8px;border-bottom:1px solid var(--line)"><span class="grow">${dShort(l.d)}${tm(l) ? ' · ' + tm(l) : ''} · ${hoursTxt(l.h)}</span><span>${eur(u)}${Math.abs(u - l.v) > 0.004 ? ` <span class="muted">(από ${eur(l.v)})</span>` : ''}</span></div>`; }).join('')}</details>` : '';
     return `<div class="item" style="display:block"><div class="row"><b class="grow click" data-gostu="${esc(x.st.id)}" style="text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px">${nm} ›</b><span class="small muted">${when}</span></div>
-      <div class="small" style="margin:4px 0 6px">${x.mode === 'lesson' ? 'Πλήρωσε το μάθημα;' : `Πλήρωσε τα μαθήματα του ${MONTHS_GEN[Number(x.m.slice(5)) - 1]};`}${x.full && x.full - x.a > 0.005 ? ` <span class="muted">(υπόλοιπο από ${eur(x.full)} — έχει δώσει ήδη ${eur(x.full - x.a)})</span>` : ''}${bal > x.a + 0.5 ? ` <span class="muted">(χρωστάει συνολικά ${eur(bal)})</span>` : ''}</div>
-      ${det}<div style="margin:0 0 6px">${cashSvg(x.a, 22)}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm green" data-pyes="${i}" style="width:auto">✓ Ναι, ${eur(x.a)}</button>${all}
+      <div class="small" style="margin:4px 0 6px">${pt ? 'Πλήρωσε τα μαθήματα;' : x.mode === 'lesson' ? (x.parts?.[0]?.n > 1 ? 'Πλήρωσε τα μαθήματα;' : 'Πλήρωσε το μάθημα;') : `Πλήρωσε τα μαθήματα του ${MONTHS_GEN[Number(x.m.slice(5)) - 1]};`}${pt ? ` <span class="muted">${pt}</span>` : x.full && x.full - x.a > 0.005 ? ` <span class="muted">(υπόλοιπο από ${eur(x.full)} — έχει δώσει ήδη ${eur(x.full - x.a)})</span>` : ''}</div>
+      ${det}<div style="margin:0 0 6px">${cashSvg(x.a, 22)}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm green" data-pyes="${i}" style="width:auto">✓ Ναι, ${eur(x.a)}</button>
         <button class="btn sm" data-pother="${i}" style="width:auto">Άλλο ποσό</button><button class="btn sm ghost" data-plater="${i}" style="width:auto">Όχι ακόμα</button>
         ${x.mode === 'lesson' ? `<button class="btn sm ghost" data-pnot="${i}" style="width:auto">Δεν έγινε</button>` : ''}</div></div>`;
   };
   return `<div class="card" style="padding-bottom:6px"><div class="mid">💶 Πλήρωσε; <span class="small muted">(${list.length})</span></div><div class="list" style="margin-top:8px">${list.slice(0, 6).map(row).join('')}</div>
     ${list.length > 6 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 6}…</div>` : ''}</div>${setup}`;
 }
-const cAck = (x, ans, a = null) => store.put(L.LSP, `la:${x.k}`, { type: 'lack', k: x.k, ans, a, at: today() });
+/** η απάντηση κλείνει όλες τις ερωτήσεις του μαθητή που μαζεύτηκαν σε αυτό το «πλήρωσε;» (one = μόνο αυτό το μάθημα, π.χ. «Δεν έγινε») */
+const cAck = async (x, ans, a = null, one = false) => { for (const k of (one ? [x.k] : x.ks || [x.k])) await store.put(L.LSP, `la:${k}`, { type: 'lack', k, ans, a: k === x.k ? a : null, at: today() }); };
 /** «Ναι» στο «Πλήρωσε;»: έσοδο «Ιδιαίτερα» + απάντηση (και από την ειδοποίηση του κινητού) */
 export async function confirmPay(ui, x, a, d = today()) {
   const st = x.st; const m = x.mode === 'month' ? x.m : null;
   await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Άλκης', for: '', a, d, desc: st.full || st.name, stu: st.id,
-    note: m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
+    note: x.parts && x.parts.length > 1 && a >= x.a - 0.005 ? x.parts.filter((p) => p.m).map((p) => MONTHS[Number(p.m.slice(5)) - 1]).reverse().join(' + ') : m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
   await cAck(x, 'paid', a);
   cashPop(a);
   ui.toast(`+${eur(a)} από ${L.label(st)} — μπήκε στα έσοδα ✓`, 3500);
@@ -499,13 +499,9 @@ export function bindConfirm(root, ui) {
   const ack = cAck; const pay = (x, a, d = t) => confirmPay(ui, x, a, d);
   const get = (b, k) => list[Number(b.dataset[k])];
   root.querySelectorAll('[data-pyes]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pyes'); if (x) pay(x, x.a, x.mode === 'lesson' ? x.d : t); }));
-  root.querySelectorAll('[data-pall]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'pall'); if (!x) return;
-    const bal = L.balance(x.st.id); await pay(x, Math.round(bal * 100) / 100, t);
-    for (const y of L.toConfirm().filter((y) => y.st.id === x.st.id)) await ack(y, 'paid', 0);     // όλο το χρέος → και τα υπόλοιπα «πλήρωσε;» του κλείνουν
-  }));
   root.querySelectorAll('[data-plater]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'plater'); if (!x) return; await ack(x, 'later'); ui.toast(`${L.label(x.st)}: μένει στα «Μου χρωστάνε»`); }));
   root.querySelectorAll('[data-pnot]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'pnot'); if (!x) return;
-    await store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null }); await ack(x, 'no'); ui.toast('Σημειώθηκε ότι δεν έγινε'); }));
+    await store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null }); await ack(x, 'no', null, true); ui.toast('Σημειώθηκε ότι δεν έγινε'); }));
   root.querySelectorAll('[data-pother]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pother'); if (x) confirmOther(ui, x); }));
   root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const [id, v] = b.dataset.pmode.split('|');
     const st = L.student(id); await store.put(L.LSP, id, { pay: v, paySince: t }); ui.toast(`${st ? L.label(st) : ''}: ${(L.PAYMODES.find((m) => m[0] === v) || [0, ''])[1]} ✓`); }));
@@ -530,13 +526,8 @@ function whenTxt(d) {
   return `${dobj(d).getDay() === 6 || dobj(d).getDay() === 0 ? 'το' : 'την'} ${w} ${dShort(d).replace(/^\D+\s*/, '')}`;
 }
 const tm = (l) => { const m = String(l?.time || '').match(/(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
-/** ποια μαθήματα καλύπτει το χρέος: από το πιο πρόσφατο προς τα πίσω, ώσπου να βγει το ποσό */
-export function debtLessons(stu) {
-  const bal = L.balance(stu); if (bal <= 0.005) return { bal: 0, ls: [] };
-  const done = L.lessons({ stu, to: today() }).filter((l) => L.started(l)).reverse(); const ls = []; let s = 0;
-  for (const l of done) { if (s >= bal - 0.005) break; ls.unshift(l); s += l.v; }
-  return { bal, ls };
-}
+/** ποια μαθήματα καλύπτει το χρέος (στο lessons.js) */
+export const debtLessons = (stu) => L.debtLessons(stu);
 export const MSG_KINDS = [['remind', '⏰ Υπενθύμιση μαθήματος'], ['change', '🔁 Αλλαγή μαθήματος'], ['debt', '💶 Πόσα χρωστάει'], ['cancel', '✖ Δεν θα γίνει μάθημα'], ['free', '✏️ Ελεύθερο']];
 export function msgText(kind, st, to, opt = {}) {
   const kid = to === 'kid'; const hi = `${hello()}${kid ? ` ${voc(st)}` : ''}!`;
