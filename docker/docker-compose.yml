@@ -1,0 +1,16 @@
+services:
+  splinefy:
+    build: .
+    image: splinefy:latest
+    container_name: splinefy
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8080:8080"   # μόνο τοπικά· έξω βγαίνει μέσω tailscale serve
+    environment:
+      BRANCH: main
+      INTERVAL: "120"            # κάθε πόσα δευτερόλεπτα κοιτάει για νέα έκδοση
+    volumes:
+      - splinefy-data:/srv/splinefy
+volumes:
+  splinefy-data:
