@@ -13,8 +13,12 @@ async function pkce() {
   const c = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   return { v, c };
 }
+/** no internet (or Microsoft unreachable): the page stays where it is, with the saved data */
+export const offline = () => navigator.onLine === false;
+const netErr = () => Object.assign(new Error('Δεν υπάρχει σύνδεση στο ίντερνετ.'), { code: 'offline' });
 export async function signIn(silent = false) {
   if (!CONFIG.clientId) throw new Error('Λείπει το Application ID (config.js).');
+  if (offline()) throw netErr();        // αλλιώς ο browser πάει στη σελίδα της Microsoft και δείχνει «η ιστοσελίδα δεν είναι διαθέσιμη»
   const { v, c } = await pkce(); const st = Math.random().toString(36).slice(2);
   sessionStorage.setItem('pkce', JSON.stringify({ v, st, back: location.hash }));
   const q = new URLSearchParams({ client_id: CONFIG.clientId, response_type: 'code', redirect_uri: redirect(), scope: SCOPES,
@@ -46,8 +50,13 @@ async function accessToken() {
   let tok = await store.kv.get('token');
   if (!tok) throw Object.assign(new Error('Δεν έχεις συνδεθεί στο OneDrive.'), { code: 'signin' });
   if (Date.now() < tok.exp) return tok.access;
+  if (offline()) throw netErr();
   try { tok = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tok.refresh }); return tok.access; }
-  catch (e) { throw Object.assign(new Error('Η σύνδεση έληξε.'), { code: 'signin' }); }
+  catch (e) {
+    // μόνο αν απάντησε η Microsoft ότι η σύνδεση έληξε· χωρίς ίντερνετ (καμία απάντηση) δεν είναι λήξη, απλώς περιμένουμε
+    if (!e.code) throw netErr();
+    throw Object.assign(new Error('Η σύνδεση έληξε.'), { code: 'signin' });
+  }
 }
 export const signedIn = async () => !!(await store.kv.get('token'));
 export async function signOut() { await store.kv.set('token', null); }
@@ -139,6 +148,7 @@ export async function syncAll(onStatus = () => {}) {
   if (running) return running;
   running = (async () => {
     const P = provider(); const res = { up: 0, down: 0, errors: [] }; let dirty = false;
+    if (!CONFIG.devServer && offline()) { res.offline = true; onStatus(''); return res; }   // χωρίς ίντερνετ: τίποτα, οι αλλαγές σου περιμένουν εδώ
     for (const sp of store.visibleSpaces()) {
       try {
         onStatus(`Συγχρονισμός: ${sp.name}…`);
@@ -171,10 +181,13 @@ export async function syncAll(onStatus = () => {}) {
         if (got.length) { await store.applyRemote(sp.id, got, true); res.down += got.length; dirty = true; }
         await store.kv.set(`seen:${sp.id}`, [...seen]);
         try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
-      } catch (e) { res.errors.push(`${sp.name}: ${e.message}`); if (e.code === 'signin') { res.signin = true; break; } }
+      } catch (e) {
+        if (e.code === 'offline' || (e.name === 'TypeError' && /fetch|network|load failed/i.test(e.message)) || e.name === 'TimeoutError' || e.name === 'AbortError') { res.offline = true; break; }   // το δίκτυο έπεσε στη μέση: ξανά όταν επανέλθει
+        res.errors.push(`${sp.name}: ${e.message}`); if (e.code === 'signin') { res.signin = true; break; }
+      }
     }
     if (dirty) store.flush();               // μία ανανέωση στο τέλος, για όλους τους χώρους μαζί
-    await store.kv.set('lastSync', Date.now());
+    if (!res.offline) await store.kv.set('lastSync', Date.now());
     onStatus(''); return res;
   })();
   try { return await running; } finally { running = null; }

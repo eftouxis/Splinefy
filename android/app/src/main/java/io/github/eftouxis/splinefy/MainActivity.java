@@ -15,6 +15,7 @@ import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -66,7 +67,12 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override
-            public void onPageFinished(WebView v, String url) { applyHash(); }
+            public void onPageFinished(WebView v, String url) { if (url != null && url.startsWith("http")) applyHash(); }
+            /** no internet: our own page instead of Android's «Η ιστοσελίδα δεν είναι διαθέσιμη» */
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                if (req.isForMainFrame()) showOffline();
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -166,6 +172,21 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("(function(h){if(location.hash!==h)location.hash=h;})(" + org.json.JSONObject.quote(h) + ")", null);
     }
     String takeHash() { String h = pendingHash; pendingHash = null; return h == null ? "" : h; }
+
+    /** «Δεν υπάρχει σύνδεση» + «Ξανά» (back to the app, which opens from its saved files); goes back by itself when the internet returns */
+    void showOffline() {
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        String bg = night ? "#10161C" : "#F4F6F8", fg = night ? "#E6EDF3" : "#1F2A33", mu = night ? "#9AA8B4" : "#6B7A86";
+        String html = "<!DOCTYPE html><html lang=el><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                + "<style>body{margin:0;font-family:sans-serif;background:" + bg + ";color:" + fg + ";text-align:center}"
+                + "div{margin-top:28vh;padding:0 28px}h1{font-size:22px;margin:14px 0 8px}p{color:" + mu + ";font-size:15px;line-height:1.45}"
+                + "a{display:inline-block;margin-top:18px;padding:13px 34px;border-radius:12px;background:#1f3a4d;color:#fff;font-size:17px;font-weight:700;text-decoration:none}</style></head>"
+                + "<body><div><div style='font-size:54px;margin:0;padding:0'>📴</div><h1>Δεν υπάρχει σύνδεση</h1>"
+                + "<p>Έλεγξε το Wi-Fi ή τα δεδομένα κινητής. Τα στοιχεία σου είναι αποθηκευμένα στο κινητό· με «Ξανά» ανοίγει η εφαρμογή με τα τελευταία συγχρονισμένα.</p>"
+                + "<a href='" + SITE + "'>Ξανά</a></div>"
+                + "<script>addEventListener('online',function(){location.href='" + SITE + "'})</script></body></html>";
+        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+    }
 
     void openExternal(Uri u) {
         try {

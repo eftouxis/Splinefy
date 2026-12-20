@@ -159,12 +159,18 @@ async function syncNow(manual = false) {
   const idle = () => { syncState.busy = false; syncState.msg = ''; refreshSyncBadge(); };
   try {
     const r = await sync.syncAll((m) => { syncState.msg = m; refreshSyncBadge(); });
+    syncState.offline = !!r.offline;
+    if (r.offline) {         // χωρίς ίντερνετ: η εφαρμογή δουλεύει κανονικά με τα αποθηκευμένα· συγχρονίζει μόνη της μόλις επανέλθει
+      if (manual) ui.toast('Δεν υπάρχει σύνδεση· θα συγχρονιστεί μόλις επανέλθει το ίντερνετ', 3500);
+      if (!syncState.fresh) native.update();             // ειδοποιήσεις / widgets από τα αποθηκευμένα
+      idle(); return;
+    }
     syncState.last = Date.now(); syncState.err = r.errors.join(' · '); syncState.signin = !!r.signin;
-    if (r.signin) {
+    if (r.signin && !sync.offline()) {
       // Microsoft lets a web app keep a sign-in for 24 hours only; renew it by itself (the Microsoft account is remembered, so usually no password)
-      if (manual) { idle(); sync.signIn(false); return; }
+      if (manual) { idle(); sync.signIn(false).catch((e) => ui.toast(e.message)); return; }
       const last = Number((await store.kv.get('silentAt')) || 0); const busy = /#\/(add|edit)/.test(location.hash) || document.querySelector('.sheet-bg');
-      if (!busy && Date.now() - last > 30 * 60000) { await store.kv.set('silentAt', Date.now()); idle(); sync.signIn(true); return; }
+      if (!busy && Date.now() - last > 30 * 60000) { await store.kv.set('silentAt', Date.now()); idle(); sync.signIn(true).catch(() => {}); return; }
     }
     if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
   } catch (e) { syncState.err = e.message; }
@@ -183,6 +189,7 @@ export function syncBadge() {
   const s = syncState;
   if (s.busy && Date.now() - (s.since || 0) > 12000) return `<button class="sync sync-alert" data-syncbadge><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> ${s.msg ? String(s.msg).replace(/[<>&"]/g, '') : 'συγχρονισμός…'}</button>`;
   // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
+  if (!s.busy && s.offline) return `<button class="sync sync-alert" data-syncbadge data-syncnow>📴 χωρίς ίντερνετ · δείχνει τα αποθηκευμένα</button>`;
   if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge data-syncnow>🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
   if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge data-syncnow title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;
   return '<span data-syncbadge hidden></span>';
@@ -283,6 +290,8 @@ async function start() {
   syncNow(false);
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); else refreshSyncBadge(); }, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(false); });
+  window.addEventListener('online', () => scheduleSync(1500));                                 // ξανά ίντερνετ: συγχρονισμός
+  window.addEventListener('offline', () => { syncState.offline = true; refreshSyncBadge(); });
   if ('serviceWorker' in navigator && !CONFIG.devServer && location.protocol === 'https:') {
     // η εφαρμογή ανοίγει από τα αποθηκευμένα αρχεία (sw.js)· νέα έκδοση κατεβαίνει στο παρασκήνιο και μπαίνει όταν φύγεις
     // από την εφαρμογή ή όταν γυρίσεις σε αυτήν (όχι μέσα σε φόρμα / ανοιχτό φύλλο)

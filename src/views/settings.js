@@ -162,7 +162,7 @@ export default {
       ui.toast('Αποθηκεύτηκε ✓');
     });
     root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', async () => { await store.setUser(b.dataset.user); ui.render(); }));
-    root.querySelector('[data-signin]')?.addEventListener('click', () => sync.signIn());
+    root.querySelector('[data-signin]')?.addEventListener('click', () => sync.signIn().catch((e) => ui.toast(e.message, 4000)));
     root.querySelector('[data-signout]')?.addEventListener('click', async () => { await sync.signOut(); signed = false; ui.render(); });
     root.querySelector('[data-syncnow]')?.addEventListener('click', () => ui.syncNow(true));
     root.querySelector('[data-savefolders]')?.addEventListener('click', async () => {
