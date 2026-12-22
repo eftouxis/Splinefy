@@ -235,7 +235,7 @@ function carCard() {
       <span class="row" style="gap:4px;flex:none">${btn('odo', x.c.id, '+ km', 'Νέα km κοντέρ')}</span></div>`).join('')}</div>`;
 }
 function peopleCard() {
-  const ps = PP.people().map((p) => ({ p, b: PP.balance(p.id) })).filter((x) => Math.abs(x.b) > 0.005);
+  const ps = PP.people().map((p) => ({ p, b: PP.total(p.id) })).filter((x) => Math.abs(x.b) > 0.005);
   return `<div class="card row" data-go="#/people" style="cursor:pointer"><div class="dot">🤝</div><div class="grow">
     <div class="small muted">Χρωστούμενα με άλλους</div>
     ${ps.length ? `<div class="small">${ps.map((x) => `<span data-nav="#/people/${esc(x.p.id)}">${esc(x.p.name)} <b class="${x.b > 0 ? 'pos' : 'neg'}">${x.b > 0 ? 'μου χρωστάει ' : 'χρωστάω '}${eur(Math.abs(x.b))}</b></span>`).join('<br>')}</div>` : '<div class="small muted">Όλα εντάξει — πάτα για αδερφή, μαμά, φίλους…</div>'}

@@ -43,7 +43,7 @@ function planSheet(ui, p) {
 const balTxt = (b) => (Math.abs(b) < 0.005 ? 'εντάξει' : b > 0 ? `μου χρωστάει ${eur(b)}` : `του/της χρωστάω ${eur(-b)}`);
 const listView = {
   html() {
-    const ps = P.people().map((p) => ({ p, b: P.balance(p.id) }));
+    const ps = P.people().map((p) => ({ p, b: P.total(p.id) }));
     const owed = ps.reduce((s, x) => s + (x.b > 0.005 ? x.b : 0), 0), owe = ps.reduce((s, x) => s + (x.b < -0.005 ? -x.b : 0), 0);
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new>+ Άτομο</button></div>
     <div class="grid2"><div class="card kpi"><div class="label">Μου χρωστάνε</div><div class="mid pos">${eur(owed)}</div></div>
@@ -64,15 +64,15 @@ const detail = {
   html([id]) {
     const p = P.person(id); if (!p) return '<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Δεν βρέθηκε</h1></div>';
     const es = P.entries(id); const b = es.reduce((s, e) => s + e.a, 0);
+    const cf = P.cardFuture(id); const tb = b - cf.a;   // μαζί με τις δόσεις που έρχονται
     // running balance (oldest → newest) and totals of debts / money given back
     let run = 0; es.slice().reverse().forEach((e) => { run += e.a; e.bal = run; });
     const isPay = (e) => e.m && (e.m.k === 'got' || e.m.k === 'gave' || e.m.k === 'set');
     const debtsSum = es.filter((e) => !isPay(e)).reduce((s, e) => s + Math.abs(e.a), 0), paysSum = es.filter(isPay).reduce((s, e) => s + Math.abs(e.a), 0);
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${esc(p.name)}</h1><button class="btn sm" data-edit>Επεξεργασία</button></div>
-    <div class="card kpi"><div class="label">${Math.abs(b) < 0.005 ? 'Είστε εντάξει' : b > 0 ? 'Σου χρωστάει' : `${g(p, 1)} χρωστάς`}</div><div class="big ${b > 0.005 ? 'pos' : b < -0.005 ? 'neg' : ''}">${eur(Math.abs(b))}</div></div>
+    <div class="card kpi"><div class="label">${Math.abs(tb) < 0.005 ? 'Είστε εντάξει' : tb > 0 ? 'Σου χρωστάει' : `${g(p, 1)} χρωστάς`}</div><div class="big ${tb > 0.005 ? 'pos' : tb < -0.005 ? 'neg' : ''}">${eur(Math.abs(tb))}</div>${cf.n ? `<div class="small muted">μαζί με ${eur(cf.a)} σε ${cf.n} δόσεις που δεν έχουν χρεωθεί ακόμα (ως ${dFull(cf.last)}) · χρεωμένα ως σήμερα ${eur(Math.abs(b))}</div>` : ''}</div>
     ${es.length > 1 && !p.bill ? `<div class="grid2"><div class="card kpi"><div class="label">📝 Χρέη συνολικά</div><div class="mid">${eur(debtsSum)}</div><div class="small muted">${es.filter((e) => !isPay(e)).length} καταχωρίσεις</div></div>
       <div class="card kpi"><div class="label">💶 Επιστράφηκαν</div><div class="mid">${eur(paysSum)}</div><div class="small muted">${es.filter(isPay).length} πληρωμές</div></div></div>` : ''}
-    ${(() => { const cf = P.cardFuture(id); if (!cf.n) return ''; return `<div class="card small">💳 Έρχονται ακόμα <b>${eur(cf.a)}</b> σε ${cf.n} δόσεις (ως ${dFull(cf.last)})<br>Συνολικά μαζί με αυτές: <b>${eur(cf.a - b)}</b></div>`; })()}
     ${planHtml(p)}
     <div class="small muted" style="margin:2px 4px 6px">💶 Δόθηκαν λεφτά (ξεχρεώνει):</div>
     <div class="grid2 quick" style="margin-bottom:10px"><button class="btn green" data-k="got">${g(p)} μου έδωσε</button><button class="btn" data-k="gave">${g(p, 1)} έδωσα</button></div>

@@ -14,7 +14,7 @@ export default {
   live: true,
   html() {
     const d = debt(movements()); const owe = d.aMinusShare; const me = state.user;
-    const ps = P.people().map((p) => ({ p, b: P.balance(p.id) }));
+    const ps = P.people().map((p) => ({ p, b: P.total(p.id) }));
     const R = PL.room(); const gs = PL.goals();
     const od = me === 'Α' ? (O.officeDebts().find((x) => x.who === me) || { spent: 0, paid: 0, owed: 0 }) : null;
     const ods = me === 'Β' ? O.officeDebts().filter((x) => x.spent > 0.004) : [];

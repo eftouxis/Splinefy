@@ -45,6 +45,8 @@ export function entries(pid) {
 }
 const fmtShare = (o, r) => (o.a != null ? `μερίδιο ${String(Math.round(o.a * 100) / 100).replace('.', ',')} €` : o.f === 0.5 ? 'μισό' : `${Math.round(o.f * 100)}%`);
 export const balance = (pid) => entries(pid).reduce((s, e) => s + e.a, 0);
+/** υπόλοιπο μαζί με τις δόσεις της κάρτας του/της που δεν έχουν χρεωθεί ακόμα (όλο το χρέος) */
+export const total = (pid) => Math.round((balance(pid) - cardFuture(pid).a) * 100) / 100;
 /** people who owe us money that can pay an expense («πιστωτικό»), with what is available (not counting the movement being edited) */
 export function credits(exceptTx = null, keep = null) {
   return people().map((p) => ({ id: p.id, name: p.name, avail: Math.round(entries(p.id).filter((e) => !(exceptTx && e.tx?.id === exceptTx)).reduce((s, e) => s + e.a, 0) * 100) / 100 }))
