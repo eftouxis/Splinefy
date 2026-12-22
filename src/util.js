@@ -31,13 +31,35 @@ const GRL = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ:
 export const latin = (s) => norm(s).replace(/ου/g, 'u').replace(/[α-ω]/g, (c) => GRL[c] || c)
   .replace(/th/g, '8').replace(/ps/g, '4').replace(/ch/g, 'x').replace(/ks/g, 'x').replace(/ou/g, 'u').replace(/b/g, 'v').replace(/w/g, 'o').replace(/[yh]/g, 'i').replace(/[cq]/g, 'k');
 export const round2 = (x) => Math.round((x || 0) * 100) / 100;
+/** πράξεις με + - * / και παρενθέσεις («12,5+3*2»)· NaN αν δεν βγαίνει. Δεν εκτελεί ποτέ το κείμενο ως κώδικα */
+function calc(s) {
+  let i = 0;
+  const atom = () => {
+    if (s[i] === '-' || s[i] === '+') { const m = s[i++] === '-' ? -1 : 1; return s[i] === s[i - 1] ? NaN : m * atom(); }
+    if (s[i] === '(') { i++; const v = sum(); return s[i++] === ')' ? v : NaN; }
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i, i + 40)); if (!m) return NaN; i += m[0].length; return Number(m[0]);
+  };
+  const mul = () => { let v = atom(); while (s[i] === '*' || s[i] === '/') v = s[i++] === '*' ? v * atom() : v / atom(); return v; };
+  const sum = () => { let v = mul(); while (s[i] === '+' || s[i] === '-') { const o = s[i++]; if (s[i] === o) return NaN; v = o === '+' ? v + mul() : v - mul(); } return v; };
+  if (s.length > 200) return NaN;
+  const v = sum(); return i === s.length ? v : NaN;
+}
 export function parseAmount(v) {
   if (v == null) return null;
   let s = String(v).trim().replace(/\s/g, '').replace(/€/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[+\-*/]+$/, '');
   if (!s) return null;
-  if (/^[\d.,+\-*/()]+$/.test(s)) {
-    s = s.replace(/,/g, '.').replace(/(^|[^\d.])0+(?=\d)/g, '$1');   // «1:00» → 1+00/60: τα 00 δεν είναι σωστός αριθμός σε strict mode
-    try { const r = Function(`"use strict";return (${s})`)(); if (isFinite(r)) return round2(r); } catch (e) { /* ignore */ }
-  }
+  if (/^[\d.,+\-*/()]+$/.test(s)) { const r = calc(s.replace(/,/g, '.')); if (isFinite(r)) return round2(r); }
   return null;
 }
+
+/** έγγραφο από το OneDrive: ανοίγει μόνο ως PDF ή εικόνα. Οτιδήποτε άλλο (π.χ. .html, .svg) μόνο κατεβαίνει, γιατί μια σελίδα θα άνοιγε «μέσα» στην εφαρμογή με πρόσβαση στα δεδομένα της */
+const DOCT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif', bmp: 'image/bmp' };
+export function docBlob(b, name = '', mime = '') {
+  const ok = Object.values(DOCT), clean = (t) => String(t || '').split(';')[0].trim().toLowerCase(), t = clean(b.type), ext = DOCT[(String(name).match(/\.(\w+)$/) || [])[1]?.toLowerCase()];
+  const named = /\.\w+$/.test(name) && !ext;      // άγνωστη κατάληξη: ούτε με το είδος που δηλώνει η εγγραφή
+  return new Blob([b], { type: ok.includes(t) ? t : !named && (!t || t === 'application/octet-stream') ? ext || (ok.includes(clean(mime)) ? clean(mime) : 'application/pdf') : 'application/octet-stream' });
+}
+/** σύνδεσμος που ΚΑΝΕΙ κάτι (κουμπί ειδοποίησης «✓ Ναι», «✕ Όχι») έχει στο τέλος τον κωδικό αυτής της συσκευής. Χωρίς αυτόν (σύνδεσμος από μήνυμα, άλλη σελίδα ή άλλη εφαρμογή) ρωτάει πρώτα */
+const linkTok = () => { try { let t = localStorage.getItem('linkTok'); if (!t) { t = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('linkTok', t); } return t; } catch (_) { return ''; } };
+export const signLink = (h) => (linkTok() ? `${h}~${linkTok()}` : h);
+export const readLink = (s) => { const i = s.lastIndexOf('~'), t = i < 0 ? '' : s.slice(i + 1); return { k: i < 0 ? s : s.slice(0, i), ok: !!t && t === linkTok() }; };

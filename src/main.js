@@ -2,6 +2,7 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { CONFIG } from './config.js';
 import * as native from './native.js';
+import { esc } from './util.js';
 import home from './views/home.js';
 import form from './views/form.js';
 import list from './views/list.js';
@@ -117,10 +118,11 @@ function navHtml(active) {
     ${a('#/', 'home', 'Αρχική', 'home', 'plus')}${les ? a('#/lessons', 'book', 'Μαθήματα', 'lessons') : ''}${off ? a('#/office', 'brief', 'Γραφείο', 'office') : ''}${a('#/apps', 'apps', 'Εφαρμογές', 'apps')}${a('#/settings', 'gear', 'Ρυθμίσεις', 'settings')}</div>`;
 }
 
+const unhex = (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } };      // χαλασμένος σύνδεσμος (%E0…): δεν ρίχνει την εφαρμογή
 export function render() {
   const h = location.hash || '#/';
   let view = home, params = [], key = 'home';
-  for (const [re, v, k] of ROUTES) { const m = h.match(re); if (m) { view = v; params = m.slice(1).filter((x) => x !== undefined).map(decodeURIComponent); key = k; break; } }
+  for (const [re, v, k] of ROUTES) { const m = h.match(re); if (m) { view = v; params = m.slice(1).filter((x) => x !== undefined).map(unhex); key = k; break; } }
   if (!store.state.user) { view = welcome; key = 'welcome'; }
   current = view;
   app.innerHTML = view.html(params, ui);
@@ -191,7 +193,7 @@ export function syncBadge() {
   // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
   if (!s.busy && s.offline) return `<button class="sync sync-alert" data-syncbadge data-syncnow>📴 χωρίς ίντερνετ · δείχνει τα αποθηκευμένα</button>`;
   if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge data-syncnow>🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
-  if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge data-syncnow title="${s.err.replace(/"/g, '')}">⚠ όχι συγχρονισμένο · πάτα</button>`;
+  if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge data-syncnow title="${esc(s.err)}">⚠ όχι συγχρονισμένο · πάτα</button>`;
   return '<span data-syncbadge hidden></span>';
 }
 window.__sync = () => syncNow(true);

@@ -8,7 +8,9 @@ import { dShort, dFull, addDays } from './util.js';
 
 // the setting lives in my own (private) space: each of us can have their own script and email
 const mine = () => store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || null;
-export const pref = () => (mine() ? store.records('pref', [mine()]).find((r) => r.id === 'remind') : null) || {};
+// το κλειδί του script πάει ΜΟΝΟ στη Google: άλλη διεύθυνση (από αρχείο ή άλλη συσκευή) δεν ισχύει
+export const URLOK = /^https:\/\/script\.google(usercontent)?\.com\/[^?#\s]+\/exec$/;
+export const pref = () => { const p = (mine() ? store.records('pref', [mine()]).find((r) => r.id === 'remind') : null) || {}; return p.url && !URLOK.test(p.url) ? { ...p, url: null } : p; };
 export const setPref = (fields) => store.put(mine(), 'remind', { type: 'pref', ...fields });
 export const available = () => !!mine();
 
@@ -61,4 +63,4 @@ export function push(force = false) {
     } catch (_) { /* offline: next time */ }
   }, force ? 0 : 3000);
 }
-export async function test(url) { await post(url, { test: 1, items: forScript() }); try { localStorage.setItem('remindSig', JSON.stringify([url, forScript()])); } catch (_) { /* */ } }
+export async function test(url) { if (!URLOK.test(url)) throw new Error('λάθος διεύθυνση'); await post(url, { test: 1, items: forScript() }); try { localStorage.setItem('remindSig', JSON.stringify([url, forScript()])); } catch (_) { /* */ } }

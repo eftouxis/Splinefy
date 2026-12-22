@@ -3,7 +3,7 @@
 // Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία <όνομα>».
 import * as store from './store.js';
 import { provider } from './sync.js';
-import { parseISO, today, addMonths } from './util.js';
+import { parseISO, today, addMonths, docBlob } from './util.js';
 import * as C from './chores.js';
 
 export const SP = 'shared';
@@ -100,7 +100,7 @@ export async function fileOf(doc) {
   if (!doc.file) return null;
   if (cache.has(doc.file)) return cache.get(doc.file);
   const { P, f } = await dir(); const b = await P.getBin(f, doc.file);
-  if (b) cache.set(doc.file, b.type ? b : new Blob([b], { type: doc.mime || 'application/pdf' }));
+  if (b) cache.set(doc.file, docBlob(b, doc.file, doc.mime));
   return cache.get(doc.file) || null;
 }
 export async function upload(file, d, title, keep = null) {

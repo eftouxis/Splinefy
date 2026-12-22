@@ -2,6 +2,28 @@
 // Αιτίες: αρχείο που δεν κατέβηκε (αδύναμο Wi-Fi μόλις ξυπνάει το τάμπλετ) ή μισή ενημέρωση (καινούργια και παλιά αρχεία μαζί).
 // Λύση: σβήνει τα αποθηκευμένα αρχεία της εφαρμογής (όχι τα δεδομένα σου) και ξαναφορτώνει — μία φορά μόνη της, μετά με κουμπί.
 (function () {
+  // Κανείς δεν βάζει την εφαρμογή μέσα σε δική του σελίδα (αόρατα κουμπιά πάνω από τα δικά σου)
+  if (window.top !== window.self) { document.documentElement.style.display = 'none'; return; }
+  // Φίλτρο (Trusted Types): ό,τι μπαίνει ως HTML στη σελίδα περνάει από εδώ. Το κείμενο γίνεται ήδη ασφαλές εκεί που γράφεται (esc)·
+  // αν κάπου ξεφύγει, εδώ κόβονται όσα μπορούν να κάνουν ζημιά. Κώδικας μόνο από τα αρχεία της εφαρμογής και τη σύνδεση Google.
+  if (window.trustedTypes && trustedTypes.createPolicy) {
+    var raw = trustedTypes.createPolicy('splinefy-raw', { createHTML: function (s) { return s; } });
+    var SUS = /<\s*\/?\s*(script|iframe|frame|object|embed|base|meta|link|form|portal|animate|set|foreignobject|math)\b|[\s"'\/]on\w+\s*=|javascript:|srcdoc|formaction/i;
+    var clean = function (s) {
+      var t = document.createElement('template'); t.innerHTML = raw.createHTML(s);
+      t.content.querySelectorAll('script,iframe,frame,object,embed,base,meta,link,form,portal,animate,set,foreignObject,math').forEach(function (e) { e.remove(); });
+      t.content.querySelectorAll('*').forEach(function (e) {
+        Array.prototype.slice.call(e.attributes).forEach(function (a) {
+          if (/^on|^srcdoc$|^formaction$/i.test(a.name) || (/^(href|src|xlink:href|action)$/i.test(a.name) && /^[\s\x00-\x1f]*(j\s*a\s*v\s*a|vb)script:/i.test(a.value))) e.removeAttribute(a.name);
+        });
+      });
+      return t.innerHTML;
+    };
+    trustedTypes.createPolicy('default', {
+      createHTML: function (s, type, sink) { return !/srcdoc|parseFromString/.test(sink || '') && SUS.test(s) ? clean(s) : s; },
+      createScriptURL: function (u) { var x = new URL(u, location.href); return x.origin === location.origin || x.href.indexOf('https://accounts.google.com/gsi/') === 0 ? u : null; },
+    });
+  }
   var KEY = 'bootFixAt', failed = false, shown = false;
   var up = function () { return !!window.__splinefyUp; };
   function fixed() { try { return Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 60000; } catch (_) { return false; } }

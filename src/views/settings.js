@@ -9,12 +9,21 @@ import { VERSION, LOG } from './changelog.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
 import * as RM from '../remind.js';
-import { isApp } from '../native.js';
+import { isApp, clearPhone } from '../native.js';
+import * as idb from '../idb.js';
 import { hasLessons } from '../lessons.js';
 import { sheet, gcalRun } from './lessons/ui.js';
 let bkInfo = null;
 
 let signed = null;
+
+/** χαμένη / δανεική συσκευή: φεύγουν στοιχεία, κλειδιά, αντίγραφα, ειδοποιήσεις και widget· στο OneDrive δεν αλλάζει τίποτα */
+async function wipeDevice() {
+  await sync.signOut(); clearPhone(); await idb.wipe();
+  try { localStorage.clear(); sessionStorage.clear(); } catch (_) { /* */ }
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (_) { /* */ }
+  location.replace(location.pathname);
+}
 
 // Excel με επιλογή: τι, από–έως, λέξη
 function exportSheet(ui) {
@@ -75,6 +84,7 @@ export default {
         `<div class="row"><div class="grow">${signed ? '✓ Συνδεδεμένο με λογαριασμό Microsoft' : 'Δεν έχεις συνδεθεί'}</div>
           ${signed ? `<button class="btn sm" data-signout>Αποσύνδεση</button>` : `<button class="btn sm primary" data-signin>Σύνδεση</button>`}</div>`}
       <div class="row" style="margin-top:10px"><div class="grow small muted">${esc(syncLine())}</div><button class="btn sm" data-syncnow>Συγχρονισμός τώρα</button></div>
+      <button class="btn sm ghost" data-wipe style="width:auto;margin-top:8px;color:var(--red)">Διαγραφή όλων από αυτή τη συσκευή</button>
     </div>
     <h2>Χώροι (φάκελοι στο OneDrive)</h2>
     <div class="card">
@@ -142,7 +152,7 @@ export default {
     });
     root.querySelector('[data-rmsave]')?.addEventListener('click', async () => {
       const url = root.querySelector('[name=rmurl]').value.trim();
-      if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) { ui.toast('Η διεύθυνση πρέπει να είναι του script και να τελειώνει σε /exec', 5000); return; }
+      if (!RM.URLOK.test(url)) { ui.toast('Η διεύθυνση πρέπει να είναι του script και να τελειώνει σε /exec', 5000); return; }
       const cc = root.querySelector('[name=rmcc]').value.trim();
       if (cc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cc)) { ui.toast('Το email δεν είναι σωστό'); return; }
       await RM.setPref({ url, cc: cc || null, key: root.querySelector('[name=rmkey]').value.trim() || null });
@@ -164,6 +174,11 @@ export default {
     root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', async () => { await store.setUser(b.dataset.user); ui.render(); }));
     root.querySelector('[data-signin]')?.addEventListener('click', () => sync.signIn().catch((e) => ui.toast(e.message, 4000)));
     root.querySelector('[data-signout]')?.addEventListener('click', async () => { await sync.signOut(); signed = false; ui.render(); });
+    root.querySelector('[data-wipe]')?.addEventListener('click', async () => {
+      let n = 0; for (const sp of store.state.spaces) n += (await store.pendingOps(sp.id)).length;
+      if (!(await ui.confirm(`Αποσύνδεση και διαγραφή όλων των στοιχείων, κλειδιών και αντιγράφων <b>από αυτή τη συσκευή</b>; Ό,τι έχει ανέβει στο OneDrive μένει εκεί.${n ? `\n<b>${n} αλλαγές δεν έχουν ανέβει ακόμα και θα χαθούν.</b>` : ''}`, 'Διαγραφή', true))) return;
+      await wipeDevice();
+    });
     root.querySelector('[data-syncnow]')?.addEventListener('click', () => ui.syncNow(true));
     root.querySelector('[data-savefolders]')?.addEventListener('click', async () => {
       const list = store.state.spaces.map((sp) => ({ ...sp, folder: root.querySelector(`[data-folder="${sp.id}"]`)?.value.trim() || sp.folder }));
@@ -182,6 +197,7 @@ export default {
             const by = {};
             for (const c of j.changes) {
               const d = store.state.data[c.sp]; if (!d) continue;
+              if (c.set?.type === 'pref' || d.recs.get(c.id)?.type === 'pref') continue;                       // ποτέ ρυθμίσεις / κλειδιά από αρχείο
               if (!d.recs.has(c.id) && (c.delete || !c.set?.type)) continue;      // new records need their type
               (by[c.sp] = by[c.sp] || []).push(c.delete ? { id: c.id, del: true } : { id: c.id, set: c.set });
             }
@@ -191,7 +207,7 @@ export default {
           if (!j.space || !j.records) throw new Error('άγνωστη μορφή');
           if (j.mode === 'merge') {                      // e.g. lessons from the Excel: added as normal changes (they sync)
             if (!store.state.data[j.space.id]?.hasBase) throw new Error('φέρε πρώτα τα βασικά δεδομένα αυτού του χώρου');
-            const ch = j.records.map(({ id, ...set }) => ({ id, set }));
+            const ch = j.records.filter((r) => r.type !== 'pref' && store.state.data[j.space.id].recs.get(r.id)?.type !== 'pref').map(({ id, ...set }) => ({ id, set }));
             const other = {};
             for (const l of j.links || []) {
               const sp = l.sp || j.space.id; if (!store.state.data[sp]?.recs.has(l.id)) continue;

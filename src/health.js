@@ -3,7 +3,7 @@
 // Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία Παιδιού» — όχι μέσα στον συγχρονισμό.
 import * as store from './store.js';
 import { provider } from './sync.js';
-import { parseISO, today } from './util.js';
+import { parseISO, today, docBlob } from './util.js';
 import * as FD from './food.js';
 import * as MD from './meds.js';
 
@@ -395,7 +395,7 @@ const cache = new Map();
 export async function fileOf(doc) {
   if (cache.has(doc.file)) return cache.get(doc.file);
   const { P, f } = await dir(childOf(doc)); const b = await P.getBin(f, doc.file);
-  if (b) cache.set(doc.file, b.type ? b : new Blob([b], { type: doc.mime || 'application/pdf' }));
+  if (b) cache.set(doc.file, docBlob(b, doc.file, doc.mime));
   return cache.get(doc.file) || null;
 }
 /** upload a file; returns the name it got in the folder */

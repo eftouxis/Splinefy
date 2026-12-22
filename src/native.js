@@ -50,6 +50,12 @@ if (N) {
   }
 }
 
+/** «Διαγραφή όλων από αυτή τη συσκευή»: και ό,τι κράτησε το κινητό (ειδοποιήσεις, widget, κλειδί του script) */
+export function clearPhone() {
+  if (!N) return; clearTimeout(timer);
+  for (const [f, v] of [['schedule', '[]'], ['widget', '{}'], ['calWidget', '{}'], ['fever', '{}']]) try { N[f](v); } catch (_) { /* παλιότερο apk */ }
+}
+
 const H = 36e5;
 const at9 = (d) => new Date(`${d}T09:00`).getTime();
 
@@ -89,13 +95,13 @@ export function update() {
         const MN = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
         const q = encodeURIComponent(x.k);
         ns.push({ id: `pq:${x.k}|${x.at}`, at: x.at, title: `💶 ${L.label(x.st)}: πλήρωσε;`, text: L.partsTxt(x.parts) ? `${L.partsTxt(x.parts)} = ${U.eur(x.a)}` : x.mode === 'lesson' && x.parts?.[0]?.n > 1 ? `${x.parts[0].n} μαθήματα (από ${x.parts[0].d.split('-').reverse().slice(0, 2).join('/')}) · ${U.eur(x.a)}` : x.mode === 'lesson' ? `Το μάθημα της ${x.d.split('-').reverse().slice(0, 2).join('/')} · ${U.eur(x.a)}` : `Τα μαθήματα του ${MN[Number(x.m.slice(5)) - 1]} · ${U.eur(x.a)}`,
-          hash: '#/lessons', eur: x.a, actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: `#/lessons/pq/yes/${q}` }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
+          hash: '#/lessons', eur: x.a, actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: U.signLink(`#/lessons/pq/yes/${q}`) }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
       }
       // 💶 συμβάν ημερολογίου που μοιάζει με έξοδο: στην ώρα του «ποιος πλήρωσε;» → η φόρμα εξόδου έτοιμη (γράφεις το ποσό)
       if (P.appCalx !== false) { const [CE, X] = await Promise.all([import('./calexp.js'), import('./calendar.js')]);
         if (X.ready()) for (const x of CE.toNotify()) { const at = CE.startMs(x.e);
           ns.push({ id: `ce:${x.k}`, at, title: `💶 ${X.title(x.e)}`, text: 'Καταχώρησε το έξοδο: ποιος πλήρωσε;', hash: '#/calexp',
-            actions: [{ label: 'Πλήρωσε ο Α', hash: CE.formHash(x, 'Α') }, { label: 'Πλήρωσε η Β', hash: CE.formHash(x, 'Β') }, { label: '✕ Όχι', hash: `#/calexp/no/${encodeURIComponent(x.k)}` }] }); } }
+            actions: [{ label: 'Πλήρωσε ο Α', hash: CE.formHash(x, 'Α') }, { label: 'Πλήρωσε η Β', hash: CE.formHash(x, 'Β') }, { label: '✕ Όχι', hash: U.signLink(`#/calexp/no/${encodeURIComponent(x.k)}`) }] }); } }
       // 🌡️💊 ό,τι έγραψε ο άλλος στην Υγεία (πυρετός/φάρμακο) τις τελευταίες 3 ώρες: ειδοποίηση μία φορά, μόλις έρθει με τον συγχρονισμό
       if (P.appHealth !== false) { const { tsOf } = await import('./hlc.js'); const me = store.state.user;
         for (const r of store.records('hlog', ['shared'])) { const ts = tsOf(r._t?.type); if (!['temp', 'med'].includes(r.k) || !r._cu || r._cu === me || ts < now - 3 * H) continue;

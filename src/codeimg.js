@@ -1,7 +1,7 @@
 // Reading a QR / barcode from a photo or from camera frames, ON THE DEVICE.
 // 1) the phone's own detector (BarcodeDetector — Chrome on Android), 2) ZXing (every phone, also iPhone), 3) jsQR (QR only).
-const ZX = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
-const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+const LIB = new URL('../lib/', import.meta.url).href, ZX = LIB + 'zxing-0.21.3/index.min.js';
+const JSQR = LIB + 'jsqr-1.4.0/jsQR.js';
 const MAP = { qr_code: 'QR_CODE', code_128: 'CODE_128', ean_13: 'EAN_13', upc_a: 'UPC_A', ean_8: 'EAN_8', aztec: 'AZTEC', pdf417: 'PDF_417', data_matrix: 'DATA_MATRIX', code_39: 'CODE_39', itf: 'ITF', upc_e: 'UPC_E' };
 const loaded = {};
 const load = (src) => (loaded[src] ||= new Promise((res, rej) => {

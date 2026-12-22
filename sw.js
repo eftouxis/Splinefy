@@ -1,5 +1,5 @@
 // Offline + γρήγορο άνοιγμα: η εφαρμογή ανοίγει από τα αποθηκευμένα αρχεία της τρέχουσας έκδοσης.
-const CACHE = 'oikonomika-v314';
+const CACHE = 'oikonomika-v315';
 const FILES = ['./', 'index.html', 'src/boot.js', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'src/main.js', 'src/native.js', 'src/util.js', 'src/hlc.js', 'src/idb.js', 'src/store.js', 'src/ledger.js', 'src/recops.js', 'src/remind.js', 'src/chores.js', 'src/views/chores.js', 'src/meds.js', 'src/views/meds.js', 'src/views/apps.js', 'src/gym.js', 'src/views/gym.js', 'src/views/w531.js', 'src/w531.js', 'src/views/run.js', 'src/run.js', 'src/barcode.js', 'src/codeimg.js', 'src/books.js', 'src/views/books.js', 'src/food.js', 'src/views/food.js', 'src/datefix.js', 'src/cards.js', 'src/views/cards.js', 'src/sync.js', 'src/config.js',
   'src/views/common.js', 'src/views/home.js', 'src/views/paydue.js', 'src/views/form.js', 'src/views/list.js', 'src/views/settings.js', 'src/views/welcome.js',
@@ -11,11 +11,15 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => fetch(new Request(f, { cache: 'reload' })).then((r) => { if (!r.ok) throw new Error(f); return c.put(f, r); })))));
   self.skipWaiting();
 });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== LIBS).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+// lib/: οι βιβλιοθήκες σάρωσης (μεγάλες, με την έκδοση στο όνομα του φακέλου): κατεβαίνουν στην πρώτη χρήση και μένουν και στις επόμενες εκδόσεις
+const LIBS = 'splinefy-lib';
+const fromLib = (req) => caches.open(LIBS).then((c) => c.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
 const fromNet = (req) => fetch(req, { cache: 'no-cache' }).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;     // Graph / login go straight to the network
+  if (u.pathname.includes('/lib/')) { e.respondWith(fromLib(e.request)); return; }
   if (u.search && !e.request.mode.startsWith('nav')) { e.respondWith(fromNet(e.request).catch(() => caches.match(e.request, { ignoreSearch: true }))); return; }
   e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fromNet(e.request)));
 });

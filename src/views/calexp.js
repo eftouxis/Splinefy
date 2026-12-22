@@ -1,6 +1,6 @@
 // #/calexp — 💶 Προγραμματισμένα έξοδα από ημερολόγιο: τι αναγνωρίστηκε ως έξοδο, τι έρχεται, και «είναι / δεν είναι έξοδο».
 // #/calexp/no/<key> (από την ειδοποίηση «✕ Όχι»): αυτή τη φορά δεν θέλει καταχώρηση.
-import { esc, eur, dShort, today, addDays } from '../util.js';
+import { esc, eur, dShort, today, addDays, readLink } from '../util.js';
 import * as X from '../calendar.js';
 import * as CE from '../calexp.js';
 
@@ -51,7 +51,9 @@ export default {
   },
   mount(root, params, ui) {
     const s = params[0] || '';
-    if (s.startsWith('no/')) { const k = s.slice(3); CE.done(k).then(() => { ui.toast('Εντάξει, αυτή τη φορά χωρίς καταχώρηση'); ui.go('#/calexp'); }); return; }
+    if (s.startsWith('no/')) { const { k, ok } = readLink(s.slice(3)); const e = CE.findKey(k);
+      if (!ok) { ui.go('#/calexp'); if (e) setTimeout(async () => { if (await ui.confirm(`«${esc(X.title(e))}»: χωρίς καταχώρηση εξόδου αυτή τη φορά;`, 'Ναι', false)) { await CE.done(k); ui.render(); } }, 300); return; }
+      CE.done(k).then(() => { ui.toast('Εντάξει, αυτή τη φορά χωρίς καταχώρηση'); ui.go('#/calexp'); }); return; }
     bindPay(root, ui);
     root.querySelectorAll('[data-cecal]').forEach((cb) => cb.addEventListener('change', async () => {
       const ids = [...root.querySelectorAll('[data-cecal]:checked')].map((x) => x.dataset.cecal); await CE.setCals(ids); ui.render(); import('../native.js').then((n) => n.update()).catch(() => {});

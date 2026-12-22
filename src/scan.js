@@ -1,6 +1,7 @@
 // Receipt scanning: the photo is read ON THE DEVICE (tesseract.js, Greek + English) — it is never uploaded anywhere.
 // From the text we take the total, the date and the shop name; the user checks them before saving.
-const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+// The reading libraries are files of the app (lib/), never code from another site.
+const LIB = new URL('../lib/', import.meta.url).href, TESS = LIB + 'tesseract-5.1.1/';
 const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('δεν φορτώθηκε ο αναγνώστης (χρειάζεται ίντερνετ την πρώτη φορά)')); document.head.appendChild(s); });
 
 /** smaller grey image → faster and better reading */
@@ -11,7 +12,7 @@ async function prepare(file, grey = true) {
   const g = c.getContext('2d', { willReadFrequently: true }); if (grey) g.filter = 'grayscale(1) contrast(1.4)'; g.drawImage(bmp, 0, 0, c.width, c.height);
   return c;
 }
-const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+const JSQR = LIB + 'jsqr-1.4.0/jsQR.js';
 /** the QR of the receipt (link to the AADE / provider page) — native detector if the phone has one, else jsQR */
 async function readQR(canvas) {
   try {
@@ -24,11 +25,11 @@ async function readQR(canvas) {
   } catch (_) { return null; }
 }
 /** try to read the receipt page the QR points to (works only if that site allows it — otherwise we read the photo) */
-const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+const PDFJS = LIB + 'pdfjs-3.11.174/pdf.min.js';
 /** the text of a PDF receipt, line by line (pdf.js, on the device) */
 async function pdfText(buf) {
   if (!window.pdfjsLib) { await load(PDFJS); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS.replace('pdf.min.js', 'pdf.worker.min.js'); }
-  const doc = await window.pdfjsLib.getDocument({ data: buf }).promise; const out = [];
+  const doc = await window.pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise; const out = [];
   for (let p = 1; p <= Math.min(doc.numPages, 3); p++) {
     const items = (await (await doc.getPage(p)).getTextContent()).items; const rows = new Map();
     for (const it of items) { const y = Math.round(it.transform[5]); const k = [...rows.keys()].find((x) => Math.abs(x - y) <= 2) ?? y; rows.set(k, [...(rows.get(k) || []), [it.transform[4], it.str]]); }
@@ -57,9 +58,9 @@ export async function scanReceipt(file, onProgress = () => {}, cfg = null) {
   onProgress(0.01);
   const qr = await readQR(canvas);
   if (qr) { const p = await fromQR(qr, cfg); if (p) return { ...p, qr, via: 'qr' }; }
-  if (!window.Tesseract) await load(TESS);
+  if (!window.Tesseract) await load(TESS + 'tesseract.min.js');
   onProgress(0.02);
-  const worker = await window.Tesseract.createWorker(['ell', 'eng'], 1, { logger: (m) => { if (m.status === 'recognizing text') onProgress(0.1 + m.progress * 0.9); } });
+  const worker = await window.Tesseract.createWorker(['ell', 'eng'], 1, { workerPath: TESS + 'worker.min.js', corePath: TESS, langPath: TESS + 'lang', workerBlobURL: false, logger: (m) => { if (m.status === 'recognizing text') onProgress(0.1 + m.progress * 0.9); } });
   try { const { data } = await worker.recognize(await prepare(file)); return { ...parseReceipt(data.text), text: data.text, qr, via: 'ocr' }; }
   finally { await worker.terminate(); }
 }

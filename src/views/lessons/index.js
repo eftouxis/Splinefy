@@ -1,5 +1,5 @@
 // #/lessons… — router of the lessons screens (only Α)
-import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN } from '../../util.js';
+import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN, readLink } from '../../util.js';
 import * as L from '../../lessons.js';
 import { syncBadge } from '../../main.js';
 import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, confirmPay, confirmOther, messagesCard, bindMessages } from './ui.js';
@@ -152,11 +152,11 @@ const home = {
 const payQ = {
   html: () => '<div class="card center small muted">…</div>',
   mount(root, [s = ''], ui) {
-    const act = s.split('/')[0], k = s.slice(act.length + 1);
+    const act = s.split('/')[0], { k, ok } = readLink(s.slice(act.length + 1));
     const x = L.toConfirm(new Date(Date.now() + L.PAY_EARLY + 60000)).find((y) => y.ks.includes(k));     // η ειδοποίηση έρχεται 15΄ πριν τελειώσει
     ui.go('#/lessons');
     if (!x) { setTimeout(() => ui.toast('Δεν χρωστάει κάτι για αυτό το μάθημα (ή έχει ήδη απαντηθεί)', 4000), 300); return; }
-    setTimeout(() => { if (act === 'yes') confirmPay(ui, x, x.a, x.mode === 'lesson' ? x.d : today()); else confirmOther(ui, x); }, 300);
+    setTimeout(async () => { if (act === 'yes' && !ok && !(await ui.confirm(`${esc(L.label(x.st))}: πλήρωσε ${eur(x.a)};`, 'Ναι, πλήρωσε', false))) return; if (act === 'yes') confirmPay(ui, x, x.a, x.mode === 'lesson' ? x.d : today()); else confirmOther(ui, x); }, 300);
   },
 };
 const PAGES = { pq: payQ, s: studentView, edit: editView, sched: schedView, sal: salView, stats: statsView, hol: holView, all: allView, help: helpView };
