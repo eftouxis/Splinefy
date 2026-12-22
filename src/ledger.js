@@ -37,6 +37,8 @@ export const VIEWS = [['Α', 'U'], ['Β', 'V'], ['Κοινά', 'W'], ['Παιδ�
  *  Office expenses default to it (since REC_OK_FROM); household ones from the day they were switched (payFrom). */
 export const REC_OK_FROM = '2026-12-08';
 export const isManual = (def) => def.kind === 'Έξοδο' && (def.pay ? def.pay === 'manual' : !!def.biz);
+/** ΕΦΚΑ is paid the month after the one it is for: 'YYYY-MM' of that month for the time planned on day d, else null (taxes, ΕΝΦΙΑ… have no month) */
+export const efkaMonth = (name, d, unit = 'm', every = 1) => (/εφκα/.test(norm(name)) && unit === 'm' && Number(every) === 1 ? addMonths(`${d.slice(0, 7)}-01`, -1).slice(0, 7) : null);
 /** recurring definitions expanded into dated movements (with one-off overrides) */
 /** biz: false = personal/household items, true = only office (Γραφείο) items, 'all' = both */
 // kept until a recurring item changes (a new purchase does not touch them): one page asks for the same list many times
@@ -69,7 +71,7 @@ function expand(until, biz) {
       // income taxed later at the tax return (e.g. rent): only the net counts; the tax waits in Οφειλές → Εφορία
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
       out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round(gross * (1 - tx) * 100) / 100 : gross, ...(tx ? { gross, taxA: Math.round(gross * tx * 100) / 100 } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
-                 for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null,
+                 for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null, pm: ov.pm === '-' ? null : ov.pm || efkaMonth(def.name, d, unit, every),
                  man: man || null, ...(ov.ok && ov._t?.ok ? { _t: { type: ov._t.ok } } : {}),   // ✓: ταξινομείται σαν να γράφτηκε τη στιγμή του ✓
                  pend: man && !ov.ok && d >= mFrom && (ov.d || d) <= t ? 1 : null });
     }

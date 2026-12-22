@@ -15,13 +15,13 @@ const clean = (def) => { const { id: _i, _t, _u, _m, _x, _sp, ...rest } = def; r
 /** the part that holds day d, and the later parts */
 const later = (def, d) => chain(def).filter((p) => p.id !== def.id && p.start > d);
 
-/** from the time on day d (and the later parts): new fields; the earlier times stay as they were */
+/** from the time on day d (and the later parts): new fields; the earlier times stay as they were. Returns the id of the part that now holds that time */
 export async function fromHere(def, d, set) {
   for (const p of later(def, d)) { const { start: _s, ...s2 } = set; await store.put(p._sp, p.id, s2); }
   if (!def.start || d <= def.start) return store.put(def._sp, def.id, set);
   const base = clean(def);                 // copy before the record changes (records are updated in place)
   await store.put(def._sp, def.id, { end: addDays(d, -1) });
-  await store.put(def._sp, null, { ...base, ...set, start: set.start || d });
+  return store.put(def._sp, null, { ...base, ...set, start: set.start || d });
 }
 /** every time, also the past ones (start moves only on this part) */
 export async function all(def, set) {

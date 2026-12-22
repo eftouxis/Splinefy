@@ -4,6 +4,7 @@ import { esc, eur, today, dShort, addDays, addMonths, parseAmount } from '../uti
 import * as store from '../store.js';
 import * as RO from '../recops.js';
 import { sheet } from './lessons/ui.js';
+import { pmTag } from './common.js';
 
 const PEN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const days = (d) => Math.round((new Date(today()) - new Date(d)) / 864e5);
@@ -13,7 +14,7 @@ export function dueCard(list, title = '🧾 Για πληρωμή') {
   if (!list.length) return '';
   const tot = list.reduce((s, r) => s + (r.a || 0), 0);
   return `<div class="card" style="border-left:4px solid #e0a030"><div class="row"><b class="grow">${title} (${list.length})</b>${list.length > 1 ? `<b style="margin-right:8px">${eur(tot)}</b><button class="btn sm" data-due-all style="width:auto">✓ Όλα</button>` : ''}</div>
-    ${list.map((r) => `<div class="row" style="gap:6px;border-top:1px solid var(--line);padding:6px 0;margin-top:4px"><span class="grow">${esc(r.desc || r.cat)} <b>${eur(r.a)}</b> <span class="small ${days(r.d) > 7 ? 'neg' : 'muted'}">· ${dShort(r.d)} · ${waits(r.d)}</span></span>
+    ${list.map((r) => `<div class="row" style="gap:6px;border-top:1px solid var(--line);padding:6px 0;margin-top:4px"><span class="grow">${esc(r.desc || r.cat)}${pmTag(r)} <b>${eur(r.a)}</b> <span class="small ${days(r.d) > 7 ? 'neg' : 'muted'}">· ${dShort(r.d)} · ${waits(r.d)}</span></span>
       <button class="btn sm ghost" data-due-edit="${esc(r.id)}" title="Άλλο ποσό / ημερομηνία" style="width:auto;padding:5px 9px;color:var(--ink);display:inline-flex">${PEN}</button>
       <button class="btn sm" data-due-ok="${esc(r.id)}" title="Πληρώθηκε σήμερα" style="width:auto;padding:5px 12px">✓</button>
       <button class="btn sm ghost" data-due-skip="${esc(r.id)}" title="Όχι αυτή τη φορά" style="width:auto;padding:5px 9px">✕</button></div>`).join('')}</div>`;
@@ -33,7 +34,7 @@ export function bindDue(root, ui, getList) {
   }));
   root.querySelectorAll('[data-due-edit]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation(); const r = find(b.dataset.dueEdit); if (!r) return;
-    sheet(`<div class="mid">${esc(r.desc)}</div>
+    sheet(`<div class="mid">${esc(r.desc)}${pmTag(r)}</div>
       <div class="grid2" style="margin-top:8px"><label class="f"><span>Ποσό €</span><input name="ra" inputmode="decimal" value="${String(r.a).replace('.', ',')}"></label><label class="f"><span>Πληρώθηκε στις</span><input type="date" name="rd" value="${r.d < today() ? today() : r.d}"></label></div>
       <button class="btn primary" data-ok="one" style="width:100%">✓ Μόνο αυτή τη φορά</button>
       <button class="btn" data-ok="fwd" style="width:100%;margin-top:6px">✓ Και για τα επόμενα (νέο ποσό)</button>

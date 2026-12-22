@@ -1,5 +1,5 @@
 import { esc, eur, today, parseAmount, norm, MONTHS, MONTHS_GEN, addMonths, dFull, latin, monthLabel } from '../util.js';
-import { categories, memory, billType, recurringMovements } from '../ledger.js';
+import { categories, memory, billType, recurringMovements, efkaMonth } from '../ledger.js';
 import { addDays } from '../util.js';
 import * as store from '../store.js';
 import * as LS from '../lessons.js';
@@ -202,6 +202,8 @@ async function hvSave(f, rec, txSp, txId) {
   return txt && txt !== (hl?.dr || '') && parseRx(txt).length ? { text: txt, who: H.firstName(H.profile(c)) || null } : null;
 }
 
+/** ο μήνας που βγαίνει μόνος του για αυτή τη φορά ενός επαναλαμβανόμενου (ΕΦΚΑ), αλλιώς null */
+const autoPm = (x) => { const [rid, d] = x.id.split('@'); const def = store.state.data[x.sp]?.recs.get(rid); return def && d ? efkaMonth(def.name, d, def.unit || 'm', def.every || 1) : null; };
 export default {
   html([a, b]) {
     if (a === 'inc' && b === undefined && O.hasOffice() && !location.hash.includes('personal') && !(f && f.kindKey === 'inc' && !f.id)) { setTimeout(() => location.replace('#/office/in/new'), 0); return ''; }
@@ -210,8 +212,9 @@ export default {
     if (b !== undefined) {                       // edit
       const sp = a, id = decodeURIComponent(b);
       if (!f || f.id !== id) {
-        let r = store.state.data[sp]?.recs.get(id);
-        if (!r && id.includes('@')) { occ = recurringMovements('2100-01-01', 'all').find((x) => x.id === id); r = occ; }
+        let r = null;
+        if (id.includes('@')) { occ = recurringMovements('2100-01-01', 'all').find((x) => x.id === id); r = occ; }   // όχι το σκέτο recx (✓ / αλλαγή): έχει μόνο ό,τι άλλαξε
+        if (!r) r = store.state.data[sp]?.recs.get(id);
         if (!r) return `<h1>Δεν βρέθηκε</h1><a class="btn" href="#/">Αρχική</a>`;
         f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === 'Β' && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '', meta: { c: r._t?.type || r._t?.d, cu: r._cu, m: r._m, u: r._u } };
         if (r.kind === 'Έξοδο' && r.both != null) { f.payer = 'Και οι 2'; f.bothX = String(Math.round(((r.a || 0) - r.both) * 100) / 100).replace('.', ','); }
@@ -238,6 +241,9 @@ export default {
         <label class="f"><span>Ποσό</span><input class="amount" name="a" inputmode="decimal" value="${esc(f.a)}">${calcHtml()}</label>
         <div class="grid2"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(f.d)}"></label>
         <label class="f"><span>Σημείωση</span><input name="note" value="${esc(f.note || '')}"></label></div>
+        ${(() => { const m0 = autoPm(f); if (!m0) return '';
+          const ms = [-2, -1, 0, 1, 2].map((n) => addMonths(`${m0}-01`, n).slice(0, 7)); if (f.pm && !ms.includes(f.pm)) ms.unshift(f.pm);
+          return `<label class="f"><span>Για τον μήνα</span><select name="pm">${ms.map((m) => `<option value="${m}" ${m === f.pm ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}<option value="" ${f.pm ? '' : 'selected'}>Χωρίς μήνα</option></select></label>`; })()}
         <label class="f"><span>${k === 'Έσοδο' ? 'Πήρε' : 'Πλήρωσε'}</span>${seg('payer', people.map((p) => [p, p]), f.payer)}</label>
         ${k === 'Έσοδο' ? `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || me], ['Κοινό', 'Α & Β'], ['Παιδί', 'Παιδί']], f.for || '', 'fit')}</label>` : forHtml(f, seg)}
         <a class="btn ghost sm" href="#/rec/${esc(f.sp)}/${esc(f.rec)}" style="width:100%;margin-top:4px;color:var(--brand);text-decoration:none">⚙️ Κατηγορία, συχνότητα και άλλα ›</a></div>
@@ -489,15 +495,21 @@ export default {
         const was = { a: ovr?.a ?? def.a, payer: ovr?.payer || def.payer, d: ovr?.d || d, note: ovr?.note || '', for: ovr?.for ?? def.for ?? '', oth: ovr?.oth ?? def.oth ?? null };
         const nOth = f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null; const othJ = (x) => JSON.stringify(x && x.length ? x : null);
         const othCh = f.kind === 'Έξοδο' && othJ(nOth) !== othJ(was.oth);
-        if (Math.abs((was.a || 0) - amt) < 0.001 && was.payer === f.payer && was.d === nd && (was.note || '') === (f.note || '').trim() && (was.for || '') === (f.for || '') && !othCh) { f = null; ui.back(); return; }
-        const onlyThis = async () => { await store.put(f.sp, f.id, { type: 'recx', a: amt, payer: f.payer, for: (f.for || '') !== (def.for || '') ? f.for : null, d: nd !== d ? nd : null, note: f.note?.trim() || null, skip: f.skipped || null, ...(othCh ? { oth: othJ(nOth) === othJ(def.oth) ? null : (nOth || []) } : {}) }); f = null; ui.toast('Άλλαξε μόνο αυτή τη φορά ✓'); ui.back(); };
+        const m0 = autoPm(f); const pm = !m0 || (f.pm || '-') === m0 ? null : f.pm || '-'; const pmCh = pm !== (ovr?.pm || null);   // μόνο ό,τι διάλεξε με το χέρι γράφεται
+        if (Math.abs((was.a || 0) - amt) < 0.001 && was.payer === f.payer && was.d === nd && (was.note || '') === (f.note || '').trim() && (was.for || '') === (f.for || '') && !othCh) { if (pmCh) { await store.put(f.sp, f.id, { type: 'recx', pm }); ui.toast('Αποθηκεύτηκε ✓'); } f = null; ui.back(); return; }
+        const onlyThis = async () => { await store.put(f.sp, f.id, { type: 'recx', a: amt, payer: f.payer, for: (f.for || '') !== (def.for || '') ? f.for : null, d: nd !== d ? nd : null, note: f.note?.trim() || null, skip: f.skipped || null, ...(pmCh ? { pm } : {}), ...(othCh ? { oth: othJ(nOth) === othJ(def.oth) ? null : (nOth || []) } : {}) }); f = null; ui.toast('Άλλαξε μόνο αυτή τη φορά ✓'); ui.back(); };
         const ans = await askScope('Αποθήκευση αλλαγής', `${esc(def.name)} · ${dFull(d)}`);
         if (!ans) return;
         if (ans === 'one') return onlyThis();
         const set = { a: amt, payer: f.payer, for: f.for || '', ...(othCh ? { oth: nOth } : {}) };
-        if (ans === 'fwd') await RO.fromHere(def, d, { ...set, start: nd });
-        else await RO.all(def, nd !== d && def.start ? { ...set, start: addDays(def.start, Math.round((new Date(nd) - new Date(d)) / 864e5)) } : set);
-        if (ovr) await store.del(f.sp, f.id, { quiet: true });
+        // ήδη πληρωμένη (✓): η ημερομηνία είναι της πληρωμής, δεν μετακινεί τις υπόλοιπες φορές, και το ✓ μένει
+        const sd = ovr?.ok ? d : nd; let nid = def.id;
+        if (ans === 'fwd') nid = await RO.fromHere(def, d, { ...set, start: sd });
+        else await RO.all(def, sd !== d && def.start ? { ...set, start: addDays(def.start, Math.round((new Date(sd) - new Date(d)) / 864e5)) } : set);
+        const oid = `${nid}@${sd}`, keep = { ...(ovr?.ok ? { ok: 1, d: nd !== sd ? nd : null } : {}), ...(pm ? { pm } : {}) };   // ✓ και μήνας αφορούν μόνο αυτή τη φορά: μένουν
+        if (ovr && oid !== f.id) await store.del(f.sp, f.id, { quiet: true });
+        if (ovr && oid === f.id) await store.put(f.sp, oid, { type: 'recx', a: null, payer: null, for: null, oth: null, d: null, note: null, skip: null, pm: null, ...keep });
+        else if (Object.keys(keep).length) await store.put(f.sp, oid, { type: 'recx', ...keep });
         f = null; ui.toast(ans === 'fwd' ? 'Άλλαξε από εδώ και πέρα ✓' : 'Άλλαξε σε όλες ✓'); ui.back();
         return;
       }

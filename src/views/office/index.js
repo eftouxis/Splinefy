@@ -8,6 +8,7 @@ import * as O from '../../office.js';
 import { syncBadge } from '../../main.js';
 import { sheet } from '../lessons/ui.js';
 import { dueCard, bindDue } from '../paydue.js';
+import { pmTag, pmText } from '../common.js';
 import { entryView, srcWhoHtml, bindSrcWho, srcOptions, partPickHtml, bindPartPick, resolvePart } from './entry.js';
 
 const k0 = (x) => `${Math.round(x || 0).toLocaleString('el-GR')} €`;
@@ -55,7 +56,7 @@ const payRow = (r) => `<div class="item" data-go="#/office/in/${esc(r.id)}"><div
   <div class="right"><div class="amt pos">+${eur(r.a)}</div>${r.due ? `<div class="small ${r.due > 0 ? 'pos' : 'neg'}">${r.due > 0 ? 'χρωστάει' : 'του χρωστάς'} ${eur(Math.abs(r.due))}</div>` : ''}${r.rcpt ? (r.rpend ? '<div class="small" style="color:var(--amber, #b7791f)">🧾 για έκδοση</div>' : '<div class="small muted">🧾 απόδειξη</div>') : ''}</div></div>`;
 const expRow = (r) => r.comm ? `<div class="item" data-pfee style="cursor:pointer"><div class="dot">💳</div>
   <div class="grow"><div class="t">${esc(r.desc)}</div><div class="s">${dShort(r.d)} · ${esc(r.cat)} · υπολογίζεται μόνο του</div></div><div class="amt">−${eur(r.a)}</div></div>` : `<div class="item" data-go="${r.sal ? `#/rec/${esc(r._sp)}/${esc(r.rec)}` : r.rec || r.ext ? `#/edit/${esc(r._sp)}/${encodeURIComponent(r.id)}` : `#/office/ex/${esc(r.id)}`}"><div class="dot">${r.sal ? '👩‍⚕️' : r.ext ? '🏠' : r.rec ? '↻' : '🧾'}</div>
-  <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}</div><div class="s">${dShort(r.d)} · ${esc(r.cat || '')}${r.part ? ' · 🤝 ' + esc(O.partner(r.part)?.name || '') : ''}${r.pay ? ' · ' + esc(r.pay) : ''}${r.ooff ? ' · το χρωστάει το γραφείο' : ''}</div></div>
+  <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}${pmTag(r)}</div><div class="s">${dShort(r.d)} · ${esc(r.cat || '')}${r.part ? ' · 🤝 ' + esc(O.partner(r.part)?.name || '') : ''}${r.pay ? ' · ' + esc(r.pay) : ''}${r.ooff ? ' · το χρωστάει το γραφείο' : ''}</div></div>
   <div class="right"><div class="amt">−${eur(r.a)}</div>${r.inv ? `<div class="small muted">📑 τιμολόγιο · ΦΠΑ ${eur(O.invVat(r))}</div>` : ''}</div></div>`;
 
 let monthOff = 0;
@@ -167,7 +168,7 @@ const list = {
     const n = norm(listQ).trim();
     const F = O.filtered(n ? '' : m, flt);
     const inc = n ? O.incomes(true).filter((r) => rank(`${r.cl} ${r.svc} ${r.note || ''} ${r.pay || ''}`, n) >= 0) : F.inc;
-    const exp = n ? O.expenses(true).filter((r) => rank(`${r.desc} ${r.cat} ${r.note || ''}`, n) >= 0) : F.exp;
+    const exp = n ? O.expenses(true).filter((r) => rank(`${r.desc} ${pmText(r)} ${r.cat} ${r.note || ''}`, n) >= 0) : F.exp;
     const all = [...inc.map((r) => ({ r, k: 'in' })), ...exp.map((r) => ({ r, k: 'ex' }))].sort((a, b) => (a.r.d < b.r.d ? 1 : -1));
     const si = inc.reduce((s, r) => s + (r.a || 0), 0), se = exp.reduce((s, r) => s + (r.a || 0), 0);
     let html = '', last = '';

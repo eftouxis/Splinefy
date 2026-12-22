@@ -1,4 +1,4 @@
-import { esc, eur, dShort, norm } from '../util.js';
+import { esc, eur, dShort, norm, monthLabel } from '../util.js';
 import { fx, othSum } from '../ledger.js';
 import { spaceById, state, records } from '../store.js';
 
@@ -22,6 +22,10 @@ export function who(r) {
   return r.payer ? `${esc(fw)} · ${r.kind === 'Έσοδο' ? 'πήρε' : 'πλήρωσε'} ${esc(r.payer)}` : esc(fw);
 }
 
+/** «· Νοέμβριος»: the month a payment is for (ΕΦΚΑ); the year only when it is not the year it was paid */
+export const pmText = (r) => (!r.pm ? '' : r.pm.slice(0, 4) === (r.d || '').slice(0, 4) ? monthLabel(r.pm).split(' ')[0] : monthLabel(r.pm));
+export const pmTag = (r) => (r.pm ? ` <span class="small muted">· ${esc(pmText(r))}</span>` : '');
+
 const BU = { 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'μον.', 'Φυσικό αέριο': 'kWh', 'Αέριο': 'kWh' };
 export function itemHtml(r, opts = {}) {
   const sign = r.kind === 'Έσοδο' ? '+' : r.kind === 'Μεταφορά' ? '' : '−';
@@ -33,7 +37,7 @@ export function itemHtml(r, opts = {}) {
   const future = r.d > opts.today;
   return `<div class="item" data-edit="${esc(r._sp)}/${esc(r.id)}" style="${future || r.skipped ? 'opacity:.55' : ''}">
     <div class="dot">${icon(r)}</div>
-    <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}${r.bill === 'Κοινόχρηστα' && r.period && !norm(r.desc || '').includes(norm(r.period.split(' ')[0])) ? ` <span class="small muted">· ${esc(r.period)}</span>` : ''}${r.rec ? ' <span class="small muted">↻</span>' : ''}</div>
+    <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}${r.bill === 'Κοινόχρηστα' && r.period && !norm(r.desc || '').includes(norm(r.period.split(' ')[0])) ? ` <span class="small muted">· ${esc(r.period)}</span>` : ''}${pmTag(r)}${r.rec ? ' <span class="small muted">↻</span>' : ''}</div>
       <div class="s sx">${opts.showDate ? dShort(r.d) + ' · ' : ''}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${String(r.cons).replace('.', ',')} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? 'μέρος Α & Β' : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
     <div class="right"><div class="amt ${cls}" style="${r.skipped ? 'text-decoration:line-through' : ''}">${sign}${eur(opts.amt != null ? opts.amt : r.a)}</div>${opts.amt != null && Math.abs(opts.amt - (r.a || 0)) > 0.004 ? `<div class="small muted">από ${eur(r.a)}</div>` : ''}</div></div>`;
 }

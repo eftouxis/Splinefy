@@ -82,7 +82,7 @@ export function svcGroup(s) {
 const ym = (d) => d.slice(0, 7);
 /** expenses marked «🏢 για το γραφείο» in the household money (tx + recurring), as office expenses */
 function viaSharedList() {
-  const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== 'Β' ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== 'Β' ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, _sp: r._sp, ext: true });
+  const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== 'Β' ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== 'Β' ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, pm: r.pm || null, _sp: r._sp, ext: true });
   return records('tx').filter((r) => r.ofc && r.kind === 'Έξοδο').map((r) => m(r, undefined))
     .concat(recurringMovements('2100-01-01', false).filter((r) => r.ofc && !r.skipped && !r.pend && r.kind === 'Έξοδο').map((r) => m(r, r.rec)));
 }
@@ -103,7 +103,7 @@ function build() {
   const pById = new Map(parts.map((p) => [p.id, p]));
   const inc = records('oin', sp).map((r) => ({ ...r, fee: r.fee != null ? r.fee : (r.part && pById.get(r.part) ? (r.a || 0) * (pById.get(r.part).pct || 0) : 0) }));
   const t = today();
-  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && !r.pend).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, _sp: r._sp, part: null, asrc: r.asrc || null }));
+  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && !r.pend).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, pm: r.pm || null, _sp: r._sp, part: null, asrc: r.asrc || null }));
   const salary = recurringMovements('2100-01-01', false).filter((r) => r.salary && !r.skipped && r._sp === OSP).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: 'Μισθός Β', cat: SALARY_CAT, a: r.a, rec: r.rec, _sp: r._sp, sal: true }));
   // expenses marked «🏢 για το γραφείο» in the shared/personal money (e.g. a phone bill paid by Α for Β)
   const viaShared = viaSharedList();
