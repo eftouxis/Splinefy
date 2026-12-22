@@ -256,7 +256,8 @@ export async function pendingOps(spaceId) { return (await idb.opsAll()).filter((
 export async function markSynced(list, file) { await idb.opsPut(list.map((o) => ({ ...o, synced: 1, file }))); }
 export async function applyRemote(spaceId, ops, quiet = false) {
   const sp = S.data[spaceId];
-  const list = ops.map((o) => ({ ...o, k: `${spaceId}|${o.i}`, sp: spaceId, synced: 1 }));
+  // the key has the record too: two old changes may carry the same time (see hlc.observe) and must not overwrite each other
+  const list = ops.map((o) => ({ ...o, k: `${spaceId}|${o.i}|${o.r}${o.x ? '|x' : ''}`, sp: spaceId, synced: 1 }));
   await idb.opsPut(list);
   for (const o of list.sort((a, b) => (a.i < b.i ? -1 : 1))) applyOp(sp, o);
   if (!quiet) bump();

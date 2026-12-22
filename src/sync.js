@@ -156,6 +156,9 @@ export const DevServer = (base) => ({
 });
 
 // ---------- the sync itself ----------
+const REREAD_DAYS = 30;
+/** when an operations file was uploaded: «<device>-<time in base 36>.json» */
+const fileTime = (name) => parseInt(name.replace(/\.json$/, '').split('-').pop(), 36) || 0;
 let running = null;
 export function provider() { return CONFIG.devServer ? DevServer(CONFIG.devServer) : OneDrive; }
 
@@ -178,25 +181,29 @@ export async function syncAll(onStatus = () => {}) {
           if (!files.some((x) => x.name === 'base.json')) await P.put(root, 'base.json', await store.getBase(sp.id));
           await store.kv.set(`baseUp:${sp.id}`, true);
         }
+        const seen = new Set((await store.kv.get(`seen:${sp.id}`)) || []);
         // upload my pending changes
         const pend = await store.pendingOps(sp.id);
         if (pend.length) {
           const name = `${store.state.device}-${Date.now().toString(36)}.json`;
           await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}) })) });
-          await store.markSynced(pend, name); res.up += pend.length;
+          await store.markSynced(pend, name); seen.add(name); res.up += pend.length;
         }
-        // download everybody else's
+        // download what this device has not read yet
         // όλα τα αρχεία πρώτα, μετά μία εφαρμογή: η οθόνη δεν δείχνει ενδιάμεσες καταστάσεις (εμφανίζεται-εξαφανίζεται)
-        const seen = new Set((await store.kv.get(`seen:${sp.id}`)) || []);
-        const files = (await P.list(opsF)).filter((x) => x.name.endsWith('.json') && !seen.has(x.name) && !x.name.startsWith(store.state.device + '-'));
+        const all = (await P.list(opsF)).filter((x) => x.name.endsWith('.json'));
+        // once: read again the files of the last days, also our own, so that changes lost on this device before 3.051 come back (reading twice changes nothing)
+        const reread = !(await store.kv.get(`reread:${sp.id}`));
+        if (reread) for (const x of all) { if (Date.now() - fileTime(x.name) < REREAD_DAYS * 864e5) seen.delete(x.name); else if (x.name.startsWith(store.state.device + '-')) seen.add(x.name); }
+        const files = all.filter((x) => !seen.has(x.name));
         // 8 at a time (the first sync of a new device has hundreds of files); order kept for applying
         const res2 = new Array(files.length); let next = 0, done = 0;
         const worker = async () => { while (next < files.length) { const k = next++; res2[k] = await P.get(opsF, files[k].name).catch(() => undefined); done++; if (files.length > 20 && done % 10 === 0) onStatus(`Συγχρονισμός: ${sp.name} ${done}/${files.length}…`); } };
         await Promise.all(Array.from({ length: Math.min(8, files.length) }, worker));
         const got = [];
-        files.forEach((fl, k) => { const j = res2[k]; if (j === undefined) return; if (j && j.ops) got.push(...j.ops); seen.add(fl.name); });   // failed (timeout): again next time
+        files.forEach((fl, k) => { const j = res2[k]; if (j == null) return; if (j && j.ops) got.push(...j.ops); seen.add(fl.name); });   // failed (timeout) or listed but not readable yet (404 right after the upload): again next time
         if (got.length) { await store.applyRemote(sp.id, got, true); res.down += got.length; dirty = true; }
-        await store.kv.set(`seen:${sp.id}`, [...seen]);
+        await store.kv.set(`seen:${sp.id}`, [...seen]); if (reread) await store.kv.set(`reread:${sp.id}`, 1);
         try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
       } catch (e) {
         if (e.code === 'nofolder' && !again.has(sp.id)) { again.add(sp.id); todo.push(sp); continue; }   // ο φάκελος άλλαξε: μία φορά ακόμα, με νέα αναζήτηση

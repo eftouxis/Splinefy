@@ -1,5 +1,6 @@
 // «Πρόσφατα διαγραμμένα»: the groups of deletes of the last 30 days (trash records, synced like everything else)
 import * as store from './store.js';
+import { tsOf } from './hlc.js';
 import { eur, dFull } from './util.js';
 
 export const DAYS = 30;
@@ -41,3 +42,14 @@ export function recent() {
   const from = Date.now() - DAYS * 864e5;
   return store.records('trash').filter((t) => (t.at || 0) >= from).sort((a, b) => b.at - a.at);
 }
+/** the groups that were brought back in the last 30 days («Αναίρεση» right after the delete, or «Επαναφορά» here): [{…, back: ms, backBy, undo}] */
+export function restored() {
+  const from = Date.now() - DAYS * 864e5; const out = [];
+  for (const { id } of store.visibleSpaces()) for (const t of store.state.data[id]?.recs.values() || []) {
+    if (t.type !== 'trash' || !t._x) continue; const back = tsOf(t._x);
+    if (back >= from) out.push({ ...t, _sp: id, back, backBy: t._u, undo: back - (t.at || 0) < 15000 });
+  }
+  return out.sort((a, b) => b.back - a.back);
+}
+/** a group that was deleted but whose first record is there again (e.g. from a backup) */
+export const present = (t) => (t.items || []).some((i) => { const r = store.anyRecord(i.sp, i.id); return r && !r._x; });
