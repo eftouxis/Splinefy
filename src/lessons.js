@@ -146,8 +146,9 @@ export function payments(stu) {
 export const samePay = (stu, a, d, exceptId = null) => build().pays.find((p) => p.stu === stu && p.d === d && Math.abs((p.a || 0) - a) < 0.005 && p.id !== exceptId) || null;
 /** πιθανές διπλές πληρωμές (ίδιος μαθητής, ποσό, μέρα), εκτός από όσες σημειώθηκαν «είναι σωστές» (dupok) → [[p, p, …], …] */
 export function dupPays() {
-  const by = new Map();
-  for (const p of build().pays) { if (p.dupok || !(p.a > 0)) continue; const k = `${p.stu}|${p.d}|${Math.round(p.a * 100)}`; (by.get(k) || by.set(k, []).get(k)).push(p); }
+  const by = new Map(); const c = build(); const from = addDays(today(), -60);
+  // μόνο πρόσφατες πληρωμές που μπήκαν από την εφαρμογή (tx), όχι το παλιό ιστορικό (lpay / αρχειοθετημένοι μαθητές, όλα με ημερομηνία 30/06)
+  for (const p of c.pays) { if (p.dupok || !(p.a > 0) || p.type !== 'tx' || !p.d || p.d < from || c.byId.get(p.stu)?.archived) continue; const k = `${p.stu}|${p.d}|${Math.round(p.a * 100)}`; (by.get(k) || by.set(k, []).get(k)).push(p); }
   return [...by.values()].filter((l) => l.length > 1).sort((x, y) => (x[0].d < y[0].d ? 1 : -1));
 }
 

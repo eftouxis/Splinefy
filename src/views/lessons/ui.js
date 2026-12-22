@@ -456,7 +456,7 @@ export function confirmCard() {
       <div class="small muted" style="margin:4px 0 8px">Μετά από κάθε μάθημα (ή στο τέλος του μήνα) σε ρωτάω «πλήρωσε;» και με ένα «ναι» μπαίνει το έσοδο και ξεχρεώνεται.${unset.length < L.students().filter((s) => L.isActive(s)).length ? ` Έμειναν ${unset.length}.` : ''}</div>
       ${unset.map((s) => `<div class="row small" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><b class="grow">${esc(L.label(s))}</b>${L.PAYMODES.map(([v, l]) => `<button class="chip" data-pmode="${esc(s.id)}|${v}">${l}</button>`).join('')}</div>`).join('')}
       <button class="btn sm ghost" data-pnudge style="margin-top:4px">Όχι τώρα</button></div>` : '';
-  const dups = L.dupPays();
+  const dups = L.dupPays().slice(0, 5);
   const dupc = dups.length ? `<div class="card"><div class="mid">⚠️ Διπλή πληρωμή;</div>${dups.map((g) => { const st = L.student(g[0].stu);
     return `<div class="item" style="display:block"><div class="small" style="margin-bottom:6px"><b>${esc(st ? L.label(st) : g[0].desc || '')}</b>: ${g.length} πληρωμές των ${eur(g[0].a)} στις ${dShort(g[0].d)}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-pdup="del|${esc(g.map((p) => p.id).join(','))}" style="width:auto;color:var(--red)">🗑 Διαγραφή ${g.length > 2 ? 'των διπλών' : 'της μίας'}</button>
