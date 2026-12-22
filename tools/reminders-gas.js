@@ -13,7 +13,8 @@
 // Το ξαναβλέπεις τρέχοντας «showKey». Νέο κλειδί: «newKey» (μετά βάλε το νέο στην εφαρμογή).
 //
 // Η εφαρμογή στέλνει εδώ μόνο τις υπενθυμίσεις (σημειώσεις μαθητών, Εργασίες, Φάρμακα: κείμενο και ώρα) — τίποτα οικονομικό.
-// Τα email πάνε μόνο στον λογαριασμό που έτρεξε το script.
+// Τα email πάνε μόνο σε εσένα (τον λογαριασμό που έτρεξε το script) και στη διεύθυνση του άλλου που έχεις στην εφαρμογή. Η πρώτη τέτοια
+// διεύθυνση κλειδώνει· σε οποιαδήποτε άλλη δεν στέλνεται τίποτα και σου έρχεται email. Άλλαξε η διεύθυνση; Τρέξε «allowMail».
 // 📅 Ημερολόγιο του Splinefy: διαβάζει όλα τα ημερολόγιά σου και γράφει τις αλλαγές σου (μετακίνηση, αντιγραφή, νέο, αλλαγή, διαγραφή) — calOp.
 // «🔔 Στο κινητό»: το script βάζει γεγονός με ειδοποίηση στο Google Ημερολόγιο «Splinefy» (το βλέπεις στο κινητό σαν ειδοποίηση).
 // Τα Μαθήματα διαβάζουν από εδώ το ημερολόγιο των ιδιαιτέρων (doGet με cal=…), ώστε ο έλεγχος να γίνεται σε κάθε άνοιγμα χωρίς σύνδεση Google.
@@ -41,10 +42,27 @@ function getBig(key, def) {
 function locked(fn) { const l = LockService.getScriptLock(); if (!l.tryLock(20000)) return; try { fn(); } finally { l.releaseLock(); } }
 const nowStr = () => Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm");
 const li = (i) => `<li style="margin:6px 0">${esc(i.icon || '📌')} <b>${esc(i.who)}</b>${i.next ? ` · ${esc(i.next)}` : ''}<br>${esc(i.text)}</li>`;
+// ποιες διευθύνσεις (εκτός από τη δική σου) επιτρέπονται: κι αν μάθει κάποιος το κλειδί, δεν στέλνει email σε τρίτους
+const mailsOf = (list) => { const s = {}; list.forEach((i) => (Array.isArray(i.to) ? i.to : []).forEach((x) => { const a = String(x).trim().toLowerCase(); if (a !== 'me' && a !== me().toLowerCase() && /^[^@\s,;<>]+@[^@\s,;<>]+$/.test(a)) s[a] = 1; })); return Object.keys(s); };
+function allowed(a) {
+  a = String(a).trim().toLowerCase(); if (a === me().toLowerCase()) return true;
+  if (!mailsOf([{ to: [a] }]).length) return false;
+  const l = getBig('allow', null);
+  if (!l) { putBig('allow', [a]); MailApp.sendEmail({ to: me(), subject: 'Splinefy: υπενθυμίσεις και στο ' + a, htmlBody: `Από εδώ και πέρα οι υπενθυμίσεις πάνε σε εσένα και στο <b>${esc(a)}</b>, σε κανέναν άλλον. Δεν το ξέρεις; Τρέξε «newKey» στο script.` }); return true; }
+  if (l.indexOf(a) >= 0) return true;
+  const told = getBig('told', []);
+  if (told.length < 20 && told.indexOf(a) < 0) { putBig('told', told.concat(a)); MailApp.sendEmail({ to: me(), subject: 'Splinefy: δεν στάλθηκε υπενθύμιση στο ' + a, htmlBody: `Η διεύθυνση <b>${esc(a)}</b> δεν είναι στις επιτρεπόμενες (${esc(l.join(', '))}), οπότε η υπενθύμιση ήρθε σε εσένα.<br>Αν την άλλαξες εσύ στην εφαρμογή, τρέξε «allowMail» στο script. Αν όχι, τρέξε «newKey».` }); }
+  return false;
+}
+/** τρέξ' το αν άλλαξες στην εφαρμογή το email του άλλου: επιτρέπονται μόνο όσες διευθύνσεις έχουν οι τωρινές υπενθυμίσεις */
+function allowMail() {
+  const l = mailsOf(getBig('items', [])); if (l.length) putBig('allow', l); else { P.deleteProperty('allow#'); } putBig('told', []);
+  MailApp.sendEmail({ to: me(), subject: 'Splinefy: ποιοι παίρνουν email', htmlBody: l.length ? `Εσύ και: <b>${esc(l.join(', '))}</b>` : 'Μόνο εσύ. Η πρώτη διεύθυνση που θα ζητήσει η εφαρμογή θα κλειδώσει.' });
+}
 function send(list, tail) {
   // grouped by who gets them: «me» = the owner of the script, or another address (Αγωγές «και οι δύο»)
   const groups = {};
-  list.forEach((i) => { const to = (i.to && i.to.length ? i.to : ['me']).map((x) => (x === 'me' ? me() : x)).join(','); (groups[to] = groups[to] || []).push(i); });
+  list.forEach((i) => { const to = (i.to && i.to.length ? i.to : ['me']).map((x) => (x === 'me' || !allowed(x) ? me() : String(x).trim())).filter((x, k, l) => l.indexOf(x) === k).join(','); (groups[to] = groups[to] || []).push(i); });
   Object.keys(groups).forEach((to) => send1(to, groups[to], tail));
 }
 function send1(to, list, tail) {
@@ -144,6 +162,7 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach((x) => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('daily').timeBased().everyDays(1).atHour(7).inTimezone(TZ).create();
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
+  const l = mailsOf(getBig('items', [])); if (l.length && !getBig('allow', null)) putBig('allow', l);      // το email του άλλου, από τις τωρινές υπενθυμίσεις
   calendar();                                                // asks for calendar permission now and makes «Splinefy»
   MailApp.sendEmail({ to: me(), subject: 'Splinefy: το script στήθηκε', htmlBody: `Κλειδί: <b>${key()}</b><br><br>Αν δεν το έχεις κάνει: «Ανάπτυξη → Εφαρμογή ιστού». Μετά, στις Ρυθμίσεις της εφαρμογής βάλε τη διεύθυνση (…/exec) και το κλειδί.` });
 }

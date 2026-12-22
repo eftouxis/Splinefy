@@ -60,8 +60,8 @@ public class MainActivity extends Activity {
                 String host = u.getHost() == null ? "" : u.getHost();
                 if (scheme.equals("http") || scheme.equals("https")) {
                     // the app itself and the Microsoft sign-in (it comes back to the app) stay inside; other links open outside
-                    if (host.equals("eftouxis.github.io") || host.endsWith("login.microsoftonline.com") || host.endsWith("login.live.com")
-                            || host.endsWith("microsoft.com") || host.endsWith("live.com") || host.endsWith("msauth.net") || host.endsWith("msftauth.net")) return false;
+                    if (scheme.equals("https") && (host.equals("eftouxis.github.io") || inside(host, "microsoftonline.com") || inside(host, "microsoft.com")
+                            || inside(host, "live.com") || inside(host, "msauth.net") || inside(host, "msftauth.net"))) return false;
                 }
                 openExternal(u);
                 return true;
@@ -188,10 +188,24 @@ public class MainActivity extends Activity {
         web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
     }
 
+    /** the domain itself or a subdomain of it («login.live.com» yes, «evil-live.com» no) */
+    private static boolean inside(String host, String domain) { return host.equals(domain) || host.endsWith("." + domain); }
+
+    /** links that open outside: web, maps, phone, messages, mail. Nothing else (files, other apps' internal screens) */
+    private static final java.util.Set<String> OUT = new java.util.HashSet<>(Arrays.asList("http", "https", "geo", "tel", "sms", "smsto", "mailto", "waze", "google.navigation", "market"));
+
     void openExternal(Uri u) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, u);
-            if ("intent".equals(u.getScheme())) i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME);
+            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+            Intent i;
+            if (scheme.equals("intent")) {                 // like Chrome: only screens that other apps open to web pages, never a named one
+                i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME);
+                i.addCategory(Intent.CATEGORY_BROWSABLE);
+                i.setComponent(null);
+                i.setSelector(null);
+                i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            } else if (OUT.contains(scheme)) i = new Intent(Intent.ACTION_VIEW, u);
+            else return;
             startActivity(i);
         } catch (Exception ignored) { }
     }

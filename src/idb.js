@@ -30,5 +30,16 @@ export const kvSet = (k, v) => tx('kv', 'readwrite', (s) => s.put(v, k));
 export const baseGet = (k) => tx('base', 'readonly', (s) => s.get(k));
 export const baseSet = (k, v) => tx('base', 'readwrite', (s) => s.put(v, k));
 export const opsAll = () => tx('ops', 'readonly', (s) => s.getAll());
+export const opsCount = () => tx('ops', 'readonly', (s) => s.count());
+/** compaction: in ONE transaction read a value of «base» and all operations, let fn decide, then write the new value and delete those operations */
+export const foldOps = async (key, fn) => {
+  const db = await open();
+  return new Promise((res, rej) => {
+    const t = db.transaction(['base', 'ops'], 'readwrite'), B = t.objectStore('base'), O = t.objectStore('ops'); let n = 0;
+    t.oncomplete = () => res(n); t.onerror = t.onabort = () => rej(t.error);
+    const a = B.get(key), b = O.getAll();
+    b.onsuccess = () => { const out = fn(a.result, b.result); if (!out) return; B.put(out.val, key); for (const k of out.del) O.delete(k); n = out.del.length; };
+  });
+};
 export const opsPut = (list) => tx('ops', 'readwrite', (s) => { for (const o of list) s.put(o); });
 export const wipe = async () => { const db = await open(); for (const st of ['kv', 'base', 'ops']) await tx(st, 'readwrite', (s) => s.clear()); return db; };

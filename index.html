@@ -2,8 +2,8 @@
 <html lang="el">
 <head>
   <meta charset="utf-8">
-  <!-- Ασφάλεια: κώδικας τρέχει μόνο από την εφαρμογή και από τις γνωστές βιβλιοθήκες· κείμενο από δεδομένα (ημερολόγιο, QR, αρχεία) δεν μπορεί να γίνει κώδικας -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com https://apis.google.com https://www.gstatic.com 'unsafe-eval' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <!-- Ασφάλεια: κώδικας τρέχει μόνο από την εφαρμογή και από τις συγκεκριμένες εκδόσεις των βιβλιοθηκών (νέα έκδοση βιβλιοθήκης → άλλαξέ την κι εδώ)· κείμενο από δεδομένα (ημερολόγιο, QR, αρχεία) δεν μπορεί να γίνει κώδικας -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/ https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/ https://cdn.jsdelivr.net/npm/jsqr@1.4.0/ https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/ https://accounts.google.com https://apis.google.com https://www.gstatic.com 'unsafe-eval' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1f3a4d">
   <meta name="apple-mobile-web-app-capable" content="yes">

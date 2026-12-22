@@ -1,5 +1,5 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
-import { records, setting } from './store.js';
+import { records, setting, state } from './store.js';
 import { today, addDays, addMonths, monthKey, norm } from './util.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
@@ -39,7 +39,14 @@ export const REC_OK_FROM = '2026-12-08';
 export const isManual = (def) => def.kind === 'Έξοδο' && (def.pay ? def.pay === 'manual' : !!def.biz);
 /** recurring definitions expanded into dated movements (with one-off overrides) */
 /** biz: false = personal/household items, true = only office (Γραφείο) items, 'all' = both */
+// kept per data version: one page asks for the same list many times
+const RC = new Map(); let rcV = '';
 export function recurringMovements(until = addDays(today(), 60), biz = false) {
+  const v = `${state.version}|${state.user}|${today()}`; if (v !== rcV) { RC.clear(); rcV = v; }
+  const k = `${until}|${biz}`; if (!RC.has(k)) RC.set(k, expand(until, biz));
+  return RC.get(k).slice();
+}
+function expand(until, biz) {
   const out = [];
   const overrides = new Map(records('recx').map((x) => [x.id, x]));
   for (const def of records('rec')) {
@@ -104,11 +111,13 @@ export function categories(kind) {
   return out;
 }
 
+let kwC = { src: null, l: [] };
 /** bill type («Είδος») from description keywords */
 export function billType(desc) {
-  const kw = setting().billKw || []; const t = norm(desc);
+  const src = setting().billKw || []; if (kwC.src !== src) kwC = { src, l: src.filter(([k]) => k).map(([k, v]) => [norm(k), v]) };
+  const t = norm(desc);
   let hit = '';
-  for (const [k, v] of kw) if (k && t.includes(norm(k))) hit = v;
+  for (const [k, v] of kwC.l) if (t.includes(k)) hit = v;
   if (!hit && t.includes('κοινοχρηστ')) hit = 'Κοινόχρηστα';
   return hit;
 }

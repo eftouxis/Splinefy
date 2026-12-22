@@ -19,7 +19,7 @@ const netErr = () => Object.assign(new Error('Δεν υπάρχει σύνδεσ
 export async function signIn(silent = false) {
   if (!CONFIG.clientId) throw new Error('Λείπει το Application ID (config.js).');
   if (offline()) throw netErr();        // αλλιώς ο browser πάει στη σελίδα της Microsoft και δείχνει «η ιστοσελίδα δεν είναι διαθέσιμη»
-  const { v, c } = await pkce(); const st = Math.random().toString(36).slice(2);
+  const { v, c } = await pkce(); const st = b64url(crypto.getRandomValues(new Uint8Array(16)));
   sessionStorage.setItem('pkce', JSON.stringify({ v, st, back: location.hash }));
   const q = new URLSearchParams({ client_id: CONFIG.clientId, response_type: 'code', redirect_uri: redirect(), scope: SCOPES,
     code_challenge: c, code_challenge_method: 'S256', state: st, response_mode: 'query' });
@@ -43,7 +43,7 @@ export async function handleRedirect() {
   if (p.get('error')) { await store.kv.set('authError', p.get('error')); return false; }
   if (p.get('state') !== saved.st) return false;
   await tokenRequest({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: redirect(), code_verifier: saved.v });
-  await store.kv.set('authError', null);
+  await store.kv.set('authError', null); await forgetDirs();
   return true;
 }
 async function accessToken() {
@@ -59,7 +59,7 @@ async function accessToken() {
   }
 }
 export const signedIn = async () => !!(await store.kv.get('token'));
-export async function signOut() { await store.kv.set('token', null); }
+export async function signOut() { await store.kv.set('token', null); await forgetDirs(); }
 
 // ---------- OneDrive (Microsoft Graph) provider ----------
 const G = 'https://graph.microsoft.com/v1.0';
@@ -71,9 +71,23 @@ async function g(path, opt = {}) {
   return r;
 }
 const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+// remembered folder ids (path → {drive, item, at}); forgotten when a folder is gone and when the account changes
+const DIR_MS = 12 * 36e5; let dirMem = null;
+const dirs = async () => (dirMem ||= (await store.kv.get('dirs')) || {});
+async function forgetDirs() { dirMem = {}; await store.kv.set('dirs', null); }
+/** an answer that must exist: 404 on a listing or an upload = the folder itself is gone */
+async function must(r) { if (r) return r; await forgetDirs(); throw Object.assign(new Error('OneDrive: δεν βρέθηκε ο φάκελος'), { code: 'nofolder' }); }
 export const OneDrive = {
-  /** resolve a folder path like «Β & Α/Εφαρμογή»; works for own folders and folders shared with you (added as shortcut) */
+  /** folder of a path; remembered for some hours, so a sync does not look up the same folders again and again */
   async folder(path, create = true) {
+    const known = await dirs(); const hit = known[path];
+    if (hit && Date.now() - hit.at < DIR_MS && hit.at <= Date.now()) return { drive: hit.drive, item: hit.item };
+    const f = await OneDrive.find(path, create); if (!f) return null;
+    known[path] = { ...f, at: Date.now() }; await store.kv.set('dirs', known);
+    return f;
+  },
+  /** resolve a folder path like «Β & Α/Εφαρμογή»; works for own folders and folders shared with you (added as shortcut) */
+  async find(path, create = true) {
     const parts = path.split('/').filter(Boolean);
     let drive = null, item = null;
     for (let i = 0; i < parts.length; i++) {
@@ -98,7 +112,7 @@ export const OneDrive = {
   },
   async list(f) {
     let url = `/drives/${f.drive}/items/${f.item}/children?$select=name,id,size&$top=500`, out = [];
-    while (url) { const j = await (await g(url)).json(); out = out.concat(j.value); url = j['@odata.nextLink']; }
+    while (url) { const j = await (await must(await g(url))).json(); out = out.concat(j.value); url = j['@odata.nextLink']; }
     return out;
   },
   async get(f, name) { const r = await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/content`); return r ? r.json() : null; },
@@ -106,21 +120,22 @@ export const OneDrive = {
   async put(f, name, data) {
     const body = JSON.stringify(data);
     if (body.length < 3.5e6) {
-      await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
+      await must(await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body }));
       return;
     }
     const s = await (await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/createUploadSession`, { method: 'POST' })).json();
     const bytes = new TextEncoder().encode(body); const CH = 3276800;
     for (let o = 0; o < bytes.length; o += CH) {
       const part = bytes.slice(o, o + CH);
-      await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${o}-${o + part.length - 1}/${bytes.length}` }, body: part });
+      const r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${o}-${o + part.length - 1}/${bytes.length}` }, body: part });
+      if (!r.ok) throw new Error(`OneDrive ${r.status}`);        // αλλιώς θα φαινόταν «ανέβηκε» χωρίς να έχει ανέβει
     }
   },
   /** a binary file (PDF, photo) as a Blob, or null if it is not there */
   async getBin(f, name) { const r = await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/content`); return r ? r.blob() : null; },
   /** upload a binary file (Blob / File) */
   async putBin(f, name, blob) {
-    if (blob.size < 3.5e6) { await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/content`, { method: 'PUT', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob }); return; }
+    if (blob.size < 3.5e6) { await must(await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/content`, { method: 'PUT', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob })); return; }
     const s = await (await g(`/drives/${f.drive}/items/${f.item}:/${enc(name)}:/createUploadSession`, { method: 'POST' })).json(); const CH = 3276800;
     for (let o = 0; o < blob.size; o += CH) {
       const part = blob.slice(o, Math.min(o + CH, blob.size));
@@ -149,10 +164,12 @@ export async function syncAll(onStatus = () => {}) {
   running = (async () => {
     const P = provider(); const res = { up: 0, down: 0, errors: [] }; let dirty = false;
     if (!CONFIG.devServer && offline()) { res.offline = true; onStatus(''); return res; }   // χωρίς ίντερνετ: τίποτα, οι αλλαγές σου περιμένουν εδώ
-    for (const sp of store.visibleSpaces()) {
+    const again = new Set();
+    const todo = [...store.visibleSpaces()];
+    for (const sp of todo) {
       try {
         onStatus(`Συγχρονισμός: ${sp.name}…`);
-        const root = await P.folder(sp.folder); const opsF = await P.folder(sp.folder + '/ops');
+        const root = await P.folder(sp.folder), opsF = await P.folder(sp.folder + '/ops');
         // base snapshot
         if (!store.hasBase(sp.id)) {
           const b = await P.get(root, 'base.json'); if (b) await store.importBase(sp.id, b);
@@ -182,12 +199,14 @@ export async function syncAll(onStatus = () => {}) {
         await store.kv.set(`seen:${sp.id}`, [...seen]);
         try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
       } catch (e) {
+        if (e.code === 'nofolder' && !again.has(sp.id)) { again.add(sp.id); todo.push(sp); continue; }   // ο φάκελος άλλαξε: μία φορά ακόμα, με νέα αναζήτηση
         if (e.code === 'offline' || (e.name === 'TypeError' && /fetch|network|load failed/i.test(e.message)) || e.name === 'TimeoutError' || e.name === 'AbortError') { res.offline = true; break; }   // το δίκτυο έπεσε στη μέση: ξανά όταν επανέλθει
         res.errors.push(`${sp.name}: ${e.message}`); if (e.code === 'signin') { res.signin = true; break; }
       }
     }
     if (dirty) store.flush();               // μία ανανέωση στο τέλος, για όλους τους χώρους μαζί
     if (!res.offline) await store.kv.set('lastSync', Date.now());
+    try { await store.compact(); } catch (e) { console.warn('compact', e); }      // το ιστορικό της συσκευής μένει μικρό: γρήγορο άνοιγμα
     onStatus(''); return res;
   })();
   try { return await running; } finally { running = null; }

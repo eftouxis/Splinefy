@@ -16,18 +16,61 @@ export const state = S;
 
 function emptySpace() { return { recs: new Map(), hasBase: false, baseCreated: null }; }
 
+/** The result does not depend on the order in which operations arrive (needed by the compacted log):
+ *  _t = time of the last write per field, plus '*ux' (last undelete) and '*ct' (first write of the type → who created it) */
 function applyOp(sp, op) {
   observe(op.i);
   let r = sp.recs.get(op.r);
   if (!r) { r = { id: op.r, _t: {} }; sp.recs.set(op.r, r); }
-  if (op.ux && r._x && op.i > r._x) { delete r._x; r._u = op.u; r._m = op.i; }     // undelete (restore from a backup)
+  const T = r._t; let hit = false;
+  if (op.ux) {                                       // undelete (restore from a backup)
+    if (op.i > (T['*ux'] || '0')) T['*ux'] = op.i;
+    if (r._x && op.i > r._x) delete r._x;
+    hit = true;
+  }
   if (op.s) {
     for (const [f, v] of Object.entries(op.s)) {
-      const ft = r._t[f] || '0';
-      if (op.i > ft) { r[f] = v; r._t[f] = op.i; r._u = op.u; r._m = op.i; if (f === 'type' && op.u && !r._cu) r._cu = op.u; }     // _cu: ποιος την έφτιαξε
+      if (op.i > (T[f] || '0')) { r[f] = v; T[f] = op.i; hit = true; }
+      if (f === 'type' && op.u && (!T['*ct'] || op.i < T['*ct'])) { T['*ct'] = op.i; r._cu = op.u; }     // _cu: ποιος την έφτιαξε
     }
   }
-  if (op.x && (!r._x || op.i > r._x)) { r._x = op.i; r._u = op.u; r._m = op.i; }
+  if (op.x) { if (op.i > (r._x || '0') && op.i > (T['*ux'] || '0')) r._x = op.i; hit = true; }
+  if (hit && op.i >= (r._m || '0')) { r._u = op.u; r._m = op.i; }
+}
+
+// ---- compaction of the operation log (this device only; the files on OneDrive stay as they are) ----
+// «fold:<space>» in the base store = the already synced operations merged per record: only the latest value of each field, with its time.
+// State = base snapshot + fold + the operations that are still in the log.
+const foldKey = (id) => `fold:${id}`;
+const FOLD_AT = 400;
+function applyFold(sp, fold) {
+  if (!fold) return;
+  observe(fold.max);
+  for (const m of fold.recs) { const r = sp.recs.get(m.id); const c = { ...m, _t: { ...m._t } }; if (r) Object.assign(r, c); else sp.recs.set(m.id, c); }
+}
+const same = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const k = Object.keys(a); return k.length === Object.keys(b).length && k.every((x) => Object.prototype.hasOwnProperty.call(b, x) && same(a[x], b[x]));
+};
+const byTime = (a, b) => (a.i < b.i ? -1 : a.i > b.i ? 1 : 0);
+/** merge the synced operations of a space into its fold; checked before anything is removed (same state with and without) */
+async function compactSpace(id) {
+  return idb.foldOps(foldKey(id), (old, all) => {
+    const mine = all.filter((o) => o.sp === id).sort(byTime); const done = mine.filter((o) => o.synced);
+    if (!done.length) return null;
+    const before = emptySpace(); applyFold(before, old); for (const o of mine) applyOp(before, o);
+    const f = emptySpace(); applyFold(f, old); for (const o of done) applyOp(f, o);
+    const val = { max: done[done.length - 1].i > (old?.max || '0') ? done[done.length - 1].i : old.max, recs: [...f.recs.values()] };
+    const after = emptySpace(); applyFold(after, val); for (const o of mine) if (!o.synced) applyOp(after, o);
+    if (after.recs.size !== before.recs.size || ![...before.recs].every(([k, r]) => same(r, after.recs.get(k)))) { console.warn('compact: check failed', id); return null; }
+    return { val, del: done.map((o) => o.k) };
+  });
+}
+export async function compact(min = FOLD_AT) {
+  if ((await idb.opsCount()) < min) return 0;
+  let n = 0; for (const sp of S.spaces) n += await compactSpace(sp.id);
+  return n;
 }
 
 function loadBase(sp, base) {
@@ -46,6 +89,7 @@ export async function init() {
     S.data[sp.id] = emptySpace();
     const b = await idb.baseGet(sp.id);
     if (b) loadBase(S.data[sp.id], b);
+    applyFold(S.data[sp.id], await idb.baseGet(foldKey(sp.id)));
   }
   const ops = (await idb.opsAll()).sort((a, b) => (a.i < b.i ? -1 : 1));
   for (const o of ops) if (S.data[o.sp]) applyOp(S.data[o.sp], o);
@@ -68,7 +112,8 @@ export async function importBase(spaceId, base) {
   const sp = S.data[spaceId] || (S.data[spaceId] = emptySpace());
   await idb.baseSet(spaceId, base);
   // keep ops; rebuild
-  sp.recs = new Map(); loadBase(sp, base);
+  const fold = await idb.baseGet(foldKey(spaceId));
+  sp.recs = new Map(); loadBase(sp, base); applyFold(sp, fold);
   const ops = (await idb.opsAll()).filter((o) => o.sp === spaceId).sort((a, b) => (a.i < b.i ? -1 : 1));
   for (const o of ops) applyOp(sp, o);
   bump();

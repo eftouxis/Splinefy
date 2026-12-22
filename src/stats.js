@@ -5,11 +5,28 @@ import { today } from './util.js';
 
 let C = { v: -1 };
 const blank = () => ({ inc: 0, exp: 0, cats: new Map(), icats: new Map(), n: 0 });
+function add(MM, k, r, cat, v) {
+  let s = MM.get(k); if (!s) MM.set(k, (s = blank()));
+  s.n++;
+  if (r.kind === 'Έσοδο') { s.inc += -v; s.icats.set(r.cat, (s.icats.get(r.cat) || 0) - v); }
+  else if (SAVE.has(r.cat)) { if (r.cat === 'Επενδύσεις') s.inv = (s.inv || 0) + v; else s.sav = (s.sav || 0) + v; }
+  else { s.exp += v; s.cats.set(cat, (s.cats.get(cat) || 0) + v); }
+}
+/** `${view}|${YYYY-MM-DD}` → totals, for ranges that do not follow months (e.g. school years): made only when asked for */
+function byDay() {
+  const c = cube(); if (c.D) return c.D;
+  const t = today(); c.D = new Map();
+  for (const r of movements()) {
+    if (r.kind === 'Μεταφορά' || r.d > t) continue;
+    const f = fx(r), cat = r.trip && r.kind === 'Έξοδο' ? 'Ταξίδι' : r.cat;
+    for (const [view, col] of VIEWS) if (f[col]) add(c.D, `${view}|${r.md || r.d}`, r, cat, f[col]);
+  }
+  return c.D;
+}
 export function cube() {
   if (C.v === state.version) return C;
   const t = today();
   const M = new Map();                 // `${view}|${YYYY-MM}` → totals
-  const D = new Map();                 // `${view}|${YYYY-MM-DD}` → totals (for ranges that do not follow months, e.g. school years)
   const descs = new Map();             // `${view}|${cat}` → Map(desc → {a, n, last})
   const trips = new Map();             // trip → {N, P, Q, R, S, from, to, n}
   const bills = [];                    // {d, a, kind, cons, period, desc}
@@ -20,13 +37,7 @@ export function cube() {
     const cat = r.trip && r.kind === 'Έξοδο' ? 'Ταξίδι' : r.cat;
     for (const [view, col] of VIEWS) {
       const v = f[col]; if (!v) continue;
-      for (const k of [`${view}|${m}`, `${view}|${d}`]) {
-        const MM = k.length > view.length + 8 ? D : M; let s = MM.get(k); if (!s) MM.set(k, (s = blank()));
-        s.n++;
-        if (r.kind === 'Έσοδο') { s.inc += -v; s.icats.set(r.cat, (s.icats.get(r.cat) || 0) - v); }
-        else if (SAVE.has(r.cat)) { if (r.cat === 'Επενδύσεις') s.inv = (s.inv || 0) + v; else s.sav = (s.sav || 0) + v; }
-        else { s.exp += v; s.cats.set(cat, (s.cats.get(cat) || 0) + v); }
-      }
+      add(M, `${view}|${m}`, r, cat, v);
       if (r.kind === 'Έξοδο' && r.desc) {
         const dk = `${view}|${cat}`; let dm = descs.get(dk); if (!dm) descs.set(dk, (dm = new Map()));
         const key = r.desc.trim().toLowerCase(); const x = dm.get(key) || { desc: r.desc.trim(), a: 0, n: 0, last: '' };
@@ -43,7 +54,7 @@ export function cube() {
       if (b) bills.push({ d: r.d, a: r.a || 0, mine: f.U || 0, kind: b, cons: r.cons ?? null, fix: r.fix ?? null, heat: r.heat ?? null, period: r.period || '', desc: r.desc, id: r.id, sp: r._sp });
     }
   }
-  C = { v: state.version, M, D, descs, trips, bills };
+  C = { v: state.version, M, D: null, descs, trips, bills };
   return C;
 }
 export function month(view, m) { return cube().M.get(`${view}|${m}`) || blank(); }
@@ -61,7 +72,7 @@ export const year = (view, y) => range(view, `${y}-01`, `${y}-12`);
 /** totals between two dates (inclusive 'YYYY-MM-DD') */
 export function dayRange(view, from, to) {
   const out = blank(); const pre = `${view}|`;
-  for (const [k, s] of cube().D) {
+  for (const [k, s] of byDay()) {
     if (!k.startsWith(pre)) continue; const d = k.slice(pre.length); if (d < from || d > to) continue;
     out.inc += s.inc; out.exp += s.exp; out.n += s.n; out.inv = (out.inv || 0) + (s.inv || 0); out.sav = (out.sav || 0) + (s.sav || 0);
     for (const [c, x] of s.cats) out.cats.set(c, (out.cats.get(c) || 0) + x);

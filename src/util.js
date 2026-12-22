@@ -10,11 +10,11 @@ export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 export const today = () => iso(new Date());
 export const parseISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
+/** same day n months later (31 → last day of a shorter month); plain arithmetic, recurring items call it thousands of times */
 export const addMonths = (s, n) => {
-  const d = parseISO(s); const day = d.getDate();
-  d.setDate(1); d.setMonth(d.getMonth() + n);
-  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  d.setDate(Math.min(day, last)); return iso(d);
+  const [y0, m0, d0] = s.split('-').map(Number); const k = y0 * 12 + m0 - 1 + n, y = Math.floor(k / 12), m = k - y * 12 + 1;
+  const last = m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
+  return `${y}-${pad(m)}-${pad(Math.min(d0, last))}`;
 };
 export const monthKey = (s) => s.slice(0, 7);
 export const MONTHS = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
