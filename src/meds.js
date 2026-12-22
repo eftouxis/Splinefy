@@ -8,6 +8,7 @@ import * as store from './store.js';
 import { addDays, addMonths } from './util.js';
 
 const H = 36e5;
+const SHOW = H;                                                                    // a dose shows on the home page this long before its time
 export const pad = (n) => String(n).padStart(2, '0');
 export const local = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 export const ms = (s) => new Date(s).getTime();
@@ -37,11 +38,12 @@ export function doses(m, horizon = Date.now() + 10 * 24 * H) {
       if (!wd.length || wd.includes(day.getDay())) for (const t of times) { const at = ms(`${d}T${t}`); if (at >= st && (at >= tf || tk[local(at)])) out.push({ k: out.length, at, given: tk[local(at)] ? ms(tk[local(at)]) : null, h: 0, phase: 0 }); }
       d = addDays(d, 1);
     }
-    const now = Date.now(); let lp = -1; out.forEach((x, i) => { if (x.at <= now) lp = i; });
-    // a dose not ticked stays «εκκρεμεί» when the next one's time comes (it can still be ticked late);
-    // it counts as missed only with «✕ δεν δόθηκε», when a later dose was given, or when two more doses have come since
+    const now = Date.now(); let lp = -1; out.forEach((x, i) => { if (x.at <= now + SHOW) lp = i; });
+    // a (3.042): only the latest dose counts — a dose not ticked becomes missed («χαμένη») as soon as the next one shows up
+    // (its time is within the hour, like on the home page); also with «✕ δεν δόθηκε» or when a later dose was given.
+    // A missed one can still be ticked from the history («Πάτα μια ✕ αν τελικά δόθηκε»).
     const sk = m.skip || {}; let lg = -1; out.forEach((x, i) => { if (x.given != null) lg = i; });
-    out.forEach((x, i) => { x.missed = x.given == null && (i < lp - 1 || i < lg || !!sk[local(x.at)]); });
+    out.forEach((x, i) => { x.missed = x.given == null && (i < lp || i < lg || !!sk[local(x.at)]); });
     return out;
   }
   const ph = (m.phases || []).filter((p) => Number(p.days) > 0 && Number(p.h) > 0); if (!m.start || !ph.length) return [];
@@ -88,7 +90,7 @@ export async function give(m, when = Date.now()) {
 /** home: the doses whose time has come (or comes within the hour) and are not ticked — like the Εργασίες.
  *  Only medicines with «Στην Αρχική για ✓» (track) on: a daily pill taken anyway stays off the home page. */
 export function pending(now = Date.now()) {
-  return all().filter((m) => !m.stopped && tracked(m)).flatMap((m) => doses(m).filter((d) => d.given == null && !d.missed && d.at <= now + H).slice(0, isTimes(m) ? 9 : 1).map((d) => ({ m, d })))   // «every N hours»: only the next one (the one after counts from when it is given)
+  return all().filter((m) => !m.stopped && tracked(m)).flatMap((m) => doses(m).filter((d) => d.given == null && !d.missed && d.at <= now + SHOW).slice(isTimes(m) ? -1 : 0, isTimes(m) ? undefined : 1).map((d) => ({ m, d })))   // only the latest one per medicine (older ones are missed; «every N hours»: the one after counts from when it is given)
     .sort((a, b) => a.d.at - b.d.at);
 }
 /** ✓ for one dose (from the home page) */

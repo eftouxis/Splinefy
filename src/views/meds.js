@@ -56,8 +56,8 @@ const pastDoses = (s) => s.ds.filter((d) => d.given != null || d.missed).sort((a
 /** with the ones whose time has come and are not ticked yet («εκκρεμεί») */
 const histDoses = (s) => s.ds.filter((d) => d.given != null || d.missed || d.at <= Date.now()).sort((a, b) => (b.given || b.at) - (a.given || a.at));
 const doseTxt = (d) => (d.given != null ? `✓ ${M.when(d.given)}${Math.abs(d.given - d.at) > 15 * 60000 && d.h === 0 && d.phase === 0 ? ` <span class="muted">(πρόγρ. ${M.hm(d.at)})</span>` : ''}` : `<span class="neg">✕ ${M.when(d.at)}</span>`);
-const recentHtml = (m, s) => { const l = pastDoses(s); if (!l.length) return '';
-  return `<div class="small" style="margin-top:4px;white-space:normal">${l.slice(0, 3).map(doseTxt).join(' · ')}${true ? ` · <a href="#" data-hist="${esc(m.id)}" style="color:var(--brand);text-decoration:none;font-weight:600">ιστορικό ›</a>` : ''}</div>`; };
+const recentHtml = (m, s) => { const l = pastDoses(s);
+  return `<div class="small" style="margin-top:4px;white-space:normal">${l.slice(0, 3).map(doseTxt).concat('').join(' · ')}${true ? `<a href="#" data-hist="${esc(m.id)}" style="color:var(--brand);text-decoration:none;font-weight:600">📋 ιστορικό λήψεων ›</a>` : ''}</div>`; };
 function histSheet(m, ui) {
   const s = M.status(m); const l = histDoses(s); const byDay = new Map();
   for (const d of l) { const k = M.local(d.given || d.at).slice(0, 10); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(d); }
@@ -205,6 +205,7 @@ export function medSheet(ui, m = null, preset = {}) {
     <label class="f"><span>Σύνδεσμος</span><input name="rxUrl" value="${esc(v0.rxUrl || '')}" placeholder="https://…"></label></div>
     ${spPick(m, v0.who)}
     <button class="btn primary" data-ok>Αποθήκευση</button>
+    ${m && M.tracked(m) ? '<button class="btn" data-mhist>📋 Ιστορικό λήψεων</button>' : ''}
     ${m && s?.done ? '<button class="btn" data-undo>↶ Αναίρεση τελευταίας δόσης</button>' : ''}
     ${m && !s?.over ? '<button class="btn" data-stop>Σταμάτησε</button>' : ''}
     ${m ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}
@@ -235,6 +236,7 @@ export function medSheet(ui, m = null, preset = {}) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-undo]')?.addEventListener('click', async () => { await M.ungive(m); close(); ui.toast('Αναιρέθηκε η τελευταία δόση'); });
     el.querySelector('[data-stop]')?.addEventListener('click', async () => { await store.put(m._sp, m.id, { stopped: M.local(Date.now()) }); close(); ui.toast('Σταμάτησε — δεν έρχονται άλλες ειδοποιήσεις'); });
+    el.querySelector('[data-mhist]')?.addEventListener('click', () => { close(); histSheet(m, ui); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(m.name)}»;`, 'Διαγραφή'))) return; await store.del(m._sp, m.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       const name = q('name').value.trim(); if (!name) { ui.toast('Γράψε το φάρμακο'); return; }
