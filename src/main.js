@@ -32,7 +32,8 @@ import calView from './views/cal.js';
 import calExpView from './views/calexp.js';
 import namesView from './views/names.js';
 import goalsView from './views/goals.js';
-import changelogView from './views/changelog.js';
+// «Τι άλλαξε» (150 KB κείμενο): φορτώνει μόνο όταν το ανοίξεις
+const changelogView = { html: () => '<div class="card center small muted">…</div>', mount(root, p, u) { import('./views/changelog.js').then(({ default: v }) => { if (location.hash === '#/changelog') { root.innerHTML = v.html(p, u); v.mount(root, p, u); } }).catch(() => u.toast('Δεν άνοιξε, δοκίμασε ξανά')); } };
 import trashView from './views/trash.js';
 import * as TR from './trash.js';
 import odebtView from './views/odebt.js';

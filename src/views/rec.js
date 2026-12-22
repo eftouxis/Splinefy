@@ -23,8 +23,11 @@ function lastDate(r, upto = today()) {
 }
 const stepFrom = (d, fr) => (fr.unit === 'd' ? addDays(d, fr.every) : addMonths(d, fr.every));
 function nextDate(r, from = today()) {
-  if (!r.start) return null;
-  for (let n = 0; n < 2000; n++) {
+  if (!r.start) return null; const ev = r.every || 1;
+  // κατευθείαν λίγο πριν από το «from», όχι μέρα μέρα από την αρχή
+  const gap = r.unit === 'd' ? Math.floor((Date.parse(from) - Date.parse(r.start)) / 864e5) : (Number(from.slice(0, 4)) - Number(r.start.slice(0, 4))) * 12 + Number(from.slice(5, 7)) - Number(r.start.slice(5, 7));
+  const n0 = Math.max(0, Math.floor(gap / ev) - 1) || 0;
+  for (let n = n0; n < n0 + 2000; n++) {
     const d = r.unit === 'd' ? addDays(r.start, n * (r.every || 1)) : addMonths(r.start, n * (r.every || 1));
     if (r.end && d > r.end) return null;
     if (d >= from) return d;

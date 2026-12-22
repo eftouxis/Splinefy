@@ -1,5 +1,5 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
-import { records, setting, state } from './store.js';
+import { records, setting, state, typeVersion } from './store.js';
 import { today, addDays, addMonths, monthKey, norm } from './util.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
@@ -39,15 +39,22 @@ export const REC_OK_FROM = '2026-12-08';
 export const isManual = (def) => def.kind === 'Έξοδο' && (def.pay ? def.pay === 'manual' : !!def.biz);
 /** recurring definitions expanded into dated movements (with one-off overrides) */
 /** biz: false = personal/household items, true = only office (Γραφείο) items, 'all' = both */
-// kept per data version: one page asks for the same list many times
+// kept until a recurring item changes (a new purchase does not touch them): one page asks for the same list many times
 const RC = new Map(); let rcV = '';
 export function recurringMovements(until = addDays(today(), 60), biz = false) {
-  const v = `${state.version}|${state.user}|${today()}`; if (v !== rcV) { RC.clear(); rcV = v; }
-  const k = `${until}|${biz}`; if (!RC.has(k)) RC.set(k, expand(until, biz));
-  return RC.get(k).slice();
+  const v = `${typeVersion('rec', 'recx')}|${today()}`; if (v !== rcV) { RC.clear(); rcV = v; }
+  const k = `${until}|${biz}`; let l = RC.get(k);
+  if (!l) {
+    const near = addDays(today(), 60);           // τα ως 60 μέρες μπροστά βγαίνουν μία φορά για όλους· κάθε σελίδα παίρνει από εκεί το κομμάτι της
+    if (until > near) l = expand(until, biz).out;
+    else { let N = RC.get('near'); if (!N) RC.set('near', (N = expand(near, 'all'))); l = N.out.filter((r, i) => N.src[i][0] <= until && (biz === 'all' || N.src[i][1] === !!biz)); }
+    RC.set(k, l);
+  }
+  return l.slice();
 }
+/** out: οι κινήσεις · src: για την καθεμία [αρχική μέρα, του γραφείου;] */
 function expand(until, biz) {
-  const out = [];
+  const out = [], src = [];
   const overrides = new Map(records('recx').map((x) => [x.id, x]));
   for (const def of records('rec')) {
     if (biz !== 'all' && !!def.biz !== !!biz) continue;
@@ -57,7 +64,7 @@ function expand(until, biz) {
     for (let n = 0; n < 1000; n++) {
       const d = unit === 'd' ? addDays(def.start, n * every) : addMonths(def.start, n * every);
       if (d > until || (def.end && d > def.end)) break;
-      const oid = `${def.id}@${d}`; const ov = overrides.get(oid) || {};
+      const oid = `${def.id}@${d}`; const ov = overrides.get(oid) || {}; src.push([d, !!def.biz]);
       if (ov.skip) { out.push({ id: oid, type: 'tx', d, a: 0, desc: def.name, cat: def.cat, kind: def.kind, payer: def.payer, for: def.for, rec: def.id, skipped: true, _sp: def._sp }); continue; }
       // income taxed later at the tax return (e.g. rent): only the net counts; the tax waits in Οφειλές → Εφορία
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
@@ -67,12 +74,15 @@ function expand(until, biz) {
                  pend: man && !ov.ok && d >= mFrom && (ov.d || d) <= t ? 1 : null });
     }
   }
-  return out;
+  return { out, src };
 }
 
 /** all movements visible to the current user (records + recurring) */
+let mvC = { v: '', l: [] };
 export function movements() {
-  return records('tx').concat(recurringMovements().filter((r) => !r.pend));   // «Πληρώνω εγώ» items count only after ✓
+  const v = `${typeVersion('tx', 'rec', 'recx')}|${today()}`;
+  if (mvC.v !== v) mvC = { v, l: records('tx').concat(recurringMovements().filter((r) => !r.pend)) };   // «Πληρώνω εγώ» items count only after ✓
+  return mvC.l.slice();
 }
 /** «🧾 Για πληρωμή»: manual recurring items whose day came and wait for ✓ (biz: false household, true office) */
 export const dueList = (biz = false) => recurringMovements(today(), biz).filter((r) => r.pend && !r.skipped).sort((a, b) => (a.d < b.d ? -1 : 1));
@@ -111,14 +121,16 @@ export function categories(kind) {
   return out;
 }
 
-let kwC = { src: null, l: [] };
+let kwC = { src: null, l: [], m: new Map() };
 /** bill type («Είδος») from description keywords */
 export function billType(desc) {
-  const src = setting().billKw || []; if (kwC.src !== src) kwC = { src, l: src.filter(([k]) => k).map(([k, v]) => [norm(k), v]) };
+  const src = setting().billKw || []; if (kwC.src !== src) kwC = { src, m: new Map(), l: src.filter(([k]) => k).map(([k, v]) => [norm(k), v]) };
+  const known = kwC.m.get(desc); if (known !== undefined) return known;
   const t = norm(desc);
   let hit = '';
   for (const [k, v] of kwC.l) if (t.includes(k)) hit = v;
   if (!hit && t.includes('κοινοχρηστ')) hit = 'Κοινόχρηστα';
+  if (kwC.m.size > 5000) kwC.m.clear(); kwC.m.set(desc, hit);
   return hit;
 }
 

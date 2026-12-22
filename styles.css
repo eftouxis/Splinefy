@@ -296,3 +296,5 @@ td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--m
 .clk-d text.sm { font-size: 12.5px; fill: var(--muted); } .clk-d text.on { fill: #fff; font-weight: 700; } :root[data-theme="dark"] .clk-d text.on { fill: #10161c; }
 .clk-b { gap: 8px; margin-top: 8px; } .clk-b .btn { width: auto; margin-top: 0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clk-t button.on { color: #10161c; } :root:not([data-theme="light"]) .clk-d text.on { fill: #10161c; } }
+/* μεγάλες λίστες: ό,τι είναι έξω από την οθόνη δεν στήνεται μέχρι να φτάσεις εκεί */
+.list > .h-item, .list > .item[data-edit] { content-visibility: auto; contain-intrinsic-size: auto 58px; }

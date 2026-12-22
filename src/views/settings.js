@@ -5,7 +5,6 @@ import { CONFIG } from '../config.js';
 import * as EX from '../export.js';
 import { startBal, mySpace } from './list.js';
 import { eur, dFull } from '../util.js';
-import { VERSION, LOG } from './changelog.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
 import * as RM from '../remind.js';
@@ -129,9 +128,10 @@ export default {
     <div class="card"><div class="chips">${[['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([v, l]) => `<button class="chip ${theme === v ? 'on' : ''}" data-theme="${v}">${l}</button>`).join('')}</div></div>
     <details class="small muted center" style="margin:16px 0 4px"><summary style="cursor:pointer">Σε αυτή τη συσκευή: ${esc(S.user || '—')} (αλλαγή)</summary>
       <div class="chips" style="justify-content:center;margin-top:6px">${['Α', 'Β'].map((u) => `<button class="chip ${S.user === u ? 'on' : ''}" data-user="${u}">${u}</button>`).join('')}</div></details>
-    <div class="small muted center" style="margin:4px 0 16px">Συσκευή ${esc(S.device)} · <a href="#/changelog">έκδοση ${VERSION} (${LOG[0][1].slice(0, 5)}) · Τι άλλαξε ›</a></div>`;
+    <div class="small muted center" style="margin:4px 0 16px">Συσκευή ${esc(S.device)} · <a href="#/changelog">έκδοση <span data-ver>…</span> · Τι άλλαξε ›</a></div>`;
   },
   mount(root, p, ui) {
+    import('./changelog.js').then(({ VERSION, LOG }) => { const v = root.querySelector('[data-ver]'); if (v) v.textContent = `${VERSION} (${LOG[0][1].slice(0, 5)})`; }).catch(() => {});
     if (signed === null) sync.signedIn().then((s) => { signed = s; ui.render(); });
     if (!bkInfo || Date.now() - (bkInfo._at || 0) > 60000) Promise.all(store.visibleSpaces().map(async (sp) => [sp.id, await BK.lastBackup(sp.id)])).then((l) => { const n = { ...Object.fromEntries(l), _at: Date.now() }; const ch = JSON.stringify({ ...n, _at: 0 }) !== JSON.stringify({ ...(bkInfo || {}), _at: 0 }); bkInfo = n; if (ch) ui.render(); });
     root.querySelector('[data-restore]')?.addEventListener('click', () => restoreSheet(ui));

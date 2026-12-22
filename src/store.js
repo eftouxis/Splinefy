@@ -14,7 +14,11 @@ const S = {
 };
 export const state = S;
 
-function emptySpace() { return { recs: new Map(), hasBase: false, baseCreated: null }; }
+function emptySpace() { return { recs: new Map(), hasBase: false, baseCreated: null, idx: null }; }
+/** ποια είδη εγγραφών άλλαξαν και πόσες φορές: όποιος υπολογίζει κάτι από λίγα είδη (π.χ. επαναλαμβανόμενα) το κρατάει όσο αυτά δεν αλλάζουν */
+let epoch = 0; const TV = new Map();
+const touch = (type) => TV.set(type, (TV.get(type) || 0) + 1);
+export const typeVersion = (...types) => `${epoch}|${S.user}|${types.map((t) => TV.get(t) || 0).join('|')}`;
 
 /** The result does not depend on the order in which operations arrive (needed by the compacted log):
  *  _t = time of the last write per field, plus '*ux' (last undelete) and '*ct' (first write of the type → who created it) */
@@ -22,7 +26,7 @@ function applyOp(sp, op) {
   observe(op.i);
   let r = sp.recs.get(op.r);
   if (!r) { r = { id: op.r, _t: {} }; sp.recs.set(op.r, r); }
-  const T = r._t; let hit = false;
+  const T = r._t, was = r.type; let hit = false; sp.idx = null;
   if (op.ux) {                                       // undelete (restore from a backup)
     if (op.i > (T['*ux'] || '0')) T['*ux'] = op.i;
     if (r._x && op.i > r._x) delete r._x;
@@ -36,6 +40,7 @@ function applyOp(sp, op) {
   }
   if (op.x) { if (op.i > (r._x || '0') && op.i > (T['*ux'] || '0')) r._x = op.i; hit = true; }
   if (hit && op.i >= (r._m || '0')) { r._u = op.u; r._m = op.i; }
+  touch(r.type); if (was !== r.type) touch(was);
 }
 
 // ---- compaction of the operation log (this device only; the files on OneDrive stay as they are) ----
@@ -45,7 +50,7 @@ const foldKey = (id) => `fold:${id}`;
 const FOLD_AT = 400;
 function applyFold(sp, fold) {
   if (!fold) return;
-  observe(fold.max);
+  observe(fold.max); sp.idx = null; epoch++;
   for (const m of fold.recs) { const r = sp.recs.get(m.id); const c = { ...m, _t: { ...m._t } }; if (r) Object.assign(r, c); else sp.recs.set(m.id, c); }
 }
 const same = (a, b) => {
@@ -75,7 +80,7 @@ export async function compact(min = FOLD_AT) {
 
 function loadBase(sp, base) {
   for (const rec of base.records) { rec._t = {}; sp.recs.set(rec.id, rec); }
-  sp.hasBase = true; sp.baseCreated = base.created;
+  sp.hasBase = true; sp.baseCreated = base.created; sp.idx = null; epoch++;
 }
 
 export async function init() {
@@ -101,7 +106,7 @@ function bump() { S.version++; for (const f of S.listeners) f(S.version); }
 
 export async function setUser(u) { S.user = u; await idb.kvSet('user', u); bump(); }
 export async function setSpaces(list) {
-  S.spaces = list; await idb.kvSet('spaces', list);
+  S.spaces = list; epoch++; await idb.kvSet('spaces', list);
   for (const sp of list) if (!S.data[sp.id]) S.data[sp.id] = emptySpace();
   bump();
 }
@@ -236,7 +241,8 @@ export function records(type, spaces = visibleSpaces().map((s) => s.id)) {
   const out = [];
   for (const sid of spaces) {
     const sp = S.data[sid]; if (!sp) continue;
-    for (const r of sp.recs.values()) if (r.type === type && !r._x) { r._sp = sid; out.push(r); }
+    if (!sp.idx) { sp.idx = new Map(); for (const r of sp.recs.values()) if (!r._x) { r._sp = sid; const l = sp.idx.get(r.type); if (l) l.push(r); else sp.idx.set(r.type, [r]); } }   // ανά είδος, μέχρι την επόμενη αλλαγή
+    const l = sp.idx.get(type); if (l) for (const r of l) out.push(r);
   }
   return out;
 }

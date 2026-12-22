@@ -4,8 +4,9 @@ import * as store from '../store.js';
 import { sheet } from './lessons/ui.js';
 import { categories } from '../ledger.js';
 
-const key1 = (s) => norm(s).replace(/[.,;:!()«»"'’\-–_/]+/g, ' ').replace(/\s+/g, ' ').trim();
-const key2 = (s) => key1(s).split(' ').sort().join(' ');
+const memo = (fn) => { const m = new Map(); return (s) => { let v = m.get(s); if (v === undefined) { if (m.size > 9000) m.clear(); m.set(s, (v = fn(s))); } return v; }; };      // το ίδιο όνομα υπάρχει σε εκατοντάδες κινήσεις
+const key1 = memo((s) => norm(s).replace(/[.,;:!()«»"'’\-–_/]+/g, ' ').replace(/\s+/g, ' ').trim());
+const key2 = memo((s) => key1(s).split(' ').sort().join(' '));
 let q = '';
 /** every editable record that carries a name: movements (desc) and recurring items (name) */
 function items() {
