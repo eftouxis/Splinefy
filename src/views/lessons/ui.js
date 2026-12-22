@@ -109,7 +109,7 @@ export function lessonSheet(stu, d, ui) {
   let h = l ? cur : (st.dur || 1), time = l?.time || '';
   const opts = [...new Set([1, 1.5, 2, st.dur || 1].map((x) => Math.round(x * 1e6) / 1e6))].sort((a, b) => a - b);
   sheet(`<div class="row"><div class="grow"><div class="mid">${esc(L.label(st))}</div><div class="small muted">${dShort(d)} ${d.slice(0, 4)}${hol ? ' · ' + esc(hol.name) : ''}</div></div>
-      <div class="small muted right">${sched ? 'Πρόγραμμα: ' + hoursTxt(sched) : 'Εκτός προγράμματος'}<br>${(() => { const b = L.balance(stu); return Math.abs(b) < 0.005 ? 'εξοφλημένος' : b > 0 ? `<b class="neg">χρωστάει ${eur(b)}</b>` : `<span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(stu); return pp ? ` · ${pp.n} μαθ. ως ${dShort(pp.until || d)}` : ''; })()}</span>`; })()}</div></div>
+      <div class="small muted right">${sched ? 'Πρόγραμμα: ' + hoursTxt(sched) : 'Εκτός προγράμματος'}<br>${(() => { const b = L.balance(stu); return Math.abs(b) < 0.005 ? 'εξοφλημένος' : b > 0 ? `<b class="neg">χρωστάει ${eur(b)}</b>` : `<span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(stu); return pp?.n ? ` · ${pp.n} μαθ. ως ${dShort(pp.until || d)}` : ''; })()}</span>`; })()}</div></div>
     <label class="f" style="margin-top:12px"><span>Ώρες</span>${segBtns('h', opts.map((x) => [x, x ? fmtH(x) : 'Δεν έγινε']), h)}</label>
     <div class="grid2"><label class="f"><span>Άλλη διάρκεια (π.χ. 1:20)</span><input name="hx" inputmode="decimal" placeholder="${fmtH(h)}"></label>
       <label class="f"><span>Ώρα έναρξης</span><input type="time" name="t0" value="${esc(startHM(time))}"></label></div>
@@ -253,9 +253,12 @@ export function paySheet(ui, stu0 = null, tx = null) {
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm('Διαγραφή της πληρωμής;', 'Διαγραφή'))) return; await store.del(L.LSP, tx.id); close(); ui.toast('Διαγράφηκε'); });
     el.querySelector('[data-ok]').onclick = async () => {
       const a = parseAmount(inp.value); if (!a) { ui.toast('Γράψε ποσό'); return; }
-      const st = L.student(stu);
+      const st = L.student(stu); const dd0 = el.querySelector('[name=d]').value || today();
+      const ex = L.samePay(stu, a, dd0, tx?.id);
+      if (ex && !(await ui.confirm(`Υπάρχει ήδη πληρωμή ${eur(a)} από ${esc(L.label(st))} στις ${dShort(dd0)}. Να μπει και δεύτερη;`, 'Ναι, και δεύτερη', false))) return;
+      if (ex) await store.put(ex._sp || L.LSP, ex.id, { dupok: 1 });
       await store.put(L.LSP, tx?.id || null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d: el.querySelector('[name=d]').value || today(),
-        desc: st.full || st.name, stu, note: el.querySelector('[name=note]').value.trim() || null, md: mdOf(MM.value, el.querySelector('[name=d]').value || today()) });
+        desc: st.full || st.name, stu, dupok: ex ? 1 : (tx?.dupok || null), note: el.querySelector('[name=note]').value.trim() || null, md: mdOf(MM.value, el.querySelector('[name=d]').value || today()) });
       const dd = el.querySelector('[name=d]').value || today(); const imp = el.querySelector('[name=nimp]').value.trim(), nt = el.querySelector('[name=nnote]').value.trim();
       if (imp) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: imp, imp: 1, done: null });
       if (nt) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: nt, imp: null });
@@ -453,7 +456,12 @@ export function confirmCard() {
       <div class="small muted" style="margin:4px 0 8px">Μετά από κάθε μάθημα (ή στο τέλος του μήνα) σε ρωτάω «πλήρωσε;» και με ένα «ναι» μπαίνει το έσοδο και ξεχρεώνεται.${unset.length < L.students().filter((s) => L.isActive(s)).length ? ` Έμειναν ${unset.length}.` : ''}</div>
       ${unset.map((s) => `<div class="row small" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><b class="grow">${esc(L.label(s))}</b>${L.PAYMODES.map(([v, l]) => `<button class="chip" data-pmode="${esc(s.id)}|${v}">${l}</button>`).join('')}</div>`).join('')}
       <button class="btn sm ghost" data-pnudge style="margin-top:4px">Όχι τώρα</button></div>` : '';
-  if (!list.length) return setup;
+  const dups = L.dupPays();
+  const dupc = dups.length ? `<div class="card"><div class="mid">⚠️ Διπλή πληρωμή;</div>${dups.map((g) => { const st = L.student(g[0].stu);
+    return `<div class="item" style="display:block"><div class="small" style="margin-bottom:6px"><b>${esc(st ? L.label(st) : g[0].desc || '')}</b>: ${g.length} πληρωμές των ${eur(g[0].a)} στις ${dShort(g[0].d)}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-pdup="del|${esc(g.map((p) => p.id).join(','))}" style="width:auto;color:var(--red)">🗑 Διαγραφή ${g.length > 2 ? 'των διπλών' : 'της μίας'}</button>
+      <button class="btn sm ghost" data-pdup="ok|${esc(g.map((p) => p.id).join(','))}" style="width:auto">Είναι σωστές</button></div></div>`; }).join('')}</div>` : '';
+  if (!list.length) return dupc + setup;
   const row = (x, i) => {
     const nm = esc(L.label(x.st)); const bal = L.balance(x.st.id); const pt = L.partsTxt(x.parts);
     const when = x.mode === 'lesson' ? `${dShort(x.d)}${x.l.time ? ' · ' + esc(String(x.l.time).slice(0, 5)) : ''} · ${hoursTxt(x.l.h)}` : `${MONTHS[Number(x.m.slice(5)) - 1]} · ${x.n} ${x.n === 1 ? 'μάθημα' : 'μαθήματα'}`;
@@ -467,15 +475,27 @@ export function confirmCard() {
         <button class="btn sm" data-pother="${i}" style="width:auto">Άλλο ποσό</button><button class="btn sm ghost" data-plater="${i}" style="width:auto">Όχι ακόμα</button>
         ${x.mode === 'lesson' ? `<button class="btn sm ghost" data-pnot="${i}" style="width:auto">Δεν έγινε</button>` : ''}</div></div>`;
   };
-  return `<div class="card" style="padding-bottom:6px"><div class="mid">💶 Πλήρωσε; <span class="small muted">(${list.length})</span></div><div class="list" style="margin-top:8px">${list.slice(0, 6).map(row).join('')}</div>
+  return `${dupc}<div class="card" style="padding-bottom:6px"><div class="mid">💶 Πλήρωσε; <span class="small muted">(${list.length})</span></div><div class="list" style="margin-top:8px">${list.slice(0, 6).map(row).join('')}</div>
     ${list.length > 6 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 6}…</div>` : ''}</div>${setup}`;
 }
 /** η απάντηση κλείνει όλες τις ερωτήσεις του μαθητή που μαζεύτηκαν σε αυτό το «πλήρωσε;» (one = μόνο αυτό το μάθημα, π.χ. «Δεν έγινε») */
 const cAck = async (x, ans, a = null, one = false) => { for (const k of (one ? [x.k] : x.ks || [x.k])) await store.put(L.LSP, `la:${k}`, { type: 'lack', k, ans, a: k === x.k ? a : null, at: today() }); };
 /** «Ναι» στο «Πλήρωσε;»: έσοδο «Ιδιαίτερα» + απάντηση (και από την ειδοποίηση του κινητού) */
+const payBusy = new Set();     // διπλό πάτημα / ειδοποίηση + κάρτα μαζί → μία πληρωμή
 export async function confirmPay(ui, x, a, d = today()) {
   const st = x.st; const m = x.mode === 'month' ? x.m : null;
-  await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d, desc: st.full || st.name, stu: st.id,
+  const bk = `${st.id}|${d}|${a}`; if (payBusy.has(bk)) return; payBusy.add(bk);
+  try {
+    const ex = L.samePay(st.id, a, d);
+    if (ex && !(await ui.confirm(`Υπάρχει ήδη πληρωμή ${eur(a)} από ${esc(L.label(st))} στις ${dShort(d)}. Να μπει και δεύτερη;`, 'Ναι, και δεύτερη', false))) {
+      await cAck(x, 'paid', a); ui.toast('Δεν μπήκε ξανά — η πληρωμή υπάρχει ήδη'); return;
+    }
+    if (ex) await store.put(ex._sp || L.LSP, ex.id, { dupok: 1 });
+    await payNow(ui, x, a, d, st, m, ex ? 1 : null);
+  } finally { setTimeout(() => payBusy.delete(bk), 4000); }
+}
+async function payNow(ui, x, a, d, st, m, dupok) {
+  await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d, desc: st.full || st.name, stu: st.id, dupok,
     note: x.parts && x.parts.length > 1 && a >= x.a - 0.005 ? x.parts.filter((p) => p.m).map((p) => MONTHS[Number(p.m.slice(5)) - 1]).reverse().join(' + ') : m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
   await cAck(x, 'paid', a);
   cashPop(a);
@@ -497,7 +517,11 @@ export function confirmOther(ui, x) {
 }
 export function bindConfirm(root, ui) {
   root.querySelectorAll('[data-gostu]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ui.go(`#/lessons/s/${b.dataset.gostu}`); }));
-  if (!root.querySelector('[data-pyes],[data-pmode],[data-pnudge]')) return;
+  if (!root.querySelector('[data-pyes],[data-pmode],[data-pnudge],[data-pdup]')) return;
+  root.querySelectorAll('[data-pdup]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation();
+    const [act, ids] = b.dataset.pdup.split('|'); const ps = ids.split(',').map((id) => L.payments().find((p) => p.id === id)).filter(Boolean); if (ps.length < 2) return;
+    if (act === 'ok') { for (const p of ps) await store.put(p._sp || L.LSP, p.id, { dupok: 1 }); ui.toast('Εντάξει, μένουν όλες'); return; }
+    for (const p of ps.slice(1)) await store.del(p._sp || L.LSP, p.id); ui.toast(`Διαγράφηκε${ps.length > 2 ? 'αν οι διπλές' : ' η μία'} ✓`); }));
   const list = L.toConfirm(); const t = today();
   const ack = cAck; const pay = (x, a, d = t) => confirmPay(ui, x, a, d);
   const get = (b, k) => list[Number(b.dataset[k])];

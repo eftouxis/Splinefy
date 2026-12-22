@@ -142,6 +142,15 @@ export function payments(stu) {
   return build().pays.filter((p) => !stu || p.stu === stu).sort((a, b) => (a.d < b.d ? 1 : -1));
 }
 
+/** πληρωμή με ίδιο ποσό την ίδια μέρα για τον ίδιο μαθητή (έλεγχος πριν την καταχώριση — να μη μπει κατά λάθος δύο φορές) */
+export const samePay = (stu, a, d, exceptId = null) => build().pays.find((p) => p.stu === stu && p.d === d && Math.abs((p.a || 0) - a) < 0.005 && p.id !== exceptId) || null;
+/** πιθανές διπλές πληρωμές (ίδιος μαθητής, ποσό, μέρα), εκτός από όσες σημειώθηκαν «είναι σωστές» (dupok) → [[p, p, …], …] */
+export function dupPays() {
+  const by = new Map();
+  for (const p of build().pays) { if (p.dupok || !(p.a > 0)) continue; const k = `${p.stu}|${p.d}|${Math.round(p.a * 100)}`; (by.get(k) || by.set(k, []).get(k)).push(p); }
+  return [...by.values()].filter((l) => l.length > 1).sort((x, y) => (x[0].d < y[0].d ? 1 : -1));
+}
+
 /** price per hour at a date (price / duration; later price changes in «rates») */
 export function rateAt(st, d) {
   if (!st) return 0;
