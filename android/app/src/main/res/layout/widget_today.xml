@@ -42,22 +42,5 @@
             android:textSize="13sp" android:textColor="@color/w_text" android:maxLines="1" android:ellipsize="end"
             android:paddingTop="4dp" android:paddingBottom="4dp" android:visibility="gone" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/cards" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:gravity="center_vertical"
-        android:paddingTop="8dp">
-        <TextView android:id="@+id/e0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="46dp"
-            android:background="@drawable/exp_btn" android:gravity="center" android:text="Έξοδο"
-            android:textSize="13sp" android:textColor="#ffffff" android:textStyle="bold" android:maxLines="2" android:includeFontPadding="false" />
-        <TextView android:id="@+id/c1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="46dp"
-            android:layout_marginStart="6dp" android:background="@drawable/card_btn" android:gravity="center"
-            android:textSize="12sp" android:textColor="@color/w_btn_text" android:maxLines="2" android:ellipsize="end"
-            android:lineSpacingMultiplier="0.9" android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone" />
-        <TextView android:id="@+id/c2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="46dp"
-            android:layout_marginStart="6dp" android:background="@drawable/card_btn" android:gravity="center"
-            android:textSize="12sp" android:textColor="@color/w_btn_text" android:maxLines="2" android:ellipsize="end"
-            android:lineSpacingMultiplier="0.9" android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone" />
-        <TextView android:id="@+id/c3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="46dp"
-            android:layout_marginStart="6dp" android:background="@drawable/card_btn" android:gravity="center"
-            android:textSize="12sp" android:textColor="@color/w_btn_text" android:maxLines="2" android:ellipsize="end"
-            android:lineSpacingMultiplier="0.9" android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone" />
-    </LinearLayout>
+    <include layout="@layout/w_cards" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
 </LinearLayout>

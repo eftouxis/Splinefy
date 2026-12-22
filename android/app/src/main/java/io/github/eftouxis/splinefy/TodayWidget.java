@@ -38,28 +38,36 @@ public class TodayWidget extends AppWidgetProvider {
         planMidnight(c);
     }
 
-    static final int[] CARD_BTNS = {R.id.c1, R.id.c2, R.id.c3};
+    static final int[] CARD_BTNS = {R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8, R.id.c9, R.id.c10, R.id.c11, R.id.c12, R.id.c13, R.id.c14, R.id.c15};
+    static final int[] CARD_ROWS = {R.id.cr1, R.id.cr2, R.id.cr3};
 
     static JSONObject data(Context c) {
         try { return new JSONObject(c.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("data", "{}")); } catch (Exception e) { return new JSONObject(); }
     }
 
-    /** 📌 1–3 cards as buttons that open the QR straight away; returns how many */
+    /** 🏠 (app home), Έξοδο and the cards picked in Κάρτες → 📲 Widget (page sends «wc»: [{name, h}]; older pages only «cards» = 📌 1–3).
+     *  3 cards next to Έξοδο, then rows of 4 below; returns how many cards */
     static int cardButtons(Context c, RemoteViews v, JSONObject o) {
+        Intent home = new Intent(c, MainActivity.class).putExtra("hash", "#/").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setOnClickPendingIntent(R.id.home, PendingIntent.getActivity(c, 6, home, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         Intent exp = new Intent(c, MainActivity.class).putExtra("hash", "#/add/exp").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.e0, PendingIntent.getActivity(c, 9, exp, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        for (int b : CARD_BTNS) v.setViewVisibility(b, View.GONE);
-        JSONArray cs = o.optJSONArray("cards");
+        JSONArray cs = o.optJSONArray("wc");
+        boolean old = cs == null;
+        if (old) cs = o.optJSONArray("cards");
         int n = 0;
         if (cs != null) for (int i = 0; i < cs.length() && n < CARD_BTNS.length; i++) {
             JSONObject x = cs.optJSONObject(i); if (x == null) continue;
-            int pin = x.optInt("n");
-            Intent open = new Intent(c, MainActivity.class).putExtra("hash", "#/cards/pin/" + pin).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            String h = old ? "#/cards/pin/" + x.optInt("n") : x.optString("h", "#/cards");
+            Intent open = new Intent(c, MainActivity.class).putExtra("hash", h).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             v.setTextViewText(CARD_BTNS[n], x.optString("name"));
-            v.setOnClickPendingIntent(CARD_BTNS[n], PendingIntent.getActivity(c, 100 + pin, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            v.setOnClickPendingIntent(CARD_BTNS[n], PendingIntent.getActivity(c, 100 + n, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             v.setViewVisibility(CARD_BTNS[n], View.VISIBLE);
             n++;
         }
+        // the rest: hidden in the first row (Έξοδο stretches), kept as blank space in a started row below so the grid stays even
+        for (int i = n; i < CARD_BTNS.length; i++) v.setViewVisibility(CARD_BTNS[i], i < 3 ? View.GONE : View.INVISIBLE);
+        for (int r = 0; r < CARD_ROWS.length; r++) v.setViewVisibility(CARD_ROWS[r], n > 3 + r * 4 ? View.VISIBLE : View.GONE);
         return n;
     }
 

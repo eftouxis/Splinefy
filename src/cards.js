@@ -38,6 +38,22 @@ export async function setPin(c, n) {
   const p = { ...(c.pin || {}) }; if (n) p[me] = Number(n); else delete p[me];
   await store.put(c._sp, c.id, { pin: p });
 }
+/** 📲 κάρτες στο widget του κινητού: wid = { άτομο: θέση } (0 = όχι). Όσο δεν έχει διαλέξει ποτέ, μπαίνουν οι 📌 1–3 όπως πριν. */
+export const widOf = (c) => Number((c.wid || {})[store.state.user] || 0);
+const widPicked = () => all().some((c) => c.wid && store.state.user in c.wid);
+export const widCards = () => (widPicked()
+  ? all().filter((c) => widOf(c) > 0 && !c.arch).sort((a, b) => widOf(a) - widOf(b))
+  : [1, 2, 3].map(byPin).filter((c) => c && !c.arch));
+export const WID_MAX = 15;
+/** αποθηκεύει τη σειρά (ids)· όσες έφυγαν (και οι 📌 που έμπαιναν μόνες τους) παίρνουν 0 */
+export async function setWid(ids) {
+  const me = store.state.user, cur = widCards().map((c) => c.id);
+  for (const c of all()) {
+    const i = ids.indexOf(c.id), v = i >= 0 ? i + 1 : 0, had = (c.wid || {})[me];
+    if (had === v || (had === undefined && !v && !cur.includes(c.id))) continue;
+    await store.put(c._sp, c.id, { wid: { ...(c.wid || {}), [me]: v } });
+  }
+}
 export const hex = (argb) => `#${((Number(argb) >>> 0) & 0xffffff).toString(16).padStart(6, '0')}`;
 /** κείμενο πάνω στο χρώμα: λευκό ή μαύρο */
 export const ink = (h) => { const n = parseInt(String(h || '#888').slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111' : '#fff'; };

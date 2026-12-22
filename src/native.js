@@ -110,9 +110,10 @@ export function update() {
       for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, h: `#/cars/${r.car}`, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
       for (const x of K.kmStale(14)) items.push({ d: t, keep: 1, h: `#/cars/${x.c.id}/km`, t: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}` });
       items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
-      // 📌 1–3 cards (QR): quick buttons on the widgets
+      // 📌 1–3 cards (QR) for apk ≤ 18 · «wc» = the cards picked in Κάρτες → 📲 Widget (apk 19+, up to 15)
       const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : ''}${x.c.name || 'Κάρτα ' + x.n}` }));
-      const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards };
+      const wc = Q.widCards().slice(0, Q.WID_MAX).map((c) => ({ name: `${c.emo ? c.emo + ' ' : ''}${c.name || 'Κάρτα'}`, h: `#/cards/${c.id}` }));
+      const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards, wc };
       // 🌡️ widget «Πυρετός» (apk 14+): τι μετρήθηκε/δόθηκε τις τελευταίες 36 ώρες και από πότε επιτρέπεται κάθε αντιπυρετικό
       if (typeof N.fever === 'function') { try { const HL = await import('./health.js'); const fv = JSON.stringify({ kids: HL.feverWidget() }); if (fv !== update.fever) { update.fever = fv; N.fever(fv); } } catch (e) { console.warn('fever', e); } }
       const sig = JSON.stringify([sched, w]);

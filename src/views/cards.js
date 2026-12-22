@@ -19,7 +19,7 @@ const tile = (c) => { const bg = c.color || '#5b6b7a', fg = K.ink(bg);
     <div style="background:${esc(bg)};color:${fg};padding:12px 12px 10px;min-height:64px;display:flex;align-items:center;gap:10px">
       ${iconHtml(c)}
       <div style="font-weight:700;font-size:15px;line-height:1.2;word-break:break-word">${esc(c.name)}</div></div>
-    <div class="small muted" style="padding:6px 12px 8px;display:flex;gap:6px">${c.star ? '⭐' : ''}${K.pinOf(c) ? `📌${K.pinOf(c)}` : ''}<span class="grow">${esc(ownerTxt(c))}</span><span>${c.fmt === 'QR_CODE' ? '▦' : '║▌'}</span></div></button>`; };
+    <div class="small muted" style="padding:6px 12px 8px;display:flex;gap:6px">${c.star ? '⭐' : ''}${K.pinOf(c) ? `📌${K.pinOf(c)}` : ''}${K.widOf(c) ? '📲' : ''}<span class="grow">${esc(ownerTxt(c))}</span><span>${c.fmt === 'QR_CODE' ? '▦' : '║▌'}</span></div></button>`; };
 
 /** η κάρτα σε όλη την οθόνη, λευκό φόντο, οθόνη ανοιχτή */
 export function showCard(c, u = ui) {
@@ -120,6 +120,29 @@ function scan(done) {
     } catch (e) { ui.toast('Δεν άνοιξε η κάμερα: ' + e.message, 4000); stop(); }
   });
 }
+/** 📲 ποιες κάρτες μπαίνουν στο widget του κινητού και με ποια σειρά (η καθεμία ανοίγει με ένα πάτημα) */
+function widSheet() {
+  let ids = K.widCards().map((c) => c.id);
+  const pool = () => K.sorted(K.all().filter((c) => !c.arch && K.visible(c, '')), 'name');
+  const nm = (c) => `${c.emo ? c.emo + ' ' : ''}${c.name || 'Κάρτα'}`;
+  const body = () => { const by = new Map(K.all().map((c) => [c.id, c])); const on = ids.map((id) => by.get(id)).filter(Boolean); const rest = pool().filter((c) => !ids.includes(c.id));
+    return `<div class="small muted" style="margin:2px 2px 8px">Στο widget (${on.length}/${K.WID_MAX}) — οι 3 πρώτες δίπλα στο «Έξοδο», οι υπόλοιπες από κάτω, 4 ανά σειρά:</div>
+      <div class="list">${on.length ? on.map((c, i) => `<div class="item"><span class="grow">${i + 1}. ${esc(nm(c))}</span>
+        <button type="button" class="btn sm ghost" data-up="${i}" style="width:auto" ${i ? '' : 'disabled'}>▲</button><button type="button" class="btn sm ghost" data-dn="${i}" style="width:auto" ${i < on.length - 1 ? '' : 'disabled'}>▼</button><button type="button" class="btn sm ghost" data-rm="${esc(c.id)}" style="width:auto">✕</button></div>`).join('') : '<div class="item muted">Καμία ακόμα — πάτα μία από κάτω.</div>'}</div>
+      ${rest.length ? `<div class="small muted" style="margin:12px 2px 6px">Πρόσθεσε:</div><div class="chips">${rest.map((c) => `<button type="button" class="chip" data-add="${esc(c.id)}" ${on.length >= K.WID_MAX ? 'disabled' : ''}>＋ ${esc(nm(c))}</button>`).join('')}</div>` : ''}`; };
+  sheet(`<div class="mid">📲 Κάρτες στο widget</div><div data-wb>${body()}</div>
+    <div class="small muted" style="margin:10px 2px">Στο widget υπάρχει και το 🏠 που ανοίγει την αρχική. Αν δεν χωράνε όλες, μεγάλωσε το widget προς τα κάτω.</div>
+    <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    const redraw = () => { el.querySelector('[data-wb]').innerHTML = body(); };
+    el.querySelector('[data-wb]').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+      const sw = (i, j) => { [ids[i], ids[j]] = [ids[j], ids[i]]; };
+      if (b.dataset.add) { if (ids.length < K.WID_MAX) ids.push(b.dataset.add); } else if (b.dataset.rm) ids = ids.filter((x) => x !== b.dataset.rm);
+      else if (b.dataset.up) sw(+b.dataset.up, +b.dataset.up - 1); else if (b.dataset.dn) sw(+b.dataset.dn, +b.dataset.dn + 1); else return;
+      redraw(); });
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-ok]').onclick = async () => { await K.setWid(ids); close(); ui.toast('Το widget ενημερώνεται σε λίγα δευτερόλεπτα ✓', 3000); };
+  });
+}
 /** εισαγωγή από Catima: διαλέγεις ποιες και ποιανού είναι, πριν αποθηκευτούν */
 function importSheet(list) {
   const people = K.people(); const mine = K.mySpace();
@@ -153,7 +176,7 @@ export default {
     const chips = all.length ? `<div class="chips" style="margin-bottom:10px">${[['', 'Όλες'], ['mine', '👤 Δικές μου'], ...others.map((o) => [o, `🧑 ${o}`]), ['shared', '👥 Κοινές']].map(([v, t]) => `<button class="chip ${show === v ? 'on' : ''}" data-show="${esc(v)}">${esc(t)}</button>`).join('')}</div>` : '';
     const sorts = all.length > 1 ? `<div class="row small" style="gap:6px;margin:-2px 0 10px;flex-wrap:wrap"><span class="muted">Σειρά:</span>${K.SORTS.map(([v, t]) => `<button class="chip ${sm === v ? 'on' : ''}" data-sort="${v}" style="margin:0">${t}</button>`).join('')}</div>` : '';
     const grid = (x) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${x.map(tile).join('')}</div>`;
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span>${all.length ? '<button class="btn sm" data-wid style="width:auto">📲 Widget</button>' : ''}<button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
       ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση κάρτας…" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}${sorts}
       ${all.length ? (act.length ? grid(act) : `<div class="card muted center">Καμία κάρτα εδώ.</div>`) : `<div class="card"><b>QR και barcodes σε ένα σημείο</b><div class="small muted" style="margin:6px 0 10px">Κάρτες πόντων, γυμναστήριο, σταθμός, εισιτήρια — δικές σου, της Β ή κοινές. Πρόσθεσε μία με «+ Κάρτα» ή φέρε όλες από το Catima.</div></div>`}
       ${arch.length ? `<button class="btn ghost" data-arch style="margin-top:10px">🗄 Αρχείο (${arch.length}) ${showArch ? '▴' : '▾'}</button>${showArch ? grid(arch) : ''}` : ''}
@@ -164,6 +187,7 @@ export default {
     if (!fixed) { fixed = true; K.fixPrivate().then((n) => { if (n) u.toast(`${n} δικές σου κάρτες πήγαν στον προσωπικό σου χώρο — δεν τις βλέπει πια ο άλλος`, 5000); }); }
     root.querySelector('[data-back]').addEventListener('click', () => u.go('#/apps'));
     root.querySelector('[data-new]').addEventListener('click', () => editSheet());
+    root.querySelector('[data-wid]')?.addEventListener('click', () => widSheet());
     root.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { const c = K.all().find((x) => x.id === b.dataset.c); if (c) showCard(c); }));
     root.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => { try { localStorage.setItem('cardsSort', b.dataset.sort); } catch (_) { /* */ } u.render(); }));
     root.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => { show = b.dataset.show; u.render(); }));

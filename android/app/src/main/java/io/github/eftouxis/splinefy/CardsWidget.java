@@ -9,7 +9,7 @@ import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** Small home-screen widget «Γρήγορα»: ＋ Έξοδο and the 📌 1–3 cards, one tap opens the form / the QR. */
+/** Small home-screen widget «Γρήγορα»: 🏠, ＋ Έξοδο and the cards picked in Κάρτες → 📲 Widget, one tap opens the form / the QR. */
 public class CardsWidget extends AppWidgetProvider {
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);

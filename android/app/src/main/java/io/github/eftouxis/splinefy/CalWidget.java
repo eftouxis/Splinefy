@@ -114,7 +114,8 @@ public class CalWidget extends AppWidgetProvider {
 
     private static RemoteViews render(Context c, int wid, boolean all) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_cal);
-        if (all) { v.setViewVisibility(R.id.cards, android.view.View.VISIBLE); TodayWidget.cardButtons(c, v, TodayWidget.data(c)); upcoming(c, v); }
+        v.setViewVisibility(R.id.cards, all ? android.view.View.VISIBLE : android.view.View.GONE);
+        if (all) { TodayWidget.cardButtons(c, v, TodayWidget.data(c)); upcoming(c, v); }
         v.setOnClickPendingIntent(R.id.opencal, open(c, "#/cal", 44));
         LocalDate t = LocalDate.now();
         v.setTextViewText(R.id.dnum, String.valueOf(t.getDayOfMonth()));
