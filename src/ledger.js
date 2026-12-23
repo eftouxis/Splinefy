@@ -1,6 +1,7 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
 import { records, setting, state, typeVersion } from './store.js';
-import { today, addDays, addMonths, monthKey, norm } from './util.js';
+import { today, addDays, addMonths, monthKey, norm, dayOf } from './util.js';
+import { tsOf } from './hlc.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
 
@@ -62,6 +63,7 @@ function expand(until, biz) {
     if (biz !== 'all' && !!def.biz !== !!biz) continue;
     if (!def.start || !def.a && def.a !== 0) continue;
     const every = def.every || 1, unit = def.unit || 'm';
+    const born = def._t?.type, bornD = born ? dayOf(tsOf(born)) : '';
     const man = isManual(def), mFrom = def.payFrom || REC_OK_FROM, t = today();
     for (let n = 0; n < 1000; n++) {
       const d = unit === 'd' ? addDays(def.start, n * every) : addMonths(def.start, n * every);
@@ -72,7 +74,9 @@ function expand(until, biz) {
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
       out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round(gross * (1 - tx) * 100) / 100 : gross, ...(tx ? { gross, taxA: Math.round(gross * tx * 100) / 100 } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
                  for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null, pm: ov.pm === '-' ? null : ov.pm || efkaMonth(def.name, d, unit, every),
-                 man: man || null, ...(ov.ok && ov._t?.ok ? { _t: { type: ov._t.ok } } : {}),   // ✓: ταξινομείται σαν να γράφτηκε τη στιγμή του ✓
+                 man: man || null,
+                 // ✓: ταξινομείται σαν να γράφτηκε τη στιγμή του ✓ · πρώτη φορά (κίνηση με «↻ Επαναλαμβάνεται», βλ. adoptFirst): τη στιγμή που καταχωρίστηκε
+                 ...(ov.ok && ov._t?.ok ? { _t: { type: ov._t.ok } } : n === 0 && bornD && bornD >= d ? { _t: { type: born }, _cu: def._cu } : {}),
                  pend: man && !ov.ok && d >= mFrom && (ov.d || d) <= t ? 1 : null });
     }
   }

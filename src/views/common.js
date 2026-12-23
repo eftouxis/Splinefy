@@ -1,6 +1,7 @@
-import { esc, eur, dShort, norm, monthLabel } from '../util.js';
+import { esc, eur, dShort, norm, monthLabel, dayOf } from '../util.js';
 import { fx, othSum } from '../ledger.js';
 import { spaceById, state, records } from '../store.js';
+import { tsOf } from '../hlc.js';
 
 export const ICON = {
   'Σούπερ μάρκετ': '🛒', 'Φαγητό έτοιμο': '🍽️', 'Σπίτι': '🏠', 'Πάγια έξοδα': '📄', 'Αγορές': '🛍️', 'Ευζωία': '💆', 'Ιατρικά': '💊',
@@ -38,7 +39,7 @@ export function itemHtml(r, opts = {}) {
   return `<div class="item" data-edit="${esc(r._sp)}/${esc(r.id)}" style="${future || r.skipped ? 'opacity:.55' : ''}">
     <div class="dot">${icon(r)}</div>
     <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}${r.bill === 'Κοινόχρηστα' && r.period && !norm(r.desc || '').includes(norm(r.period.split(' ')[0])) ? ` <span class="small muted">· ${esc(r.period)}</span>` : ''}${pmTag(r)}${r.rec ? ' <span class="small muted">↻</span>' : ''}</div>
-      <div class="s sx">${opts.showDate ? dShort(r.d) + ' · ' : ''}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${String(r.cons).replace('.', ',')} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? 'μέρος Α & Β' : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
+      <div class="s sx">${[opts.showDate && dShort(r.d), entryTime(r)].filter(Boolean).map((x) => x + ' · ').join('')}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${String(r.cons).replace('.', ',')} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? 'μέρος Α & Β' : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
     <div class="right"><div class="amt ${cls}" style="${r.skipped ? 'text-decoration:line-through' : ''}">${sign}${eur(opts.amt != null ? opts.amt : r.a)}</div>${opts.amt != null && Math.abs(opts.amt - (r.a || 0)) > 0.004 ? `<div class="small muted">από ${eur(r.a)}</div>` : ''}</div></div>`;
 }
 export function bindEdit(root, ui) {
@@ -47,3 +48,10 @@ export function bindEdit(root, ui) {
 
 /** when a record was first written (its «type» field never changes) — editing keeps the place in the list */
 export const created = (r) => (r._t && (r._t.type || r._t.d)) || '';
+/** newest first: by day, and inside the day the one written last on top */
+export const newest = (a, b) => { if (a.d !== b.d) return a.d < b.d ? 1 : -1; const x = created(a), y = created(b); return x === y ? 0 : x < y ? 1 : -1; };
+/** «21:04»: the time it was written, only when that was on its own day (a movement written later for an older day shows no time) */
+export function entryTime(r) {
+  const t = tsOf(created(r)); if (!t || dayOf(t) !== r.d) return '';
+  const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}

@@ -82,6 +82,7 @@ export const ui = {
   sync: () => syncState,
   syncNow,
   render,
+  refresh,
 };
 
 // after every delete: «Διαγράφηκε … Αναίρεση» for 10 seconds (one message for a group of deletes)
@@ -143,6 +144,14 @@ export function render() {
     document.body.classList.add('has-sub'); const on = sub.querySelector('.on'); if (on) sub.scrollLeft = on.offsetLeft - sub.clientWidth / 2 + on.clientWidth / 2;
   } else if (sub) { sub.remove(); document.body.classList.remove('has-sub'); }
   if (!view.keepScroll) window.scrollTo(0, 0);
+}
+
+/** redraw for something that happened in the background (e.g. the lessons calendar check): never under a form or while typing,
+ *  because the field is replaced and the phone closes the keyboard */
+function refresh() {
+  const el = document.activeElement;
+  if (!current?.live || (app.contains(el) && el.matches('textarea, input:not([type=checkbox]):not([type=radio])'))) return;
+  render();
 }
 
 let syncTimer = null;

@@ -8,6 +8,8 @@ export const eur0 = (x) => new Intl.NumberFormat('el-GR', { maximumFractionDigit
 export const pad = (n) => String(n).padStart(2, '0');
 export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const today = () => iso(new Date());
+/** the local day of a moment (ms) */
+export const dayOf = (ms) => iso(new Date(ms));
 export const parseISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
 /** same day n months later (31 → last day of a shorter month); plain arithmetic, recurring items call it thousands of times */

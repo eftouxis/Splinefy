@@ -84,7 +84,7 @@ export default {
       const b = e.currentTarget; b.disabled = true;
       try { if (!G.hasToken()) await G.signIn(''); await actFetch(P); ui.toast('Ημερολόγιο ✓'); ui.render(); } catch (err) { ui.toast(String(err.message || err)); b.disabled = false; }
     });
-    if (G.pref().client && G.hasToken() && Date.now() - actGet().at > 30 * 60e3) actFetch(P).then(() => ui.render()).catch(() => {});   // σιωπηλά, όταν υπάρχει ήδη σύνδεση
+    if (G.pref().client && G.hasToken() && Date.now() - actGet().at > 30 * 60e3) actFetch(P).then(() => ui.refresh()).catch(() => {});   // σιωπηλά, όταν υπάρχει ήδη σύνδεση
     root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { sel = Number(b.dataset.day); ui.render(); }));
     root.querySelectorAll('[data-water]').forEach((b) => b.addEventListener('click', async () => { const n = Number(b.dataset.water); const cur = F.log(today())?.water || 0; await F.setWater(today(), cur === n ? n - 1 : n); }));
     root.querySelectorAll('[data-eat]').forEach((c) => c.addEventListener('change', async () => { await F.toggleMeal(today(), c.dataset.eat); }));

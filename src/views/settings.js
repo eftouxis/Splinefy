@@ -132,8 +132,8 @@ export default {
   },
   mount(root, p, ui) {
     import('./changelog.js').then(({ VERSION, LOG }) => { const v = root.querySelector('[data-ver]'); if (v) v.textContent = `${VERSION} (${LOG[0][1].slice(0, 5)})`; }).catch(() => {});
-    if (signed === null) sync.signedIn().then((s) => { signed = s; ui.render(); });
-    if (!bkInfo || Date.now() - (bkInfo._at || 0) > 60000) Promise.all(store.visibleSpaces().map(async (sp) => [sp.id, await BK.lastBackup(sp.id)])).then((l) => { const n = { ...Object.fromEntries(l), _at: Date.now() }; const ch = JSON.stringify({ ...n, _at: 0 }) !== JSON.stringify({ ...(bkInfo || {}), _at: 0 }); bkInfo = n; if (ch) ui.render(); });
+    if (signed === null) sync.signedIn().then((s) => { signed = s; if (location.hash.startsWith('#/settings')) ui.render(); });
+    if (!bkInfo || Date.now() - (bkInfo._at || 0) > 60000) Promise.all(store.visibleSpaces().map(async (sp) => [sp.id, await BK.lastBackup(sp.id)])).then((l) => { const n = { ...Object.fromEntries(l), _at: Date.now() }; const ch = JSON.stringify({ ...n, _at: 0 }) !== JSON.stringify({ ...(bkInfo || {}), _at: 0 }); bkInfo = n; if (ch && location.hash.startsWith('#/settings')) ui.render(); });
     root.querySelector('[data-restore]')?.addEventListener('click', () => restoreSheet(ui));
     root.querySelector('[data-gcnow]')?.addEventListener('click', async () => {
       const r = await gcalRun(ui, true);

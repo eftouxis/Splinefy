@@ -413,7 +413,7 @@ export function gcalCard() {
 }
 /** έλεγχος ημερολογίου: ώρα/ημέρα/διάρκεια, νέο και χαμένο/ακυρωμένο μάθημα περνάνε όλα μόνα τους (νέο/ακυρωμένο με ↶, πολλά μαζί «↶ Όλα») */
 export async function gcalRun(ui, interactive = false) {
-  if (gcBusy) return null; let res = null; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.render?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
+  if (gcBusy) return null; let res = null; gcBusy = true; gcErr = ''; gcAt = Date.now(); ui.refresh?.();     // gcAt από την αρχή: ένα λάθος δεν ξαναρωτάει αμέσως σε κάθε render
   try {
     if (NV.isApp && !GC.viaScript()) throw new Error('βάλε το «Κλειδί» του script στις Ρυθμίσεις → Υπενθυμίσεις με email');
     if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
@@ -425,7 +425,7 @@ export async function gcalRun(ui, interactive = false) {
     if (auto.length) { const ks = new Set(auto.map((x) => `${x.stu}|${x.d}`)); gcAuto = [...auto, ...gcAuto.filter((x) => !ks.has(`${x.stu}|${x.d}`))].slice(0, 20); }   // ένα μάθημα μία φορά: η νεότερη αλλαγή του
     gcRes = all.filter((x) => !auto.includes(x)); res = { auto: auto.length, ask: gcRes.length };
   } catch (e) { gcErr = e.message; }
-  gcBusy = false; ui.render?.();
+  gcBusy = false; ui.refresh?.();
   return res || { err: gcErr };
 }
 /** στο άνοιγμα της εφαρμογής (μετά τον πρώτο συγχρονισμό) και κάθε 10΄ όσο είσαι στα Μαθήματα */

@@ -61,6 +61,7 @@ function burdenHtml(f) {
 const KIND = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
 const KEY = { 'Έξοδο': 'exp', 'Έσοδο': 'inc', 'Μεταφορά': 'trf' };
 let f = null;          // form state
+let onRoot = null;     // listeners on the page itself (it stays, only its contents change): the previous form's are removed, so they don't pile up
 // βγαίνεις από τη φόρμα (πίσω, Άκυρο, άλλη σελίδα) → ό,τι είχες αρχίσει να γράφεις ξεχνιέται· την επόμενη φορά ξεκινάει καθαρή
 window.addEventListener('hashchange', () => { if (!/^#\/(add|edit)\//.test(location.hash)) setTimeout(() => { if (!/^#\/(add|edit)\//.test(location.hash)) f = null; }, 0); });
 
@@ -250,6 +251,7 @@ export default {
       <button class="btn primary" style="width:100%" data-save>Αποθήκευση</button>
       ${f.skipped ? '<button class="btn" style="width:100%;margin-top:8px" data-skip>Επαναφορά (έγινε κανονικά)</button>' : ''}
       <button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-odel>Διαγραφή</button>
+      ${metaTxt(f.meta)}
       <button class="btn ghost" style="width:100%;margin-top:4px" data-cancel>Άκυρο</button>`;
     }
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow">${f.id ? 'Επεξεργασία' : { Έξοδο: '− Νέο έξοδο', Έσοδο: '+ Νέο έσοδο', Μεταφορά: '⇄ Νέα μεταφορά' }[k] || 'Νέα κίνηση'}</h1>${f.id || f.showKind ? '' : '<button class="btn sm ghost" data-showkind>αλλαγή είδους</button>'}</div>
@@ -358,6 +360,7 @@ export default {
   },
   mount(root, [a, b], ui) {
     if (!f || !root.querySelector('[data-save]')) return;               // redirected (e.g. Β's income → Γραφείο)
+    onRoot?.abort(); onRoot = new AbortController(); const { signal } = onRoot;
     const read = () => {
       root.querySelectorAll('input[name],select[name],textarea[name]').forEach((el) => { if (el.name === 'othp' || el.name === 'otha') return; f[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
       if (root.querySelector('[data-othrow]')) f.oth = rowsOth(root);
@@ -367,7 +370,7 @@ export default {
     // δόσεις: εμφανίζεται από 100 € και πάνω, με «12 × 20,50 €»
     const updInst = () => { const row = root.querySelector('[data-instrow]'); if (!row) return; const a = parseAmount(root.querySelector('[name=a]')?.value) || 0; row.style.display = a >= 100 ? '' : 'none';
       const n = Number(root.querySelector('[name=instn]')?.value || 12); const info = row.querySelector('[data-instinfo]'); if (info) info.textContent = a >= 100 ? `${n} × ${eur(Math.floor(a * 100 / n) / 100)}` : ''; };
-    root.addEventListener('input', updInst); root.addEventListener('change', updInst); root.addEventListener('click', () => setTimeout(updInst, 0)); updInst();
+    root.addEventListener('input', updInst, { signal }); root.addEventListener('change', updInst, { signal }); root.addEventListener('click', () => setTimeout(updInst, 0), { signal }); updInst();
     root.querySelector('[data-instdel]')?.addEventListener('click', async () => {
       const g = f.inst.g; const all = store.records('tx').filter((r) => r.inst && r.inst.g === g);
       if (!(await ui.confirm(`Να διαγραφούν και οι ${all.length} δόσεις (${eur(f.inst.total)});`, 'Διαγραφή', false))) return;
@@ -396,7 +399,7 @@ export default {
     bindAc(root, desc, f.kind);
     // η περιγραφή ξαναχτίζει τη φόρμα όταν φεύγεις από αυτήν: κράτα το πεδίο που πάτησες (αλλιώς χάνεται ό,τι γράφεις εκεί)
     let nextField = null;
-    root.addEventListener('pointerdown', (e) => { nextField = e.target.closest?.('input[name],textarea[name],select[name]')?.name || null; }, true);
+    root.addEventListener('pointerdown', (e) => { nextField = e.target.closest?.('input[name],textarea[name],select[name]')?.name || null; }, { capture: true, signal });
     const rerender = () => { const n = nextField; nextField = null; ui.render(); if (n && n !== 'desc') setTimeout(() => { const el = document.querySelector(`[name="${n}"]`); if (el && document.activeElement !== el) { el.focus(); if (el.setSelectionRange && el.type !== 'number') { const L = el.value.length; try { el.setSelectionRange(L, L); } catch { /* */ } } } }, 0); };
     desc?.addEventListener('change', () => {
       read();
@@ -440,8 +443,8 @@ export default {
       const b = root.querySelector('[data-burden]'); if (!b) return; read(); b.innerHTML = burdenHtml(f);
     };
     bindCalc(root, aI, upBurden);
-    root.addEventListener('input', (e) => { if (['a', 'share', 'both', 'bothX', 'otha'].includes(e.target.name)) upBurden(); });
-    root.addEventListener('change', (e) => { if (e.target.name === 'othp') upBurden(); });
+    root.addEventListener('input', (e) => { if (['a', 'share', 'both', 'bothX', 'otha'].includes(e.target.name)) upBurden(); }, { signal });
+    root.addEventListener('change', (e) => { if (e.target.name === 'othp') upBurden(); }, { signal });
     root.querySelector('[name=d]')?.addEventListener('change', () => { read(); if (f.kind === 'Έξοδο' && !f.tripTouched) ui.render(); });
     root.querySelector('[data-scaninfo]')?.addEventListener('click', (e) => { e.preventDefault(); const i = f.scanInfo || {};
       choiceSheet(`<div class="mid">Τι διάβασε η σάρωση</div><div class="small" style="margin:8px 0">QR: ${i.qr ? `<span style="word-break:break-all">${esc(i.qr)}</span>` : 'δεν βρέθηκε'}<br>Πηγή: ${i.via === 'qr' ? 'σελίδα του QR' : 'φωτογραφία'}</div>

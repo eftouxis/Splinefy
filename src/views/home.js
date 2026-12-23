@@ -6,7 +6,7 @@ import { dueCard, bindDue } from './paydue.js';
 import { state } from '../store.js';
 import * as store from '../store.js';
 import { sheet, notesCard, bindNotes, confirmCard, bindConfirm } from './lessons/ui.js';
-import { itemHtml, bindEdit, ICON, created } from './common.js';
+import { itemHtml, bindEdit, ICON, newest } from './common.js';
 import { syncBadge, syncedThisSession, lst } from '../main.js';
 import * as LS from '../lessons.js';
 import * as PP from '../people.js';
@@ -63,7 +63,7 @@ export default {
     const up = list.filter((r) => !r.skipped && r.d > t && r.d <= addDays(t, 14)).sort((a, b) => (a.d < b.d ? -1 : 1));
     // everything I take part in: I paid, it was for me, shared, «Και οι 2», Παιδί (Α keeps his money) — also recurring ones that came today
     const mine = (r) => r.payer === me || r.for === me || r.for === 'Κοινό' || r.payer === 'Και οι 2' || (me === 'Α' && (r.for === 'Παιδί' || r.payer === 'Παιδί')) || (r.kind === 'Έσοδο' && !r.for && r.payer === me);
-    const recent = list.filter((r) => !r.skipped && r.d <= t && mine(r)).sort((a, b) => (a.d === b.d ? (created(b) > created(a) ? 1 : -1) : a.d < b.d ? 1 : -1)).slice(0, 8);
+    const recent = list.filter((r) => !r.skipped && r.d <= t && mine(r)).sort(newest).slice(0, 8);
     const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === 'Α'));
     const lessonSum = lessons.reduce((s, r) => s + (r.a || 0), 0);
     return `

@@ -6,7 +6,7 @@ import * as store from '../store.js';
 // αρχικό υπόλοιπο (Ρυθμίσεις): σημείο αναφοράς για το «Όλα» στα δικά μου
 export const mySpace = () => state.spaces.find((s) => s.owner === state.user && s.members.length === 1)?.id || null;
 export const startBal = () => { const sp = mySpace(); const r = sp && store.records('pref', [sp]).find((x) => x.id === 'balstart'); return r && r.d ? { d: r.d, a: Number(r.a) || 0 } : null; };
-import { itemHtml, bindEdit, ICON, created } from './common.js';
+import { itemHtml, bindEdit, ICON, newest } from './common.js';
 
 let per = 'm', anc = null; if (per === 'w') per = 'm';     // περίοδος: μέρα / εβδομάδα / μήνας / χρόνος / όλα — και η μέρα που την ορίζει
 let q = '', month = null, shown = 150, rng = null, view = 'mine', catF = null, group = 'day', kindF = null, carF = null;     // carF: έξοδα ενός οχήματος (καύσιμα / συνεργεία / όλα)     // kindF: μόνο έξοδα / μόνο έσοδα
@@ -51,7 +51,7 @@ export default {
     const hidden = list.length; list = list.filter(keep);
     const extra = hidden - list.length;
     const val = (r) => (view === 'mine' ? mine(r) : (r.a || 0) - (view === 'all' ? 0 : othSum(r)));
-    list.sort((a, b) => (a.d === b.d ? (created(b) > created(a) ? 1 : -1) : a.d < b.d ? 1 : -1));
+    list.sort(newest);
     const sum = (k) => list.reduce((s, r) => s + (r.kind === k ? val(r) : 0), 0);
     // όπως η αρχική και τα Στατιστικά: επενδύσεις / αποταμίευση δεν είναι έξοδα (λεφτά στην άκρη) — φαίνονται χωριστά
     const exp = list.reduce((s, r) => s + (r.kind === 'Έξοδο' && !isSave(r) ? val(r) : 0), 0), inc = sum('Έσοδο');
