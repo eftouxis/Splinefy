@@ -20,6 +20,51 @@ let epoch = 0; const TV = new Map();
 const touch = (type) => TV.set(type, (TV.get(type) || 0) + 1);
 export const typeVersion = (...types) => `${epoch}|${S.user}|${types.map((t) => TV.get(t) || 0).join('|')}`;
 
+// ---- lists where two people may add at the same time (doses ticked, task history…): merged item by item, not «the last one wins» ----
+// The operation has the whole value in «s» (for older versions of the app) and what really changed in «p»: {field: {a: 1 for a list, k: {key: value | null = removed}}}.
+// _t['*p:<field>'] = {i, b: last whole value and its time, k: {key: [time, value]}}: enough to give the same result in any order of arrival.
+const MERGE = { med: ['given', 'taken', 'skip'], chore: ['hist', 'skips'], hevent: ['ups'], card: ['uses', 'pin', 'wid'] };
+const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** what changed between two values of such a field, or null when it has to be written whole */
+function partOf(old, val) {
+  if (Array.isArray(val) && (old == null || Array.isArray(old))) {
+    const a = new Map((old || []).map((x) => [JSON.stringify(x), x])), b = new Map(val.map((x) => [JSON.stringify(x), x]));
+    if (a.size !== (old || []).length || b.size !== val.length) return null;      // the same item twice
+    const k = {}; for (const x of a.keys()) if (!b.has(x)) k[x] = null; for (const [x, v] of b) if (!a.has(x)) k[x] = v;
+    return { a: 1, k };
+  }
+  if (isMap(val) && (old == null || isMap(old))) {
+    const k = {}; for (const x of Object.keys(old || {})) if (val[x] == null) k[x] = null;
+    for (const [x, v] of Object.entries(val)) if (v != null && JSON.stringify(old?.[x] ?? null) !== JSON.stringify(v)) k[x] = v;
+    return { k };
+  }
+  return null;
+}
+function build(f, P) {
+  const keys = Object.entries(P.k).sort((x, y) => (x[1][0] < y[1][0] ? -1 : x[1][0] > y[1][0] ? 1 : x[0] < y[0] ? -1 : 1));
+  if (!P.a) { const o = { ...(isMap(P.b) ? P.b : {}) }; for (const [k, [, v]] of keys) if (v == null) delete o[k]; else o[k] = v; return o; }
+  const l = new Map((Array.isArray(P.b) ? P.b : []).map((x) => [JSON.stringify(x), x]));
+  for (const [k, [, v]] of keys) if (v == null) l.delete(k);
+  const add = keys.filter(([k, [, v]]) => v != null && !l.has(k)).map(([, [, v]]) => v);
+  if (f === 'given') return [...l.values(), ...add].sort();
+  return f === 'skips' ? [...add.reverse(), ...l.values()] : [...l.values(), ...add];      // «skips»: the newest first
+}
+function applyPart(r, f, p, i) {
+  const T = r._t, key = `*p:${f}`, P = T[key] || { i: T[f] || '0', b: r[f] ?? null, k: {} }; const k = { ...P.k }; let hit = false;
+  for (const [x, v] of Object.entries(p.k)) if (i > P.i && i > (k[x]?.[0] || '0')) { k[x] = [i, v]; hit = true; }
+  if (!hit) return false;
+  T[key] = { i: P.i, b: P.b, a: p.a || P.a || 0, k }; r[f] = build(f, T[key]); if (i > (T[f] || '0')) T[f] = i;
+  return true;
+}
+/** the field was written whole (new record, restore, older version of the app): item changes made later than that stay */
+function applyWhole(r, f, v, i) {
+  const T = r._t, key = `*p:${f}`, P = T[key]; if (i <= P.i) return false;
+  const k = Object.fromEntries(Object.entries(P.k).filter(([, x]) => x[0] > i));
+  if (Object.keys(k).length) { T[key] = { ...P, i, b: v, k }; r[f] = build(f, T[key]); } else { delete T[key]; r[f] = v; T[f] = i; return true; }
+  if (i > (T[f] || '0')) T[f] = i;
+  return true;
+}
+
 /** The result does not depend on the order in which operations arrive (needed by the compacted log):
  *  _t = time of the last write per field, plus '*ux' (last undelete) and '*ct' (first write of the type → who created it) */
 function applyOp(sp, op) {
@@ -34,7 +79,7 @@ function applyOp(sp, op) {
   }
   if (op.s) {
     for (const [f, v] of Object.entries(op.s)) {
-      if (op.i > (T[f] || '0')) { r[f] = v; T[f] = op.i; hit = true; }
+      if (op.p?.[f]) { if (applyPart(r, f, op.p[f], op.i)) hit = true; } else if (T[`*p:${f}`]) { if (applyWhole(r, f, v, op.i)) hit = true; } else if (op.i > (T[f] || '0')) { r[f] = v; T[f] = op.i; hit = true; }
       if (f === 'type' && op.u && (!T['*ct'] || op.i < T['*ct'])) { T['*ct'] = op.i; r._cu = op.u; }     // _cu: ποιος την έφτιαξε
     }
   }
@@ -142,7 +187,8 @@ export async function put(spaceId, id, fields) {
   }
   if (cur && !Object.keys(set).length) return id;
   notePut(spaceId, id, set);
-  await write(spaceId, [mkOp(spaceId, id, { s: set })]);
+  const p = {}; for (const f of (cur && MERGE[cur.type]) || []) if (f in set) { const x = partOf(cur[f], set[f]); if (x) p[f] = x; }
+  await write(spaceId, [mkOp(spaceId, id, { s: set, ...(Object.keys(p).length ? { p } : {}) })]);
   return id;
 }
 /** several changes in one go: [{id, set:{...}} | {id, del:true}]; opts.quiet: not a delete the user made (no «Αναίρεση», not in «Πρόσφατα διαγραμμένα») */
@@ -254,13 +300,14 @@ export function setting(spaceId = 'shared') {
 // ---- sync support ----
 export async function pendingOps(spaceId) { return (await idb.opsAll()).filter((o) => o.sp === spaceId && !o.synced); }
 export async function markSynced(list, file) { await idb.opsPut(list.map((o) => ({ ...o, synced: 1, file }))); }
+/** in memory at once (the caller redraws in the same step, so nobody taps on an old screen over new data), then to the disk */
 export async function applyRemote(spaceId, ops, quiet = false) {
   const sp = S.data[spaceId];
   // the key has the record too: two old changes may carry the same time (see hlc.observe) and must not overwrite each other
   const list = ops.map((o) => ({ ...o, k: `${spaceId}|${o.i}|${o.r}${o.x ? '|x' : ''}`, sp: spaceId, synced: 1 }));
-  await idb.opsPut(list);
   for (const o of list.sort((a, b) => (a.i < b.i ? -1 : 1))) applyOp(sp, o);
   if (!quiet) bump();
+  await idb.opsPut(list);
 }
 /** one redraw after many quiet changes (sync: everything that came from the other devices at once) */
 export const flush = () => bump();

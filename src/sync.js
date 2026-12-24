@@ -160,12 +160,15 @@ const REREAD_DAYS = 30;
 /** when an operations file was uploaded: «<device>-<time in base 36>.json» */
 const fileTime = (name) => parseInt(name.replace(/\.json$/, '').split('-').pop(), 36) || 0;
 let running = null;
+const held = new Map();       // downloaded but not applied yet, because a form was open: «<space>/<file>» → its content
 export function provider() { return CONFIG.devServer ? DevServer(CONFIG.devServer) : OneDrive; }
 
-export async function syncAll(onStatus = () => {}) {
+/** opts.ready: waits for a quiet moment; false = a form is open, so what came stays aside until it closes (res.held).
+ *  Otherwise the form would be saved with the old values and undo what the other device changed. opts.draw(fn): fn puts the news in memory and redraws */
+export async function syncAll(onStatus = () => {}, { ready = async () => true, draw = (fn) => fn() } = {}) {
   if (running) return running;
   running = (async () => {
-    const P = provider(); const res = { up: 0, down: 0, errors: [] }; let dirty = false;
+    const P = provider(); const res = { up: 0, down: 0, errors: [] }; const news = [];
     if (!CONFIG.devServer && offline()) { res.offline = true; onStatus(''); return res; }   // χωρίς ίντερνετ: τίποτα, οι αλλαγές σου περιμένουν εδώ
     const again = new Set();
     const todo = [...store.visibleSpaces()];
@@ -186,7 +189,7 @@ export async function syncAll(onStatus = () => {}) {
         const pend = await store.pendingOps(sp.id);
         if (pend.length) {
           const name = `${store.state.device}-${Date.now().toString(36)}.json`;
-          await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}) })) });
+          await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux, p }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}), ...(p ? { p } : {}) })) });
           await store.markSynced(pend, name); seen.add(name); res.up += pend.length;
         }
         // download what this device has not read yet
@@ -198,21 +201,33 @@ export async function syncAll(onStatus = () => {}) {
         const files = all.filter((x) => !seen.has(x.name));
         // 8 at a time (the first sync of a new device has hundreds of files); order kept for applying
         const res2 = new Array(files.length); let next = 0, done = 0;
-        const worker = async () => { while (next < files.length) { const k = next++; res2[k] = await P.get(opsF, files[k].name).catch(() => undefined); done++; if (files.length > 20 && done % 10 === 0) onStatus(`Συγχρονισμός: ${sp.name} ${done}/${files.length}…`); } };
+        const worker = async () => { while (next < files.length) { const k = next++; const hk = `${sp.id}/${files[k].name}`; res2[k] = held.get(hk) ?? await P.get(opsF, files[k].name).catch(() => undefined); if (res2[k] != null) held.set(hk, res2[k]); done++; if (files.length > 20 && done % 10 === 0) onStatus(`Συγχρονισμός: ${sp.name} ${done}/${files.length}…`); } };
         await Promise.all(Array.from({ length: Math.min(8, files.length) }, worker));
         const got = [];
         files.forEach((fl, k) => { const j = res2[k]; if (j == null) return; if (j && j.ops) got.push(...j.ops); seen.add(fl.name); });   // failed (timeout) or listed but not readable yet (404 right after the upload): again next time
-        if (got.length) { await store.applyRemote(sp.id, got, true); res.down += got.length; dirty = true; }
-        await store.kv.set(`seen:${sp.id}`, [...seen]); if (reread) await store.kv.set(`reread:${sp.id}`, 1);
-        try { await autoBackup(P, sp); } catch (e) { console.warn('backup', e); }
+        news.push({ sp, got, seen, reread, files });
       } catch (e) {
         if (e.code === 'nofolder' && !again.has(sp.id)) { again.add(sp.id); todo.push(sp); continue; }   // ο φάκελος άλλαξε: μία φορά ακόμα, με νέα αναζήτηση
         if (e.code === 'offline' || (e.name === 'TypeError' && /fetch|network|load failed/i.test(e.message)) || e.name === 'TimeoutError' || e.name === 'AbortError') { res.offline = true; break; }   // το δίκτυο έπεσε στη μέση: ξανά όταν επανέλθει
         res.errors.push(`${sp.name}: ${e.message}`); if (e.code === 'signin') { res.signin = true; break; }
       }
     }
-    if (dirty) store.flush();               // μία ανανέωση στο τέλος, για όλους τους χώρους μαζί
-    if (!res.offline) await store.kv.set('lastSync', Date.now());
+    // ό,τι ήρθε από όλους τους χώρους μπαίνει μαζί, με μία ανανέωση της οθόνης
+    const some = news.some((n) => n.got.length);
+    if (some && !(await ready())) res.held = true;
+    else {
+      let saved = [];
+      if (some) draw(() => { saved = news.map((n) => (n.got.length ? store.applyRemote(n.sp.id, n.got, true) : null)); store.flush(); });
+      for (const [k, n] of news.entries()) {
+        try {
+          await saved[k]; res.down += n.got.length;
+          await store.kv.set(`seen:${n.sp.id}`, [...n.seen]); if (n.reread) await store.kv.set(`reread:${n.sp.id}`, 1);      // «διαβάστηκε» μόνο αφού γραφτεί στη συσκευή
+          for (const x of n.files) held.delete(`${n.sp.id}/${x.name}`);
+          if (!res.offline) await autoBackup(P, n.sp).catch((e) => console.warn('backup', e));
+        } catch (e) { res.errors.push(`${n.sp.name}: ${e.message}`); }
+      }
+    }
+    if (!res.offline && !res.held) await store.kv.set('lastSync', Date.now());
     try { await store.compact(); } catch (e) { console.warn('compact', e); }      // το ιστορικό της συσκευής μένει μικρό: γρήγορο άνοιγμα
     onStatus(''); return res;
   })();

@@ -121,13 +121,17 @@ function navHtml(active) {
 }
 
 const unhex = (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } };      // χαλασμένος σύνδεσμος (%E0…): δεν ρίχνει την εφαρμογή
-export function render() {
+let drawn = { h: '', v: -1, html: '' };          // what the screen shows: page, data version, content
+/** opts.bg: a redraw nobody asked for (sync, calendar): stays at the same scroll position, and nothing is touched when the page would be the same */
+export function render(opts = {}) {
   const h = location.hash || '#/';
   let view = home, params = [], key = 'home';
   for (const [re, v, k] of ROUTES) { const m = h.match(re); if (m) { view = v; params = m.slice(1).filter((x) => x !== undefined).map(unhex); key = k; break; } }
   if (!store.state.user) { view = welcome; key = 'welcome'; }
-  current = view;
-  app.innerHTML = view.html(params, ui);
+  const v = store.state.version, page = view.html(params, ui), y = window.scrollY, bg = opts?.bg && drawn.h === h;
+  if (bg && drawn.v === v && drawn.html === page) return;
+  current = view; drawn = { h, v, html: page };
+  app.innerHTML = page;
   view.mount?.(app, params, ui);
   app.querySelectorAll('.tabs').forEach((t) => { const on = t.querySelector('.on'); if (on) t.scrollLeft = on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; });   // the chosen tab in view
   nav.innerHTML = key === 'welcome' ? '' : navHtml(key);
@@ -143,42 +147,59 @@ export function render() {
     sub.innerHTML = SUBS[key].map(([k, i, t, alt]) => `<a href="#/${key}${k ? '/' + k : ''}" class="${cur === k || (alt && cur === alt) ? 'on' : ''}"><span>${i}</span>${t}</a>`).join('');
     document.body.classList.add('has-sub'); const on = sub.querySelector('.on'); if (on) sub.scrollLeft = on.offsetLeft - sub.clientWidth / 2 + on.clientWidth / 2;
   } else if (sub) { sub.remove(); document.body.classList.remove('has-sub'); }
-  if (!view.keepScroll) window.scrollTo(0, 0);
+  if (bg) window.scrollTo(0, y); else if (!view.keepScroll) window.scrollTo(0, 0);
 }
 
 /** redraw for something that happened in the background (e.g. the lessons calendar check): never under a form or while typing,
  *  because the field is replaced and the phone closes the keyboard */
 function refresh() {
-  const el = document.activeElement;
-  if (!current?.live || (app.contains(el) && el.matches('textarea, input:not([type=checkbox]):not([type=radio])'))) return;
-  render();
+  if (!current?.live || typing()) return;
+  render({ bg: true });
+}
+const typing = () => { const el = document.activeElement; return app.contains(el) && el.matches('textarea, input:not([type=checkbox]):not([type=radio])'); };
+const FORM = /^#\/(add|edit|office\/(in|ex)\/|rec\/)/;
+/** something half-done that was opened with the data as they were */
+const editing = () => FORM.test(location.hash) || !!document.querySelector('.sheet-bg') || typing();
+let finger = false, movedAt = 0;
+for (const [ev, on] of [['touchstart', true], ['touchend', false], ['touchcancel', false]]) document.addEventListener(ev, () => { finger = on; movedAt = Date.now(); }, { passive: true, capture: true });
+document.addEventListener('scroll', () => { movedAt = Date.now(); }, { passive: true, capture: true });
+/** a moment when the screen can change: no finger on it, no scrolling (at most 5 s). false = a form is open */
+async function quiet() {
+  const t0 = Date.now();
+  while (!editing() && (finger || Date.now() - movedAt < 350) && Date.now() - t0 < 5000) await new Promise((r) => { setTimeout(r, 120); });
+  return !editing();
 }
 
-let syncTimer = null;
+let syncTimer = null, heldTimer = null, applying = false;
+/** what came waits for the form to close: then it goes in at once */
+function whenFree() { clearInterval(heldTimer); heldTimer = setInterval(() => { if (editing() || syncState.busy) return; clearInterval(heldTimer); syncNow(false); }, 500); }
 // 📅 on app open the next 3 weeks are fetched once: widget «Ημερολόγιο» (Android app) and 💶 «Έξοδα από ημερολόγιο» (notifications + home card)
 function calPrefetch() {
   const app = native.isApp && typeof window.SplinefyApp?.calWidget === 'function';
   import('./calendar.js').then(async (X) => { if (!X.ready() || (!app && !X.cals.length)) return; const U = await import('./util.js'); const t = U.today(); const to = U.addDays(t, 21);
-    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, to) > 10 * 60000) { await X.fetchRange(t, to); native.update(); if (/^#?\/?$/.test(location.hash) && current?.live) render(); } else native.calWidget();
+    if (!X.cals.length) await X.loadCals(); if (Date.now() - X.loadedAt(t, to) > 10 * 60000) { await X.fetchRange(t, to); native.update(); if (/^#?\/?$/.test(location.hash) && await quiet()) refresh(); } else native.calWidget();
     try { if (await (await import('./calexp.js')).loadHist()) native.update(); } catch (_) { /* script παλιό / χωρίς ίντερνετ: ξανά στο επόμενο άνοιγμα */ } }).catch(() => {});
 }
 async function syncNow(manual = false) {
   if (!store.state.user) return;
   if (!CONFIG.devServer && !(await sync.signedIn())) { syncState.fresh = true; native.update(); if (manual) ui.go('#/settings'); return; }
   if (syncState.busy) { if (manual) ui.toast('Συγχρονίζει ήδη…'); return; }        // όχι δύο συγχρονισμοί μαζί
+  clearTimeout(syncTimer); syncTimer = null;
   syncState.busy = true; syncState.since = Date.now(); syncState.err = ''; refreshSyncBadge();
   setTimeout(refreshSyncBadge, 12500);                                              // αν αργεί, φαίνεται τι κάνει
   const idle = () => { syncState.busy = false; syncState.msg = ''; refreshSyncBadge(); };
+  let heldNow = false;
   try {
-    const r = await sync.syncAll((m) => { syncState.msg = m; refreshSyncBadge(); });
+    const r = await sync.syncAll((m) => { syncState.msg = m; refreshSyncBadge(); }, { ready: quiet, draw: (fn) => { applying = true; const was = syncState.fresh; syncState.fresh = true; try { fn(); } finally { applying = false; syncState.fresh = was; } } });
     syncState.offline = !!r.offline;
     if (r.offline) {         // χωρίς ίντερνετ: η εφαρμογή δουλεύει κανονικά με τα αποθηκευμένα· συγχρονίζει μόνη της μόλις επανέλθει
       if (manual) ui.toast('Δεν υπάρχει σύνδεση· θα συγχρονιστεί μόλις επανέλθει το ίντερνετ', 3500);
       if (!syncState.fresh) native.update();             // ειδοποιήσεις / widgets από τα αποθηκευμένα
       idle(); return;
     }
+    if (r.held) { heldNow = true; whenFree(); if (!syncState.fresh) native.update(); if (manual) ui.toast('Ήρθαν αλλαγές· μπαίνουν μόλις κλείσεις τη φόρμα', 3000); if (!r.errors.length) { syncState.err = ''; syncState.signin = false; idle(); return; } }
     syncState.last = Date.now(); syncState.err = r.errors.join(' · '); syncState.signin = !!r.signin;
-    if (r.signin && !sync.offline()) {
+    if (r.signin && !sync.offline() && (manual || document.visibilityState === 'visible')) {
       // Microsoft lets a web app keep a sign-in for 24 hours only; renew it by itself (the Microsoft account is remembered, so usually no password)
       if (manual) { idle(); sync.signIn(false).catch((e) => ui.toast(e.message)); return; }
       const last = Number((await store.kv.get('silentAt')) || 0); const busy = /#\/(add|edit)/.test(location.hash) || document.querySelector('.sheet-bg');
@@ -188,7 +209,7 @@ async function syncNow(manual = false) {
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
   if (!syncState.err) { document.body.classList.remove('synced'); void document.body.offsetWidth; document.body.classList.add('synced'); setTimeout(() => document.body.classList.remove('synced'), 1600); }   // διακριτικό «έγινε»: πράσινη γραμμή που σβήνει
-  if (!syncState.fresh) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); calPrefetch(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (current?.live) render();
+  if (!syncState.fresh && !heldNow) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); calPrefetch(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (await quiet()) refresh();
     import('./lessons.js').then((L) => { if (L.hasLessons()) import('./views/lessons/ui.js').then((U) => U.gcalAuto(ui)); }).catch(() => {});   // ημερολόγιο μαθημάτων σε κάθε άνοιγμα
   }
 }
@@ -212,7 +233,8 @@ document.addEventListener('click', (e) => { if (e.target.closest?.('[data-syncno
 document.addEventListener('error', (e) => { if (e.target.matches?.('img[data-gone]')) e.target.remove(); }, true);   // εικόνα που δεν φορτώνει → φεύγει
 window.__ui = ui;
 
-function scheduleSync(ms = 4000) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
+// όσο τρέχει ήδη ένας συγχρονισμός, η νέα αλλαγή περιμένει να τελειώσει και ανεβαίνει αμέσως μετά (δεν ξεχνιέται ως τον επόμενο, σε 2΄)
+function scheduleSync(ms = 4000) { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (syncState.busy) scheduleSync(1000); else syncNow(false); }, ms); }
 
 async function start() {
   const theme = localStorage.getItem('theme'); if (theme) document.documentElement.dataset.theme = theme;
@@ -222,7 +244,6 @@ async function start() {
   syncState.last = (await store.kv.get('lastSync')) || 0;
   autoCalc(); initDateFix();
   // reopen where you left off (not inside a half-filled form)
-  const FORM = /^#\/(add|edit|office\/(in|ex)\/|rec\/)/;
   try { const last = localStorage.getItem('lastHash'), seen = Number(localStorage.getItem('lastSeen') || 0);       // back where you were only if it was a few minutes ago
     if ((!location.hash || location.hash === '#/' || location.hash === '#') && last && last !== '#/' && !FORM.test(last) && !/^#\/cards\//.test(last) && Date.now() - seen < 2 * 60000) history.replaceState(null, '', last); } catch (_) { /* */ }
   const seenNow = () => { try { localStorage.setItem('lastSeen', String(Date.now())); } catch (_) { /* */ } };
@@ -293,15 +314,15 @@ async function start() {
   window.addEventListener('hashchange', () => { try { if (!FORM.test(location.hash)) localStorage.setItem('lastHash', location.hash); } catch (_) { /* */ } document.querySelectorAll('.sheet-bg').forEach((e) => e.remove()); render(); });
   let lastV = store.state.version;
   store.on((v) => {
-    if (current?.live && v !== lastV) { lastV = v; render(); }
-    scheduleSync(5000);
+    if (current?.live && v !== lastV) { lastV = v; render({ bg: true }); }       // μένει στο ίδιο σημείο της σελίδας
+    if (!applying) scheduleSync(5000);                                          // μόνο για αλλαγές αυτής της συσκευής
     if (syncState.fresh) { import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); }      // reminders by email: the list when it changes
   });
   native.takeHash();                                // widget / ειδοποίηση: κατευθείαν σε εκείνη τη σελίδα (όχι πρώτα η Αρχική)
   render(); window.__splinefyUp = true;           // η Αρχική φάνηκε: ο φύλακας εκκίνησης (boot.js) σταματά
-  syncNow(false);
+  setTimeout(() => syncNow(false), 300);          // πρώτα φαίνεται η σελίδα, μετά ξεκινάει ο συγχρονισμός
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); else refreshSyncBadge(); }, 120000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(false); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' || syncTimer) syncNow(false); });      // φεύγεις από την εφαρμογή με αλλαγή που δεν ανέβηκε: τώρα, όχι σε 5΄΄
   window.addEventListener('online', () => scheduleSync(1500));                                 // ξανά ίντερνετ: συγχρονισμός
   window.addEventListener('offline', () => { syncState.offline = true; refreshSyncBadge(); });
   if ('serviceWorker' in navigator && !CONFIG.devServer && location.protocol === 'https:') {
