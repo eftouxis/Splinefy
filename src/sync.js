@@ -59,7 +59,7 @@ async function accessToken() {
   }
 }
 export const signedIn = async () => !!(await store.kv.get('token'));
-export async function signOut() { await store.kv.set('token', null); await forgetDirs(); }
+export async function signOut() { await store.kv.set('token', null); await forgetDirs(); await store.kv.set('dirsLast', null); }
 
 // ---------- OneDrive (Microsoft Graph) provider ----------
 const G = 'https://graph.microsoft.com/v1.0';
@@ -74,20 +74,32 @@ const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
 // remembered folder ids (path → {drive, item, at}); forgotten when a folder is gone and when the account changes
 const DIR_MS = 12 * 36e5; let dirMem = null;
 const dirs = async () => (dirMem ||= (await store.kv.get('dirs')) || {});
-async function forgetDirs() { dirMem = {}; await store.kv.set('dirs', null); }
+async function forgetDirs() {
+  const d = await dirs(); if (Object.keys(d).length) await store.kv.set('dirsLast', { ...((await store.kv.get('dirsLast')) || {}), ...d });
+  dirMem = {}; await store.kv.set('dirs', null);
+}
+/** where a folder was the last time it was found, if it is still there (also after a rename, a move, or when a shared folder no longer shows by name) */
+async function lastPlace(path) {
+  const k = (await dirs())[path] || ((await store.kv.get('dirsLast')) || {})[path]; if (!k) return null;
+  try { const r = await g(`/drives/${k.drive}/items/${k.item}?$select=id,folder,deleted`); const j = r && (await r.json()); return j && j.folder && !j.deleted ? { drive: k.drive, item: k.item } : null; }
+  catch (e) { if (/^OneDrive (400|403|410):/.test(e.message)) return null; throw e; }       // άλλος λογαριασμός ή δεν υπάρχει πια
+}
+/** the folder is missing and must not be made again: a new empty one would split the data in two without anybody noticing */
+const lost = (path) => Object.assign(new Error(`δεν βρέθηκε ο φάκελος «${path}» στο OneDrive. Μετονομάστηκε, μετακινήθηκε ή σβήστηκε; Αν είναι κοινός: OneDrive → Κοινόχρηστα → «Προσθήκη συντόμευσης στα Αρχεία μου». Οι αλλαγές σου περιμένουν σε αυτή τη συσκευή`), { code: 'lostfolder' });
 /** an answer that must exist: 404 on a listing or an upload = the folder itself is gone */
 async function must(r) { if (r) return r; await forgetDirs(); throw Object.assign(new Error('OneDrive: δεν βρέθηκε ο φάκελος'), { code: 'nofolder' }); }
 export const OneDrive = {
   /** folder of a path; remembered for some hours, so a sync does not look up the same folders again and again */
-  async folder(path, create = true) {
+  async folder(path, opt = {}) {
     const known = await dirs(); const hit = known[path];
     if (hit && Date.now() - hit.at < DIR_MS && hit.at <= Date.now()) return { drive: hit.drive, item: hit.item };
-    const f = await OneDrive.find(path, create); if (!f) return null;
+    const f = await OneDrive.find(path, opt);
     known[path] = { ...f, at: Date.now() }; await store.kv.set('dirs', known);
     return f;
   },
   /** resolve a folder path like «Β & Α/Εφαρμογή»; works for own folders and folders shared with you (added as shortcut) */
-  async find(path, create = true) {
+  /** top: the first folder of the path may be made (first use of a personal space). sub: the ones inside it may be made */
+  async find(path, { top = false, sub = true } = {}) {
     const parts = path.split('/').filter(Boolean);
     let drive = null, item = null;
     for (let i = 0; i < parts.length; i++) {
@@ -95,12 +107,15 @@ export const OneDrive = {
       let r = item ? await g(`/drives/${drive}/items/${item}:/${enc(name)}`) : await g(`/me/drive/root:/${enc(name)}`);
       let j = r && (await r.json());
       if (!j && i === 0) {   // shared with me (not added to My files)
-        const sw = await (await g('/me/drive/sharedWithMe')).json();
-        const hit = (sw.value || []).find((x) => x.name === name && x.remoteItem);
+        // Η Microsoft καταργεί αυτή τη λίστα (Νοέμβριος 2026): μπορεί να έρθει άδεια ή με λάθος. Τότε μετράει η τελευταία γνωστή θέση
+        const r2 = await g('/me/drive/sharedWithMe').catch((e) => { if (/^OneDrive (4\d\d|501):/.test(e.message)) return null; throw e; });
+        const hit = ((r2 && (await r2.json())?.value) || []).find((x) => x.name === name && x.remoteItem);
         if (hit) j = hit;
       }
       if (!j) {
-        if (!create) return null;
+        let was = null, n = parts.length; for (; n > i && !was; n--) was = await lastPlace(parts.slice(0, n).join('/'));      // αυτός ή ο κοντινότερος γνωστός πάνω από αυτόν
+        if (was) { drive = was.drive; item = was.item; i = n; continue; }                                                       // n = η θέση του τελευταίου που βρέθηκε
+        if (!(i === 0 ? top : sub)) throw lost(parts.slice(0, i + 1).join('/'));
         const parentUrl = item ? `/drives/${drive}/items/${item}/children` : '/me/drive/root/children';
         j = await (await g(parentUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) })).json();
@@ -175,7 +190,9 @@ export async function syncAll(onStatus = () => {}, { ready = async () => true, d
     for (const sp of todo) {
       try {
         onStatus(`Συγχρονισμός: ${sp.name}…`);
-        const root = await P.folder(sp.folder), opsF = await P.folder(sp.folder + '/ops');
+        // μόνο την πρώτη φορά φτιάχνονται φάκελοι (ο κοινός ποτέ: τον φτιάχνει και τον μοιράζεται ένας από τους δύο στο OneDrive)
+        const had = !!((await store.kv.get(`seen:${sp.id}`)) || []).length;
+        const root = await P.folder(sp.folder, { top: !had && sp.members.length === 1, sub: !had }), opsF = await P.folder(sp.folder + '/ops', { sub: !had });
         // base snapshot
         if (!store.hasBase(sp.id)) {
           const b = await P.get(root, 'base.json'); if (b) await store.importBase(sp.id, b);
