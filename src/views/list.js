@@ -12,7 +12,8 @@ let per = 'm', anc = null; if (per === 'w') per = 'm';     // περίοδος: 
 let q = '', month = null, shown = 150, rng = null, view = 'mine', catF = null, group = 'day', kindF = null, carF = null;     // carF: έξοδα ενός οχήματος (καύσιμα / συνεργεία / όλα)     // kindF: μόνο έξοδα / μόνο έσοδα
 const openCats = new Set();      // ανοιχτές κατηγορίες στην προβολή «ανά κατηγορία»
 window.__listSet = (o) => { if (o.clear) rng = null; if (o.q !== undefined) q = o.q; if (o.month) { month = o.month; per = 'm'; anc = `${o.month}-01`; rng = null; } if (o.year) { per = 'y'; anc = `${o.year}-01-01`; rng = null; } if (o.from) rng = [o.from, o.to]; if (o.view) view = o.view; catF = o.cat ? { cat: o.cat, kind: o.kind } : null; kindF = !o.cat && o.kind ? o.kind : null; carF = o.car ? { id: o.car, k: o.ck || 'all' } : null; shown = 150; };
-const VIEWS_L = [['mine', 'Τα δικά μου'], ['home', 'Κοινά σπιτιού'], ['phil', 'Παιδί'], ['all', 'Όλες']];
+// με τα ονόματα, όπως το «Για ποιον» στη φόρμα· τα ονόματα έρχονται από τον χρήστη και τα μέλη του κοινού χώρου
+const viewsL = () => [['mine', state.user || 'Τα δικά μου'], ['home', state.spaces.find((s) => s.id === 'shared')?.members.join(' & ') || 'Κοινά σπιτιού'], ['phil', 'Παιδί'], ['all', 'Όλες']];
 const when = (r) => r.md || r.d;            // salaries count in the month they concern
 
 export default {
@@ -90,7 +91,7 @@ export default {
     <div class="chips" style="margin-bottom:8px;justify-content:center;flex-wrap:nowrap;gap:4px">${[['d', 'Ημέρα'], ['m', 'Μήνας'], ['y', 'Χρόνος'], ['all', 'Όλα'], ['rng', 'Διάστημα']].map(([k, l]) => `<button class="chip ${k === per ? 'on' : ''}" data-per="${k}" style="flex:1 1 auto;min-width:0;padding:7px 6px;white-space:nowrap">${l}</button>`).join('')}</div>`}
     ${kindF || carF || (catF && (q || rng)) ? `<div class="fchips">${carF ? `<button class="chip on" data-nocar>${K.icon(K.car(carF.id) || {})} ${esc(K.car(carF.id)?.name || 'Όχημα')}${carF.k === 'fuel' ? ' · καύσιμα' : carF.k === 'service' ? ' · συνεργεία κ.λπ.' : ''} <span class="x">✕</span></button>` : ''}${kindF ? `<button class="chip on" data-nokind>${kindF === 'Έξοδο' ? '− Μόνο έξοδα' : '+ Μόνο έσοδα'} <span class="x">✕</span></button>` : ''}${[kindF, catF, carF, q, rng].filter(Boolean).length > 1 ? '<button class="chip" data-noall>Καθαρισμός φίλτρων ✕</button>' : ''}</div>` : ''}
     ${catF ? `<div class="note row" style="margin-bottom:8px"><span class="grow">${ICON[catF.cat] || '•'} Μόνο <b>${esc(catF.cat)}</b> (${catF.kind === 'Έξοδο' ? 'έξοδα' : 'έσοδα'})${catF.cat === 'Ταξίδι' ? '<br><span class="small muted">Όλα τα έξοδα με ταξίδι, όποια κατηγορία κι αν έχουν — το ταξίδι γράφεται σε κάθε γραμμή</span>' : ''}</span><button class="btn sm ghost" data-nocat>✕</button></div>` : ''}
-    <div class="chips" style="margin-bottom:10px">${VIEWS_L.map(([v, l]) => `<button class="chip ${view === v ? 'on' : ''}" data-view="${v}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:10px">${viewsL().map(([v, l]) => `<button class="chip ${view === v ? 'on' : ''}" data-view="${v}">${esc(l)}</button>`).join('')}</div>
     <div class="card grid3 center" style="padding:10px 6px;margin-bottom:8px">
       <div class="click" data-kf="Έσοδο" style="${kindF === 'Έσοδο' ? 'outline:2px solid var(--brand);border-radius:10px' : ''}"><div class="small muted">Έσοδα</div><b class="pos">${eur(inc)}</b></div>
       <div class="click" data-kf="Έξοδο" style="${kindF === 'Έξοδο' ? 'outline:2px solid var(--brand);border-radius:10px' : ''}"><div class="small muted">Έξοδα</div><b class="neg">${eur(exp)}</b></div>
