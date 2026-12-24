@@ -9,6 +9,7 @@ import { label as stuLabel, sheet as choiceSheet, askScope } from './lessons/ui.
 import * as RO from '../recops.js';
 import { calcHtml, bindCalc } from './calc.js';
 import * as O from '../office.js';
+import * as C from '../chores.js';
 import * as FQ from './freq.js';
 import * as T from '../trips.js';
 import * as P from '../people.js';
@@ -203,6 +204,38 @@ async function hvSave(f, rec, txSp, txId) {
   return txt && txt !== (hl?.dr || '') && parseRx(txt).length ? { text: txt, who: H.firstName(H.profile(c)) || null } : null;
 }
 
+// ---- «✅ Έγινε και η εργασία»: το έξοδο κλείνει την αντίστοιχη εργασία, που πάει στην επόμενη ημερομηνία ----
+/** {c, on, linked} ή null: η συνδεδεμένη, αλλιώς αυτή που διάλεξες, αλλιώς αυτή που ταιριάζει στην περιγραφή */
+function choreOf(f) {
+  if (f.kind !== 'Έξοδο' || f.occ) return null;
+  const pick = (x) => (f.chOn && f.chOn.id === x.c.id ? { ...x, on: f.chOn.v } : x);
+  const lk = C.find(f.chd); if (lk && C.hist(lk).some((e) => e.d === f.chd.d)) return pick({ c: lk, on: true, linked: true });
+  if ((f.d || today()) > today()) return null;
+  const pc = f.chPick && C.all().find((c) => c.id === f.chPick); if (pc) return pick({ c: pc, on: true });
+  const m = C.forExpense({ desc: f.desc, d: f.d || today(), who: f.for && f.for !== 'Κοινό' ? f.for : f.payer });
+  return m ? pick({ c: m.c, on: m.auto && !f.id }) : null;                  // παλιό έξοδο που ανοίγεις: μόνο πρόταση
+}
+const choreHtml = (f) => { const x = choreOf(f); if (!x) return ''; const bell = (x.c.mailTo || []).includes(store.state.user);
+  return `<label class="note row small" style="margin-bottom:10px;gap:8px;align-items:flex-start"><input type="checkbox" data-chon="${esc(x.c.id)}" style="width:auto;margin-top:2px" ${x.on ? 'checked' : ''}>
+    <span class="grow">✅ Έγινε και η εργασία <b>${esc(x.c.name)}</b><br><span class="muted">${x.linked ? `σημειώθηκε ${dFull(f.chd.d)} · επόμενη ${dFull(x.c.due)}` : `επόμενη ${dFull(C.nextIf(x.c, f.d || today()))}`}${bell ? ', με υπενθύμιση' : ''}</span></span></label>`; };
+const chorePick = (f) => { if (f.occ || (f.d || today()) > today() || choreOf(f)?.linked) return ''; const l = C.all(); if (!l.length) return '';
+  return `<label class="f"><span>✅ Έγινε και εργασία (πάει στην επόμενη ημερομηνία)</span><select data-chpick><option value="">${choreOf(f) && !f.chPick ? 'αυτή που φαίνεται πιο πάνω' : 'Καμία'}</option>${l.map((c) => `<option value="${esc(c.id)}" ${c.id === f.chPick ? 'selected' : ''}>${esc(c.name)} · ${dFull(c.due)}</option>`).join('')}</select></label>`; };
+/** μετά την αποθήκευση: σημειώνει / μετακινεί / ξεσημειώνει την εργασία. Δίνει το μήνυμα για το toast */
+async function choreSave(f, x, d, txSp, txId) {
+  const link = (v) => (txId ? store.put(txSp, txId, { chd: v }) : null);
+  if (f.chd && (!x || !x.linked)) { await link(null); }                     // η εργασία ή η φορά της σβήστηκε από αλλού
+  if (!x) return null;
+  if (x.linked) {
+    if (!x.on) { await C.unlink(f.chd); await link(null); return { text: `«${x.c.name}»: δεν μετράει πια ως έγινε` }; }
+    if (d !== f.chd.d && d <= today()) await link(await C.moveBy(f.chd, d));
+    return null;
+  }
+  if (!x.on) return null;
+  const l = await C.doneBy(x.c, d); if (!l) return null;
+  await link(l); const c = C.find(l);
+  return { text: `Καταχωρίστηκε ✓ «${x.c.name}» έγινε, επόμενη ${dFull(c.due)}`, undo: async () => { await C.unlink(l); await link(null); } };
+}
+
 /** ο μήνας που βγαίνει μόνος του για αυτή τη φορά ενός επαναλαμβανόμενου (ΕΦΚΑ), αλλιώς null */
 const autoPm = (x) => { const [rid, d] = x.id.split('@'); const def = store.state.data[x.sp]?.recs.get(rid); return def && d ? efkaMonth(def.name, d, def.unit || 'm', def.every || 1) : null; };
 export default {
@@ -297,6 +330,7 @@ export default {
             ${f.inv ? `<label class="f" style="margin:6px 0 0"><span>Ο ΦΠΑ που γράφει το τιμολόγιο, σε €</span><input name="ivat" inputmode="decimal" value="${esc(f.ivat ?? '')}"></label><div class="small muted" style="margin-top:4px">Αν το αφήσεις κενό, μετράει ΦΠΑ 24% μέσα στο ποσό (= ${String(Math.round(((parseAmount(f.a) || 0) - (parseAmount(f.a) || 0) / 1.24) * 100) / 100).replace('.', ',')} €). Γράψε ποσό μόνο αν το τιμολόγιο έχει άλλο ΦΠΑ.</div>` : ''}</div>` : ''}` : ''}
         ${k === 'Έξοδο' ? `<div class="burden muted" data-burden>${burdenHtml(f)}</div>` : ''}`}
       ${k === 'Έξοδο' && isMed(f.cat) && !f.occ ? hvHtml(f) : ''}
+      ${k === 'Έξοδο' ? choreHtml(f) : ''}
       ${k === 'Έξοδο' && f.trip && f.tripAuto && !f.tripTouched ? `<div class="note trip-on" style="margin-bottom:10px"><span class="grow">✈️ Μπαίνει στο ταξίδι <b>${esc(f.trip)}</b> (είσαι σε ταξίδι αυτές τις μέρες)</span><button type="button" class="btn sm" data-notrip>Όχι</button></div>` : ''}
       ${k === 'Έξοδο' && K.cars().length && (K.isFuelText(f.desc) || f.cat === 'Αυτοκίνητο' || (f.cat === 'Δίτροχα' && K.cars().some(K.twoWheel)) || f.car) ? (() => {
         const fuel = K.isFuelText(f.desc) && f.cat !== 'Αυτοκίνητο', service = !fuel && (f.cat === 'Αυτοκίνητο' || f.cat === 'Δίτροχα');
@@ -344,6 +378,7 @@ export default {
         ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό, όχι μισό-μισό: πόσα είναι ${me === 'Α' ? 'του Α' : 'της Β'};</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισά-μισά">
             <div class="small muted" style="margin:4px 2px 0">Π.χ. έξοδο 50 €, τα 10 € είναι ${me === 'Α' ? 'του Α' : 'της Β'}: γράψε 10. Τα άλλα 40 € είναι ${me === 'Α' ? 'της Β' : 'του Α'}.</div></label>` : ''}
         ${k === 'Έξοδο' && svcMore(f) ? svcFields(f) : k === 'Έξοδο' && svcMain(f) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
+        ${k === 'Έξοδο' ? chorePick(f) : ''}
         ${k === 'Έξοδο' && !(f.trip || T.tripOn(f.d || today()) || f.showTrip) ? '<button type="button" class="btn sm ghost" data-showtrip style="margin-bottom:8px">✈️ Σε ταξίδι…</button>' : ''}
         ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι (για να μετράει στα έξοδα του ταξιδιού)</span>
           ${tripPicks.length ? `<div class="chips" data-trips style="margin-bottom:6px">${tripPicks.map((t) => `<button type="button" class="chip ${t === f.trip ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}${f.trip ? '<button type="button" class="chip" data-t="">Κανένα</button>' : ''}</div>` : ''}
@@ -445,7 +480,9 @@ export default {
     bindCalc(root, aI, upBurden);
     root.addEventListener('input', (e) => { if (['a', 'share', 'both', 'bothX', 'otha'].includes(e.target.name)) upBurden(); }, { signal });
     root.addEventListener('change', (e) => { if (e.target.name === 'othp') upBurden(); }, { signal });
-    root.querySelector('[name=d]')?.addEventListener('change', () => { read(); if (f.kind === 'Έξοδο' && !f.tripTouched) ui.render(); });
+    root.querySelector('[name=d]')?.addEventListener('change', () => { read(); if (f.kind === 'Έξοδο') ui.render(); });
+    root.querySelector('[data-chon]')?.addEventListener('change', (e) => { f.chOn = { id: e.target.dataset.chon, v: e.target.checked }; });
+    root.querySelector('[data-chpick]')?.addEventListener('change', (e) => { read(); f.chPick = e.target.value || null; f.chOn = null; f.moreOpen = 1; ui.render(); });
     root.querySelector('[data-scaninfo]')?.addEventListener('click', (e) => { e.preventDefault(); const i = f.scanInfo || {};
       choiceSheet(`<div class="mid">Τι διάβασε η σάρωση</div><div class="small" style="margin:8px 0">QR: ${i.qr ? `<span style="word-break:break-all">${esc(i.qr)}</span>` : 'δεν βρέθηκε'}<br>Πηγή: ${i.via === 'qr' ? 'σελίδα του QR' : 'φωτογραφία'}</div>
         <textarea readonly rows="8" style="width:100%;font-size:12px">${esc(i.text || '')}</textarea>
@@ -553,6 +590,7 @@ export default {
         rec.md = mm < dm ? eomOf(mm) : mm > dm ? `${mm}-01` : null;
         if (!rec.desc && f.cat === 'Μισθός') rec.desc = `Μισθός ${MONTHS_GEN[Number(mm.slice(5)) - 1]}`;
       }
+      const chx = choreOf(f);                   // πριν γραφτεί η κίνηση
       const lp = rec.kind === 'Έσοδο' && rec.cat === 'Ιδιαίτερα' && rec.stu;
       if (lp) { const st = LS.student(rec.stu); rec.payer = 'Α'; rec.for = ''; rec.desc = st?.full || st?.name || rec.desc; }
       if (lp) {                                           // the lesson notes written with the payment
@@ -591,6 +629,8 @@ export default {
       if (f.ce && !f.id) { const ce = f.ce; f.ce = null; import('../calexp.js').then((CE) => CE.done(ce)).catch(() => {}); }        // 💶 από συμβάν του ημερολογίου: δεν ξαναρωτάει
       const rxTodo = await hvSave(f, rec, f._txSp, f._txId).catch(() => null);
       if (f.id) ui.toast('Καταχωρίστηκε ✓');
+      const chT = await choreSave(f, chx, rec.d, f._txSp, f._txId).catch(() => null);
+      if (chT) { document.querySelectorAll('.toast:not(.undo)').forEach((t) => t.remove()); ui.toast(chT.text, 5000, chT.undo ? { label: 'Αναίρεση', fn: chT.undo } : null); }
       if (rxTodo) setTimeout(() => rxSheet(ui, { who: rxTodo.who, text: rxTodo.text, title: '💊 Φάρμακα από τον γιατρό' }), 350);
       if (again) { const kk = KEY[f.kind]; const d = f.d; f = blank(kk); f.kindKey = kk; f.d = d; ui.render(); }
       else { f = null; ui.go('#/'); }
@@ -610,7 +650,8 @@ export default {
     });
     root.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (!(await ui.confirm('Διαγραφή αυτής της κίνησης;', 'Διαγραφή'))) return;
-      await store.del(f.sp, f.id); f = null; ui.toast('Διαγράφηκε'); ui.back();
+      const { sp, id, chd } = f; await store.batch(async () => { await store.del(sp, id); if (chd) await C.unlink(chd); });      // μαζί και το «έγινε» της εργασίας· η «Αναίρεση» τα φέρνει και τα δύο
+      f = null; ui.toast('Διαγράφηκε'); ui.back();
     });
   },
 };

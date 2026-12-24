@@ -1,7 +1,7 @@
 // Εργασίες: things that repeat every N days / weeks / months / years (cleaning, vaccines, check-ups…).
 // Due = the next date set, else last done + the interval. Ticking = done today (kept in the history). Email when due (remind.js).
 import * as store from './store.js';
-import { today, addDays, addMonths } from './util.js';
+import { today, addDays, addMonths, norm } from './util.js';
 
 export const UNITS = [['d', 'μέρες', 'μέρα'], ['w', 'εβδομάδες', 'εβδομάδα'], ['m', 'μήνες', 'μήνα'], ['y', 'χρόνια', 'χρόνο']];
 export const mySpace = () => store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || null;
@@ -75,3 +75,56 @@ export async function editHist(c, d0, fields) {
 export const allHist = (list = all()) => list.flatMap((c) => [...hist(c).map((e) => ({ ...e, c })), ...(c.skips || []).map((e) => ({ ...e, skip: true, c }))]).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (a.c.name || '').localeCompare(b.c.name || '')));
 /** the ones that should be done by today (for the home page) */
 export const dueNow = () => all().filter((c) => c.home !== false && c.due <= today() && (!c.who || c.who === store.state.user || c._sp === 'shared'));
+
+// ---- έξοδο → εργασία: περνάς το έξοδο («Οδοντίατρος καθαρισμός») και η εργασία («Καθαρισμός δοντιών») σημειώνεται έγινε ----
+// Στην κίνηση μένει chd: {s, id, d} (χώρος, εργασία, μέρα που σημειώθηκε). Τίποτα από το έξοδο δεν γράφεται στην εργασία: μπορεί να είναι προσωπικό και η εργασία κοινή.
+const STOPW = new Set(['και', 'του', 'της', 'των', 'τον', 'την', 'για', 'στο', 'στη', 'στην', 'στον', 'απο', 'με', 'σε', 'το', 'τα']);
+const COMMON = new Set(['καθαρ', 'αλλαγ', 'ελεγχ', 'πληρω', 'συντη', 'αγορα', 'ανανε', 'επισκ', 'ραντε', 'σερβι']);     // μόνες τους δεν λένε ποια εργασία είναι
+const PPL = ['α', 'β', 'παιδ'];
+const stems = (t) => [...new Set(norm(t).replace(/[^a-z0-9α-ω]+/g, ' ').split(' ').filter((w) => w.length > 2 && !STOPW.has(w)).map((w) => (/^ο?δοντ/.test(w) ? 'δοντ' : w.slice(0, 5))))];
+const pplOf = (t) => { const n = ` ${norm(t).replace(/[^a-zα-ω]+/g, ' ')}`; return PPL.filter((x) => n.includes(' ' + x)); };
+/** 2 = ίδιο πράγμα, 1 = μοιάζει, 0 = άσχετο */
+function alike(a, b) {
+  const x = stems(a), y = stems(b); if (!x.length || !y.length) return 0;
+  const hit = x.filter((w) => y.includes(w)), n = Math.min(x.length, y.length);
+  if ((hit.length >= 2 && hit.length / n >= 0.6) || (hit.length === 1 && x.length === 1 && y.length === 1)) return 2;
+  return hit.some((w) => !COMMON.has(w)) ? 1 : 0;
+}
+/** κοντά στη λήξη: απομένει το πολύ μισό διάστημα (ένα σφράγισμα 2 μήνες μετά τον καθαρισμό δεν είναι ο επόμενος καθαρισμός) */
+const near = (c, d) => { const n = (x, y) => (new Date(y + 'T12:00') - new Date(x + 'T12:00')) / 864e5; return n(d, c.due) <= n(d, step(d, Number(c.every) || 1, c.unit || 'm')) / 2; };
+export const find = (l) => (l ? all().find((c) => c._sp === l.s && c.id === l.id) || null : null);
+/** η εργασία που ταιριάζει σε ένα έξοδο: {c, auto} — auto = σίγουρο, σημειώνεται μόνο του· αλλιώς μόνο προτείνεται */
+export function forExpense({ desc, d, who }) {
+  const n = norm(desc).trim(); if (!n || !d || d > today()) return null;
+  const known = new Set(store.records('tx').filter((r) => r.chd && norm(r.desc).trim() === n).map((r) => `${r.chd.s}/${r.chd.id}`));     // το ίδιο έξοδο την έκλεισε κι άλλη φορά
+  const l = all().filter((c) => !(c.last && c.last >= d)).map((c) => {
+    let k = known.has(`${c._sp}/${c.id}`) ? 3 : alike(desc, c.name);
+    const pc = pplOf(c.name), pd = [...pplOf(desc), ...pplOf(who || '')];
+    if (k === 2 && pc.length && !pc.some((x) => pd.includes(x))) k = 1;               // «Καθαρισμός δοντιών Β» δεν κλείνει με έξοδο του Α
+    return { c, k, nr: near(c, d) };
+  }).filter((x) => x.k).sort((a, b) => b.k - a.k || b.nr - a.nr || (a.c.due < b.c.due ? -1 : 1));
+  const x = l[0]; if (!x) return null;
+  const tie = l[1] && l[1].k === x.k && l[1].nr === x.nr;                            // δύο ίδιες: διαλέγεις εσύ
+  return { c: x.c, auto: x.k >= 2 && x.nr && !tie };
+}
+/** η επόμενη λήξη αν γίνει στις d */
+export const nextIf = (c, d) => due({ ...c, last: c.last && c.last > d ? c.last : d, next: null, ...(c.mode === 'fixed' && c.anchor ? { doneOcc: due(c) } : {}) });
+/** σημειώνει την εργασία και δίνει το link για την κίνηση (null αν είχε ήδη σημειωθεί εκείνη τη μέρα με το χέρι)· p, x, o = τι ίσχυε πριν (τελευταία, επόμενη, σταθερή ημερομηνία) */
+export async function doneBy(c, d) {
+  if (hist(c).some((e) => e.d === d)) return null;
+  const l = { s: c._sp, id: c.id, d, p: c.last || null, x: c.next || null, o: c.doneOcc || null };
+  await done(c, d); return l;
+}
+const lastOf = (h, p) => [maxD(h), p].filter(Boolean).sort().pop() || null;        // και η «Τελευταία φορά» που γράφτηκε με το χέρι, χωρίς ιστορικό
+/** άλλαξε η ημερομηνία του εξόδου */
+export async function moveBy(l, d) {
+  const c = find(l); const e = c && hist(c).find((x) => x.d === l.d); if (!e || hist(c).some((x) => x.d === d)) return l;
+  const h = [{ ...e, d }, ...hist(c).filter((x) => x.d !== l.d)].sort((a, b) => (a.d < b.d ? 1 : -1));
+  await store.put(c._sp, c.id, { hist: pack(h), last: lastOf(h, l.p), undoD: null }); return { ...l, d };
+}
+/** το έξοδο σβήστηκε ή αποσυνδέθηκε: η εργασία γυρίζει όπως ήταν (αν στο μεταξύ ξανάγινε, φεύγει μόνο αυτή η φορά) */
+export async function unlink(l) {
+  const c = find(l); if (!c || !hist(c).some((e) => e.d === l.d)) return;
+  const h = hist(c).filter((e) => e.d !== l.d); const latest = !(c.last > l.d);
+  await store.put(c._sp, c.id, { hist: pack(h), undoD: null, ...(latest ? { last: lastOf(h, l.p), next: c.next || l.x || null, ...(c.mode === 'fixed' ? { doneOcc: l.o || null } : {}) } : {}) });
+}
