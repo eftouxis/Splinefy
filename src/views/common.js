@@ -1,3 +1,4 @@
+import { PA, PB, KID, AB, genN } from '../who.js';
 import { esc, eur, dShort, norm, monthLabel, dayOf } from '../util.js';
 import { fx, othSum } from '../ledger.js';
 import { spaceById, state, records } from '../store.js';
@@ -14,10 +15,10 @@ export const icon = (r) => (r.kind === 'Μεταφορά' ? '⇄' : ICON[r.cat] 
 /** «Α → Κοινό» style subtitle */
 export function who(r) {
   if (r.kind === 'Μεταφορά') return `${esc(r.payer)} → ${esc(r.for)}`;
-  const O = fx(r).O || (r.for === 'Παιδί' ? 'Παιδί' : r.for || 'Κοινό');
+  const O = fx(r).O || (r.for === KID ? KID : r.for || 'Κοινό');
   const f = { O };
-  // για ποιον είναι (Α / Α & Β / Παιδί…) · ποιος πλήρωσε / πήρε
-  const fo = r.kind === 'Έσοδο' ? (r.for === 'Κοινό' ? 'Α & Β' : r.for === 'Παιδί' ? 'Παιδί' : r.payer) : (f.O === 'Κοινό' ? 'Α & Β' : f.O);
+  // για ποιον είναι (Α / οι δύο / παιδί…) · ποιος πλήρωσε / πήρε
+  const fo = r.kind === 'Έσοδο' ? (r.for === 'Κοινό' ? AB : r.for === KID ? KID : r.payer) : (f.O === 'Κοινό' ? AB : f.O);
   const others = (r.oth || []).map((o) => (String(o.p).startsWith('in:') ? o.p.slice(3) : records('person').find((x) => x.id === o.p)?.name)).filter(Boolean);
   const fw = others.length ? `${fo} + ${others.join(', ')}` : fo;          // μοιράζεται και με άλλους: φαίνεται αμέσως
   return r.payer ? `${esc(fw)} · ${r.kind === 'Έσοδο' ? 'πήρε' : 'πλήρωσε'} ${esc(r.payer)}` : esc(fw);
@@ -32,14 +33,14 @@ export function itemHtml(r, opts = {}) {
   const sign = r.kind === 'Έσοδο' ? '+' : r.kind === 'Μεταφορά' ? '' : '−';
   const cls = r.kind === 'Έσοδο' ? 'pos' : r.kind === 'Μεταφορά' ? '' : '';
   const sp = spaceById(r._sp);
-  // only personal items get a tag (shared is the default); «Α & Β» in the text already means «μισά-μισά»
+  // only personal items get a tag (shared is the default); «οι δύο» in the text already means «μισά-μισά»
   const tag = sp && r._sp !== 'shared' && state.spaces.filter((s) => s.members.includes(state.user)).length > 1
     ? `<span class="space-tag">Προσωπικό</span>` : '';
   const future = r.d > opts.today;
   return `<div class="item" data-edit="${esc(r._sp)}/${esc(r.id)}" style="${future || r.skipped ? 'opacity:.55' : ''}">
     <div class="dot">${icon(r)}</div>
     <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}${r.bill === 'Κοινόχρηστα' && r.period && !norm(r.desc || '').includes(norm(r.period.split(' ')[0])) ? ` <span class="small muted">· ${esc(r.period)}</span>` : ''}${pmTag(r)}${r.rec ? ' <span class="small muted">↻</span>' : ''}</div>
-      <div class="s sx">${[opts.showDate && dShort(r.d), entryTime(r)].filter(Boolean).map((x) => x + ' · ').join('')}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${String(r.cons).replace('.', ',')} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? 'μέρος Α & Β' : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
+      <div class="s sx">${[opts.showDate && dShort(r.d), entryTime(r)].filter(Boolean).map((x) => x + ' · ').join('')}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${String(r.cons).replace('.', ',')} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? `μέρος ${genN(PA)} & ${genN(PB)}` : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
     <div class="right"><div class="amt ${cls}" style="${r.skipped ? 'text-decoration:line-through' : ''}">${sign}${eur(opts.amt != null ? opts.amt : r.a)}</div>${opts.amt != null && Math.abs(opts.amt - (r.a || 0)) > 0.004 ? `<div class="small muted">από ${eur(r.a)}</div>` : ''}</div></div>`;
 }
 export function bindEdit(root, ui) {

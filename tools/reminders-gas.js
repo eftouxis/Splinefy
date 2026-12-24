@@ -251,7 +251,7 @@ function cutSeries(calId, c, id, ev) {
   }
 }
 
-// 🎂 «Γενέθλια του/της Μαρία» → «Μαρία (32)» με τη φωτογραφία της επαφής (bt, bp). Ηλικία και φωτογραφία από τις Επαφές Google:
+// 🎂 «Γενέθλια του/της Μαρία» → «Μαρία (30)» με τη φωτογραφία της επαφής (bt, bp). Ηλικία και φωτογραφία από τις Επαφές Google:
 // στο script, Υπηρεσίες (＋) → «People API». Χωρίς αυτή, μόνο το όνομα.
 const BDAY = /^(?:Γενέθλια(?: του\/της| του| της)?|Birthday(?: of)?|Happy birthday)[:\s]+(.+?)\s*$|^(.+?)['’]s birthday$/i;
 const nkey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();

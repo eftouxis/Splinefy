@@ -1,12 +1,13 @@
 // «Μέρος το χρωστάει άλλος» rows for the movement / recurring forms
+import { PA, PB, KID, AB, tou } from '../who.js';
 import { esc, parseAmount, eur } from '../util.js';
 import * as P from '../people.js';
 import { kidFace } from '../health.js';
 
 export const shareTxt = (o) => (o.a != null ? String(o.a).replace('.', ',') : o.f === 0.5 ? '½' : o.f != null ? `${Math.round(o.f * 100)}%` : '');
-const INS = ['Α', 'Β'];
+const INS = [PA, PB];
 /** who of the two of us share it (the rest after the others) */
-const insOf = (f) => (f.for === 'Κοινό' ? [...INS] : INS.includes(f.for) ? [f.for] : [f.payer && INS.includes(f.payer) ? f.payer : 'Α']);
+const insOf = (f) => (f.for === 'Κοινό' ? [...INS] : INS.includes(f.for) ? [f.for] : [f.payer && INS.includes(f.payer) ? f.payer : PA]);
 const fracTxt = (x) => (Math.abs(x - 0.5) < 1e-6 ? '½' : Math.abs(x - 0.25) < 1e-6 ? '¼' : Math.abs(x - 1 / 3) < 1e-3 ? '⅓' : `${Math.round(x * 100)}%`);
 /** one row per person who shares the cost: the others (with their part) and then us (the rest, worked out) */
 export function othHtml(f, amt) {
@@ -42,15 +43,15 @@ export function readOth(root) {
   const out = rowsOth(root).filter((o) => o.p && (o.f || o.a)).map(({ _v, ...o }) => o);
   return out.length ? out : null;
 }
-/** «Για ποιον» of an expense — the same in every form: Κοινό ½ / Α / Β / Παιδί / + Άλλοι */
+/** «Για ποιον» of an expense — the same in every form: Κοινό ½ / Α / Β / παιδί / + Άλλοι */
 export function forHtml(f, seg) {
-  return `<label class="f"><span>Για ποιον</span>${seg('forx', [['Κοινό', 'Α & Β'], ['Α', 'Α'], ['Β', 'Β'], ['Παιδί', 'Παιδί'], ['__oth', '+ Άλλοι']], f.withOth ? '__oth' : f.for, 'fit')}</label>
-    ${f.for === 'Παιδί' && !f.withOth ? `<div class="small muted" style="margin:-6px 2px 10px">${kidFace('Παιδί')} Πληρώνεται από τα λεφτά του Παιδιού — μειώνει όσα έχει. Αν το πληρώνετε εσείς, διάλεξε «Α & Β».</div>` : ''}
+  return `<label class="f"><span>Για ποιον</span>${seg('forx', [['Κοινό', AB], [PA, PA], [PB, PB], [KID, KID], ['__oth', '+ Άλλοι']], f.withOth ? '__oth' : f.for, 'fit')}</label>
+    ${f.for === KID && !f.withOth ? `<div class="small muted" style="margin:-6px 2px 10px">${kidFace(KID)} Πληρώνεται από τα λεφτά ${tou(KID)} — μειώνει όσα έχει. Αν το πληρώνετε εσείς, διάλεξε «${AB}».</div>` : ''}
     ${f.withOth ? `<div class="note" style="margin:-2px 0 10px"><div class="small" style="font-weight:700;margin-bottom:6px">Μοιράζεται</div>${othHtml(f, parseAmount(f.a))}</div>` : ''}`;
 }
 /** tap on «Για ποιον» */
 export function forPick(f, v, me) {
-  if (v === '__oth') { f.withOth = 1; if (!f.oth || !f.oth.length) f.oth = [{ p: '', f: 0.5 }]; if (!['Α', 'Β', 'Κοινό'].includes(f.for)) f.for = me; }
+  if (v === '__oth') { f.withOth = 1; if (!f.oth || !f.oth.length) f.oth = [{ p: '', f: 0.5 }]; if (![PA, PB, 'Κοινό'].includes(f.for)) f.for = me; }
   else { f.withOth = 0; f.oth = null; f.for = v; }
 }
 const setIns = (f, list) => { f.for = list.length > 1 ? 'Κοινό' : list[0]; };

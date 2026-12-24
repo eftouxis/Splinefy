@@ -1,3 +1,4 @@
+import { PA, PB, KID, tou } from '../who.js';
 import { esc, today } from '../util.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
@@ -30,7 +31,7 @@ function exportSheet(ui) {
   sheet(`<div class="mid">⬇ Εξαγωγή σε Excel</div>
     <div class="list" style="margin:8px 0">${parts.map(([k, n]) => `<label class="item"><input type="checkbox" data-part="${k}" checked style="width:auto"><div class="grow t">${n}</div></label>`).join('')}</div>
     <div class="grid2"><label class="small muted">Από<input type="date" data-from></label><label class="small muted">Έως<input type="date" data-to></label></div>
-    <input data-q placeholder="Μόνο όσα περιέχουν… (π.χ. βενζίνη, Πάνος)" autocomplete="off" style="margin:8px 0">
+    <input data-q placeholder="Μόνο όσα περιέχουν… (π.χ. βενζίνη)" autocomplete="off" style="margin:8px 0">
     <button class="btn primary" data-go style="width:100%">⬇ Excel</button>`, (el, close) => {
     el.querySelector('[data-go]').addEventListener('click', async (e) => {
       const sel = new Set([...el.querySelectorAll('[data-part]:checked')].map((x) => x.dataset.part));
@@ -113,7 +114,7 @@ export default {
     <div class="card"><div class="small muted" style="margin-bottom:8px">Οι ✅ Εργασίες (το πρωί που λήγουν), τα 💊 Φάρμακα (στην ώρα κάθε δόσης)${hasLessons() ? ' και οι σημειώσεις 📌 των μαθητών' : ''} σου έρχονται με email — ή, όπου διάλεξες «🔔 Στο κινητό», σαν ειδοποίηση από το Google Ημερολόγιο «Splinefy». Μέσα από το δικό σου Google (Apps Script) — φεύγουν μόνο το κείμενο και η μέρα, τίποτα οικονομικό.</div>
       <label class="f"><span>Διεύθυνση του script (…/exec)</span><input name="rmurl" value="${esc(r.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <label class="f"><span>Κλειδί (σου ήρθε με email όταν έτρεξες το «setup»)</span><input name="rmkey" value="${esc(r.key || '')}" autocomplete="off" placeholder="π.χ. 3f9a…"></label>
-      <label class="f"><span>Email ${store.state.user === 'Α' ? 'της Β' : 'του Α'} (για τα 💊 Φάρμακα που τσεκάρετε «και οι δύο»)</span><input name="rmcc" type="email" value="${esc(r.cc || '')}" placeholder="προαιρετικά"></label>
+      <label class="f"><span>Email ${store.state.user === PA ? tou(PB) : tou(PA)} (για τα 💊 Φάρμακα που τσεκάρετε «και οι δύο»)</span><input name="rmcc" type="email" value="${esc(r.cc || '')}" placeholder="προαιρετικά"></label>
       <button class="btn sm primary" data-rmsave>Αποθήκευση & δοκιμή</button>${r.url ? ' <span class="small pos">✓ ενεργό</span> <button class="btn sm" data-rmoff>Σταμάτημα</button>' : ''}
       <button type="button" class="btn sm" data-rmcopy style="width:auto;margin-left:6px">📋 Κώδικας script</button></div>`; })() : ''}
     <h2>Σάρωση αποδείξεων (QR)</h2>
@@ -127,7 +128,7 @@ export default {
     <h2>Εμφάνιση</h2>
     <div class="card"><div class="chips">${[['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([v, l]) => `<button class="chip ${theme === v ? 'on' : ''}" data-theme="${v}">${l}</button>`).join('')}</div></div>
     <details class="small muted center" style="margin:16px 0 4px"><summary style="cursor:pointer">Σε αυτή τη συσκευή: ${esc(S.user || '—')} (αλλαγή)</summary>
-      <div class="chips" style="justify-content:center;margin-top:6px">${['Α', 'Β'].map((u) => `<button class="chip ${S.user === u ? 'on' : ''}" data-user="${u}">${u}</button>`).join('')}</div></details>
+      <div class="chips" style="justify-content:center;margin-top:6px">${[PA, PB].map((u) => `<button class="chip ${S.user === u ? 'on' : ''}" data-user="${u}">${u}</button>`).join('')}</div><a href="#/who" style="display:inline-block;margin-top:8px">✎ Ονόματα: ${PA} · ${PB}${KID === 'Παιδί' ? '' : ' · ' + KID}</a></details>
     <div class="small muted center" style="margin:4px 0 16px">Συσκευή ${esc(S.device)} · <a href="#/changelog">έκδοση <span data-ver>…</span> · Τι άλλαξε ›</a></div>`;
   },
   mount(root, p, ui) {
@@ -188,7 +189,7 @@ export default {
       for (const file of e.target.files) {
         try {
           const j = JSON.parse(await file.text());
-          if (j.splinefy === 'pet' || j.splinefy === 'health') {      // booklet history (κατοικίδιο / Υγεία Παιδιού): same as «Εισαγωγή ιστορικού» inside the app
+          if (j.splinefy === 'pet' || j.splinefy === 'health') {      // booklet history (κατοικίδιο / Υγεία του παιδιού): same as «Εισαγωγή ιστορικού» inside the app
             const m = j.splinefy === 'pet' ? await import('../pet.js') : await import('../health.js');
             const n = await m.importFile(file);
             ui.toast(`${j.splinefy === 'pet' ? '🐕 Κατοικίδιο' : '🩺 Υγεία'}: ${n} εγγραφές ✓`, 3500); continue;

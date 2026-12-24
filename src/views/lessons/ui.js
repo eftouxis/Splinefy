@@ -1,4 +1,5 @@
 // Shared pieces of the lessons screens: bottom sheets, lesson / payment / slot editors.
+import { PA } from '../../who.js';
 import { esc, eur, today, dShort, dFull, parseAmount, addDays, pad, MONTHS, MONTHS_GEN, norm } from '../../util.js';
 import * as store from '../../store.js';
 import * as L from '../../lessons.js';
@@ -257,7 +258,7 @@ export function paySheet(ui, stu0 = null, tx = null) {
       const ex = L.samePay(stu, a, dd0, tx?.id);
       if (ex && !(await ui.confirm(`Υπάρχει ήδη πληρωμή ${eur(a)} από ${esc(L.label(st))} στις ${dShort(dd0)}. Να μπει και δεύτερη;`, 'Ναι, και δεύτερη', false))) return;
       if (ex) await store.put(ex._sp || L.LSP, ex.id, { dupok: 1 });
-      await store.put(L.LSP, tx?.id || null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d: el.querySelector('[name=d]').value || today(),
+      await store.put(L.LSP, tx?.id || null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: PA, for: '', a, d: el.querySelector('[name=d]').value || today(),
         desc: st.full || st.name, stu, dupok: ex ? 1 : (tx?.dupok || null), note: el.querySelector('[name=note]').value.trim() || null, md: mdOf(MM.value, el.querySelector('[name=d]').value || today()) });
       const dd = el.querySelector('[name=d]').value || today(); const imp = el.querySelector('[name=nimp]').value.trim(), nt = el.querySelector('[name=nnote]').value.trim();
       if (imp) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: imp, imp: 1, done: null });
@@ -419,7 +420,7 @@ export async function gcalRun(ui, interactive = false) {
     if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
     const all = await GC.check();
     // όλα περνάνε μόνα τους (3.037: και τα νέα μαθήματα), με ↶ για νέο και ακυρωμένο — αν το σβήσει ή το κάνει «❌» στο ημερολόγιο, ακυρώνεται μόνο του
-    // Α: «ας τα κάνει όλα μόνο του, το ημερολόγιο είναι απόλυτα ενημερωμένο» — καμία ερώτηση· για πολλά μαζί υπάρχει «↶ Όλα»
+    // «ας τα κάνει όλα μόνο του, το ημερολόγιο είναι απόλυτα ενημερωμένο» — καμία ερώτηση· για πολλά μαζί υπάρχει «↶ Όλα»
     const auto = all;
     for (const x of auto) await GC.apply(x);
     if (auto.length) { const ks = new Set(auto.map((x) => `${x.stu}|${x.d}`)); gcAuto = [...auto, ...gcAuto.filter((x) => !ks.has(`${x.stu}|${x.d}`))].slice(0, 20); }   // ένα μάθημα μία φορά: η νεότερη αλλαγή του
@@ -495,7 +496,7 @@ export async function confirmPay(ui, x, a, d = today()) {
   } finally { setTimeout(() => payBusy.delete(bk), 4000); }
 }
 async function payNow(ui, x, a, d, st, m, dupok) {
-  await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: 'Α', for: '', a, d, desc: st.full || st.name, stu: st.id, dupok,
+  await store.put(L.LSP, null, { type: 'tx', kind: 'Έσοδο', cat: 'Ιδιαίτερα', payer: PA, for: '', a, d, desc: st.full || st.name, stu: st.id, dupok,
     note: x.parts && x.parts.length > 1 && a >= x.a - 0.005 ? x.parts.filter((p) => p.m).map((p) => MONTHS[Number(p.m.slice(5)) - 1]).reverse().join(' + ') : m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
   await cAck(x, 'paid', a);
   cashPop(a);
@@ -539,7 +540,7 @@ export function bindConfirm(root, ui) {
 // Στον μαθητή με το όνομά του· στον γονιό γενικό (χωρίς όνομα, χωρίς πληθυντικό ευγενείας).
 const DAYN = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
 const DAYG = ['Κυριακής', 'Δευτέρας', 'Τρίτης', 'Τετάρτης', 'Πέμπτης', 'Παρασκευής', 'Σαββάτου'];
-/** κλητική του μικρού ονόματος: Όνομα → Όνομα, Γιάννης → Γιάννη, Κώστας → Κώστα */
+/** κλητική του μικρού ονόματος: -ος → -ο, -ης → -η, -ας → -α */
 export function voc(st) {
   if (st.voc) return st.voc; const n = (st.name || '').trim();
   return n.replace(/ος$/, 'ο').replace(/ός$/, 'ό').replace(/ης$/, 'η').replace(/ής$/, 'ή').replace(/ας$/, 'α').replace(/άς$/, 'ά');

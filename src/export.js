@@ -1,4 +1,5 @@
 // Backups: everything to an Excel file, or a full JSON copy per space
+import { PA, PB, KID } from './who.js';
 import * as store from './store.js';
 import { movements, fx } from './ledger.js';
 import { today, norm } from './util.js';
@@ -15,9 +16,9 @@ export async function excel(opts = {}) {
   const q = norm(opts.q || '').trim(); const hit = (...xs) => !q || norm(xs.filter(Boolean).join(' ')).includes(q);
   const stuOk = (id) => !opts.stu || id === opts.stu;
   const sp = Object.fromEntries(store.state.spaces.map((s) => [s.id, s.name]));
-  const mine = me === 'Β' ? ['V', 'Β'] : ['U', 'Α'];
+  const mine = me === PB ? ['V', PB] : ['U', PA];
   const tx = (want('tx') && !opts.stu ? movements() : []).filter((r) => r.d <= to && r.d >= from && !r.skipped && hit(r.desc, r.cat, r.note, r.payer, r.for, r.trip)).sort((a, b) => (a.d < b.d ? 1 : -1));
-  const rows = [['Ημερομηνία', 'Ποσό', 'Περιγραφή', 'Κατηγορία', 'Τύπος', 'Πλήρωσε / πήρε', 'Για ποιον', 'Ταξίδι', 'Σημείωση', 'Χώρος', `Μερίδιο ${mine[1]}`, 'Κοινά', 'Παιδί', 'Πάγιο']];
+  const rows = [['Ημερομηνία', 'Ποσό', 'Περιγραφή', 'Κατηγορία', 'Τύπος', 'Πλήρωσε / πήρε', 'Για ποιον', 'Ταξίδι', 'Σημείωση', 'Χώρος', `Μερίδιο ${mine[1]}`, 'Κοινά', KID, 'Πάγιο']];
   for (const r of tx) {
     const f = fx(r);
     rows.push([{ d: r.d }, { m: r.a || 0 }, r.desc || '', r.kind === 'Μεταφορά' ? '' : r.cat || '', r.kind, r.payer || '', r.for || '', r.trip || '', r.note || '', sp[r._sp] || '',

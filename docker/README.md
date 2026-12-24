@@ -36,7 +36,7 @@ Logs: `docker logs -f splinefy` (γράφει «έκδοση … ενεργή» 
    tailscale serve status
    ```
 3. Η εφαρμογή είναι στο `https://<όνομα-σέρβερ>.<tailnet>.ts.net/` από κάθε συσκευή του tailnet σου
-   (κινητό, τάμπλετ, iPhone της Β) με το Tailscale ανοιχτό.
+   (κινητό, τάμπλετ, iPhone) με το Tailscale ανοιχτό.
 
 Το compose ανοίγει τη θύρα 8080 μόνο στο `127.0.0.1`, οπότε έξω βγαίνει μόνο μέσω Tailscale.
 

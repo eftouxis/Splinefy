@@ -1,16 +1,17 @@
 // Γραφείο (Β's business): client payments, office expenses, partners with a fee %,
 // the salary she pays herself (an office expense that is her personal income), fixed-cost budget, office cushion.
 // Everything lives in Β's personal space, so only she sees it.
+import { PB, genN, spaceId } from './who.js';
 import { records, state } from './store.js';
 import { recurringMovements, dueList, REC_OK_FROM } from './ledger.js';
 import { today, norm } from './util.js';
 
-export const OSP = 'b';
-/** επαναλαμβανόμενα έξοδα γραφείου από αυτή την ημέρα και μετά μετράνε μόνο όταν η Β πατήσει ✓ (τα παλιότερα μετρούσαν ήδη μόνα τους) */
+export const OSP = spaceId(PB);
+/** επαναλαμβανόμενα έξοδα γραφείου από αυτή την ημέρα και μετά μετράνε μόνο όταν Β πατήσει ✓ (τα παλιότερα μετρούσαν ήδη μόνα τους) */
 export { REC_OK_FROM };
 /** πάγια γραφείου «Πληρώνω εγώ» που ήρθε η ημέρα τους και περιμένουν ✓ (πληρώθηκε) */
 export const recDue = () => dueList(true);
-export const hasOffice = () => state.user === 'Β' && !!state.data[OSP];
+export const hasOffice = () => state.user === PB && !!state.data[OSP];
 export const PAYS = ['Μετρητά', 'POS', 'IRIS', 'Εθνική', 'Revolut', 'IBAN'];
 export const ECATS = ['Πάγια έξοδα', 'Marketing', 'Αμοιβή συνεργασίας', 'Πληρωμή Συνεργάτη', 'Εξοπλισμός γραφείου', 'ΕΦΚΑ / Φόροι', 'Λογιστής', 'Αγορές', 'Άλλο'];
 /** expense categories (can be changed in the expense form → «✎ Κατηγορίες») */
@@ -57,7 +58,7 @@ export function sourceStats(from, to) {
   return { list, n: list.reduce((s, x) => s + x.n, 0), sum: list.reduce((s, x) => s + x.sum, 0), cost: list.reduce((s, x) => s + x.cost, 0) };
 }
 export const srcLabel = (s) => (!s ? '' : s.src === 'Συνεργαζόμενος χώρος' && s.part ? `🤝 ${partner(s.part)?.name || 'συνεργάτης'}` : s.src);
-export const SALARY_CAT = 'Μισθός Β';
+export const SALARY_CAT = `Μισθός ${genN(PB)}`;
 const SAL_NAME = 'Μισθός από γραφείο';
 export const COMM_CAT = 'Προμήθειες πληρωμών';
 /** methods that may carry a commission */
@@ -82,7 +83,7 @@ export function svcGroup(s) {
 const ym = (d) => d.slice(0, 7);
 /** expenses marked «🏢 για το γραφείο» in the household money (tx + recurring), as office expenses */
 function viaSharedList() {
-  const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== 'Β' ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== 'Β' ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, pm: r.pm || null, _sp: r._sp, ext: true });
+  const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== PB ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== PB ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, pm: r.pm || null, _sp: r._sp, ext: true });
   return records('tx').filter((r) => r.ofc && r.kind === 'Έξοδο').map((r) => m(r, undefined))
     .concat(recurringMovements('2100-01-01', false).filter((r) => r.ofc && !r.skipped && !r.pend && r.kind === 'Έξοδο').map((r) => m(r, r.rec)));
 }
@@ -104,7 +105,7 @@ function build() {
   const inc = records('oin', sp).map((r) => ({ ...r, fee: r.fee != null ? r.fee : (r.part && pById.get(r.part) ? (r.a || 0) * (pById.get(r.part).pct || 0) : 0) }));
   const t = today();
   const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && !r.pend).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, pm: r.pm || null, _sp: r._sp, part: null, asrc: r.asrc || null }));
-  const salary = recurringMovements('2100-01-01', false).filter((r) => r.salary && !r.skipped && r._sp === OSP).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: 'Μισθός Β', cat: SALARY_CAT, a: r.a, rec: r.rec, _sp: r._sp, sal: true }));
+  const salary = recurringMovements('2100-01-01', false).filter((r) => r.salary && !r.skipped && r._sp === OSP).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: `Μισθός ${genN(PB)}`, cat: SALARY_CAT, a: r.a, rec: r.rec, _sp: r._sp, sal: true }));
   // expenses marked «🏢 για το γραφείο» in the shared/personal money (e.g. a phone bill paid by Α for Β)
   const viaShared = viaSharedList();
   // card / IRIS commissions: one computed expense per month and method, from the rates in the office settings
@@ -210,22 +211,22 @@ export function priceFor(cl, svc) {
   if (l != null) return { price: l, src: 'list', list: l };
   const u = services().find((x) => x.name === svcGroup(svc))?.price; return u ? { price: u, src: 'usual', list: null } : null;
 }
-/** Β's rounded prices for the usual 15% client discount (normal price → price paid); a row of «💶 Τιμές» can set its own */
-const DISC15 = {};
+/** the usual 15% client discount is rounded to the nearest 5 € (halfway: down), for prices that are whole fives; a row of «💶 Τιμές» can set its own */
+const round15 = (p) => (p >= 20 && p % 5 === 0 ? Math.ceil(Math.round(p * 85) / 500 - 0.5) * 5 : null);
 const is15 = (d) => Math.abs((d || 0) - 0.15) < 1e-6;
-/** the price with a partner discount: at 15% her rounded price (price list row with the same price → table), otherwise the exact percentage */
+/** the price with a partner discount: at 15% her rounded price (price list row with the same price → nearest 5 €), otherwise the exact percentage */
 export function discPrice(list, disc, svc) {
   if (!list || !disc) return list;
   if (is15(disc)) {
     const pl = priceList().filter((x) => x.price === list && x.dp != null);
     const e = (svc && pl.find((x) => svcGroup(x.name) === svcGroup(svc))) || pl[0];
     if (e) return e.dp;
-    if (DISC15[list] != null) return DISC15[list];
+    if (round15(list) != null) return round15(list);
   }
   return Math.round(list * (1 - disc) * 100) / 100;
 }
 /** the suggested 15% price for a price-list row (shown pre-filled in «💶 Τιμές») */
-export const disc15Default = (price) => (price && DISC15[price] != null ? DISC15[price] : null);
+export const disc15Default = (price) => (price ? round15(price) : null);
 /** most used services (as written) and the usual price of each */
 export function services() {
   const m = new Map();

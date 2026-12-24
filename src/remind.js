@@ -1,5 +1,6 @@
 // Reminders by email or on the phone (Google Calendar event with a pop-up, ch:'cal'): the open «next time» notes of the lessons and the Εργασίες go to my own Google Apps Script (tools/reminders-gas.js),
 // which emails them on the morning of the day they show. Only reminder text, student and day leave the device.
+import { PA, PB } from './who.js';
 import * as store from './store.js';
 import * as L from './lessons.js';
 import * as C from './chores.js';
@@ -21,7 +22,7 @@ function items() {
     if (c.rmdD || c.rmdT) { show = addDays(c.due, -(Number(c.rmdD) || 0)); at = `${show}T${c.rmdT || '09:00'}`; if (new Date(at).getTime() < Date.now() - 3 * 36e5) { at = null; show = c.due; } }
     return { id: `ch:${c.id}`, show, ...(at ? { at } : {}), icon: '✅', who: c.name, text: `λήγει ${dFull(c.due)}`, next: c.last ? `τελευταία ${dFull(c.last)}` : '', ...(c.ch === 'cal' ? { ch: 'cal' } : {}) };
   });
-  const other = store.state.user === 'Α' ? 'Β' : 'Α'; const cc = pref().cc || ''; const now = Date.now();
+  const other = store.state.user === PA ? PB : PA; const cc = pref().cc || ''; const now = Date.now();
   // Φάρμακα: one item per dose (the next ~10 days), email or phone (Google Calendar) — the other person by email (cc) if they have no script of their own
   const meds = M.active().filter((m) => (m.mailTo || []).includes(store.state.user) || ((m.mailTo || []).includes(other) && cc)).flatMap((m) => {
     const st = M.status(m); const ch = m.ch === 'cal' ? 'cal' : 'mail';

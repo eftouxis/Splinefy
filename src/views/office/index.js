@@ -1,6 +1,7 @@
-// #/office… — Γραφείο της Β: home, client payments, office expenses, clients, partners, statistics, fixed costs
+// #/office… — Γραφείο του Β: home, client payments, office expenses, clients, partners, statistics, fixed costs
+import { PA, PB, ston, STON, genN } from '../../who.js';
 import { esc, eur, today, dShort, dFull, MONTHS, MSHORT, parseAmount, norm, latin, addMonths, addDays } from '../../util.js';
-/** search match in Greek or Latin letters («maria» ≈ «Β»): 0 = name starts with it, 1 = a word starts with it, 2 = inside, -1 = no */
+/** search match in Greek or Latin letters («maria» ≈ «Μαρία»): 0 = name starts with it, 1 = a word starts with it, 2 = inside, -1 = no */
 const rank = (text, q) => { const t = latin(text).trim(), l = latin(q).trim(); if (!l) return 0; if (t.startsWith(l)) return 0; if ((' ' + t).includes(' ' + l)) return 1; return t.includes(l) ? 2 : -1; };
 import { officeTasks } from '../chores.js';
 import * as store from '../../store.js';
@@ -23,7 +24,7 @@ const bindCommon = (root, ui) => {
 window.__repaySheet = (who) => repaySheet(who);
 function repaySheet(who) {
   const x = O.officeDebts().find((d) => d.who === who); if (!x) return;
-  sheet(`<div class="mid">Επιστροφή ${who === 'Α' ? 'στον Α' : 'σε ' + esc(who)}</div><div class="small muted">Το γραφείο του χρωστάει ${eur(x.owed)}. Δεν είναι έξοδο (το έξοδο μετρήθηκε ήδη), απλώς βγαίνουν τα χρήματα από το γραφείο.</div>
+  sheet(`<div class="mid">Επιστροφή ${who === PA ? ston(PA) : 'σε ' + esc(who)}</div><div class="small muted">Το γραφείο του χρωστάει ${eur(x.owed)}. Δεν είναι έξοδο (το έξοδο μετρήθηκε ήδη), απλώς βγαίνουν τα χρήματα από το γραφείο.</div>
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Ποσό (€)</span><input name="a" inputmode="decimal" value="${String(x.owed).replace('.', ',')}"></label><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${today()}"></label></div>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -135,14 +136,14 @@ const home = {
 function salarySheet(ui) {
   const s = O.salaryDef();
   if (s) { ui.go(`#/rec/${s._sp}/${s.id}`); return; }
-  sheet(`<div class="mid">👩‍⚕️ Μισθός Β</div><div class="small muted">Κάθε μήνα βγαίνει από το γραφείο (έξοδο) και μπαίνει στα προσωπικά σου (έσοδο «Μισθός»). Αλλαγές ποσού αργότερα: πατάς ξανά εδώ.</div>
+  sheet(`<div class="mid">👩‍⚕️ Μισθός ${genN(PB)}</div><div class="small muted">Κάθε μήνα βγαίνει από το γραφείο (έξοδο) και μπαίνει στα προσωπικά σου (έσοδο «Μισθός»). Αλλαγές ποσού αργότερα: πατάς ξανά εδώ.</div>
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Ποσό τον μήνα (€)</span><input name="a" inputmode="decimal" placeholder="π.χ. 2000"></label>
     <label class="f"><span>Πρώτη φορά</span><input type="date" name="start" value="${today()}"></label></div>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
       const a = parseAmount(el.querySelector('[name=a]').value); if (!a) { ui.toast('Γράψε ποσό'); return; }
-      await store.put(O.OSP, null, { type: 'rec', name: O.SAL_NAME, a, cat: 'Μισθός', kind: 'Έσοδο', payer: 'Β', for: '', unit: 'm', every: 1, start: el.querySelector('[name=start]').value || today(), salary: 1 });
+      await store.put(O.OSP, null, { type: 'rec', name: O.SAL_NAME, a, cat: 'Μισθός', kind: 'Έσοδο', payer: PB, for: '', unit: 'm', every: 1, start: el.querySelector('[name=start]').value || today(), salary: 1 });
       close(); ui.toast('Ο μισθός μπήκε ✓');
     };
   });
@@ -461,7 +462,7 @@ const cashView = {
       ${pr.asOf ? '' : '<div class="small neg" style="margin-top:4px">⚠ Πάτα εδώ και γράψε πόσα έχει πραγματικά ο λογαριασμός του γραφείου σήμερα, για να είναι σωστό.</div>'}
       ${pr.goal ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.max(0, Math.min(100, Math.round((bal / pr.goal) * 100)))}%"></i></div><div class="small muted" style="margin-top:4px">Μαξιλάρι γραφείου: στόχος ${eur(pr.goal)} · ${bal >= pr.goal ? '✓ πέτυχε' : `λείπουν ${eur(pr.goal - bal)}`}</div>` : '<div class="small muted" style="margin-top:4px">Πάτα για στόχο «μαξιλάρι γραφείου»</div>'}</div>
     ${odebts.length || owed.length ? `<div class="card"><b>Τι χρωστάει το γραφείο</b>
-      ${odebts.map((x) => `<div class="row small" style="margin-top:6px"><a class="grow" href="#/odebt/${encodeURIComponent(x.who)}" style="color:inherit">${x.who === 'Α' ? 'Στον Α' : 'Σε ' + esc(x.who)} <b class="neg">${eur(x.owed)}</b> (πλήρωσε έξοδα για το γραφείο) ›</a><button class="btn sm" data-orep="${esc(x.who)}">Τον πλήρωσα</button></div>`).join('')}
+      ${odebts.map((x) => `<div class="row small" style="margin-top:6px"><a class="grow" href="#/odebt/${encodeURIComponent(x.who)}" style="color:inherit">${x.who === PA ? STON(PA) : 'Σε ' + esc(x.who)} <b class="neg">${eur(x.owed)}</b> (πλήρωσε έξοδα για το γραφείο) ›</a><button class="btn sm" data-orep="${esc(x.who)}">Τον πλήρωσα</button></div>`).join('')}
       ${owed.map((x) => `<div class="small" style="margin-top:6px"><a href="#/office/partners">Σε ${esc(x.p.name)} <b class="neg">${eur(x.owed)}</b> (αμοιβές συνεργασίας) ›</a></div>`).join('')}</div>` : ''}
     <div class="card" data-sal style="cursor:pointer"><div class="row"><span class="dot">👩‍⚕️</span><div class="grow"><div class="small muted">Μισθός σου (έξοδο του γραφείου → έσοδο στα προσωπικά σου)</div>
       <div class="mid">${sal ? `${eur(sal.a)} τον μήνα · από ${dFull(sal.start)}` : 'Όρισε μισθό'}</div></div><span class="muted">›</span></div></div>`;
@@ -474,7 +475,7 @@ const cashView = {
   },
 };
 const PAGES = { p: partnerView, sources: sourcesView, cash: cashView, list, clients: clientsView, c: clientView, partners: partnersView, stats: statsView, fixed: fixedView, rec: recView, in: entryView('in'), ex: entryView('ex') };
-const denied = { html: () => '<div class="card">Το γραφείο φαίνεται μόνο στη Β.</div>' };
+const denied = { html: () => `<div class="card">Το γραφείο φαίνεται μόνο ${ston(PB)}.</div>` };
 const pick = (p) => (!O.hasOffice() ? denied : p[0] === 'tasks' ? officeTasks : PAGES[p[0]] || home);
 export default {
   get live() { return !/^#\/office\/(in|ex)\//.test(location.hash); },     // do not redraw a half-filled form

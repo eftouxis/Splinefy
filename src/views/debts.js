@@ -1,4 +1,5 @@
-// #/debts — «Οφειλές»: who owes whom (Β ↔ Α like Splid, Παιδί, other people) + pay-off plans
+// #/debts — «Οφειλές»: who owes whom (Β ↔ Α like Splid, παιδί, other people) + pay-off plans
+import { PA, PB, KID, oN, ston, genN } from '../who.js';
 import { esc, eur, today } from '../util.js';
 import { movements, debt } from '../ledger.js';
 import { state } from '../store.js';
@@ -16,25 +17,25 @@ export default {
     const d = debt(movements()); const owe = d.aMinusShare; const me = state.user;
     const ps = P.people().map((p) => ({ p, b: P.total(p.id) }));
     const R = PL.room(); const gs = PL.goals();
-    const od = me === 'Α' ? (O.officeDebts().find((x) => x.who === me) || { spent: 0, paid: 0, owed: 0 }) : null;
-    const ods = me === 'Β' ? O.officeDebts().filter((x) => x.spent > 0.004) : [];
+    const od = me === PA ? (O.officeDebts().find((x) => x.who === me) || { spent: 0, paid: 0, owed: 0 }) : null;
+    const ods = me === PB ? O.officeDebts().filter((x) => x.spent > 0.004) : [];
     const row = (go, dot, name, sub, amt, cls, lab) => `<div class="item" data-go="${go}"><div class="dot">${dot}</div>
       <div class="grow"><div class="t">${esc(name)}</div><div class="s">${sub}</div></div>
       <div class="right"><div class="amt ${cls}">${amt}</div><div class="small muted">${lab}</div></div></div>`;
     return `${syncBadge()}
     ${balancesHtml()}
-    ${(() => { const ph = me === 'Α' ? Math.max(0, d.kid) : 0; const iOwe = ps.reduce((s2, x) => s2 + (x.b < -0.005 ? -x.b : 0), 0) + (me === 'Α' ? Math.max(0, -owe) : Math.max(0, owe)) + ph;
-      const owedMe = ps.reduce((s2, x) => s2 + (x.b > 0.005 ? x.b : 0), 0) + (me === 'Α' ? Math.max(0, owe) : Math.max(0, -owe)) + (od && od.owed > 0 ? od.owed : 0);
+    ${(() => { const ph = me === PA ? Math.max(0, d.kid) : 0; const iOwe = ps.reduce((s2, x) => s2 + (x.b < -0.005 ? -x.b : 0), 0) + (me === PA ? Math.max(0, -owe) : Math.max(0, owe)) + ph;
+      const owedMe = ps.reduce((s2, x) => s2 + (x.b > 0.005 ? x.b : 0), 0) + (me === PA ? Math.max(0, owe) : Math.max(0, -owe)) + (od && od.owed > 0 ? od.owed : 0);
       const cl = O.hasOffice() ? O.clientsWithDue().reduce((s2, x) => s2 + (x.due > 0 ? x.due : 0), 0) : 0;
-      return `<div class="grid2"><div class="card kpi"><div class="label">Χρωστάς συνολικά</div><div class="mid neg">${eur(iOwe)}</div>${(() => { const toOther = me === 'Α' ? Math.max(0, -owe) : Math.max(0, owe); return toOther > 0.005 ? `<div class="small muted">μαζί με ${eur(toOther)} ${me === 'Α' ? 'στη Β' : 'στον Α'}</div>` : ''; })()}</div>
+      return `<div class="grid2"><div class="card kpi"><div class="label">Χρωστάς συνολικά</div><div class="mid neg">${eur(iOwe)}</div>${(() => { const toOther = me === PA ? Math.max(0, -owe) : Math.max(0, owe); return toOther > 0.005 ? `<div class="small muted">μαζί με ${eur(toOther)} ${me === PA ? ston(PB) : ston(PA)}</div>` : ''; })()}</div>
         <div class="card kpi"><div class="label">Σου χρωστάνε</div><div class="mid pos">${eur(owedMe)}</div>${cl ? `<div class="small muted">+ πελάτες γραφείου ${eur(cl)}</div>` : ''}</div></div>`; })()}
     <div class="row" style="margin:0 2px 6px"><div class="grow small muted">Ποιος χρωστάει σε ποιον</div><button class="btn sm" data-new>+ Άτομο</button></div>
     <div class="list">
-      ${row('#/couple', '💑', me === 'Β' ? 'Α' : 'Β', 'κοινά, όπως στο Splid', Math.abs(owe) < 0.005 ? '✓' : eur(Math.abs(owe)), Math.abs(owe) < 0.005 ? 'muted' : me === 'Α' ? (owe > 0 ? 'pos' : 'neg') : (owe > 0 ? 'neg' : 'pos'), Math.abs(owe) < 0.005 ? 'εντάξει' : owe > 0 ? 'χρωστάει η Β' : 'χρωστάει ο Α')}
+      ${row('#/couple', '💑', me === PB ? PA : PB, 'κοινά, όπως στο Splid', Math.abs(owe) < 0.005 ? '✓' : eur(Math.abs(owe)), Math.abs(owe) < 0.005 ? 'muted' : me === PA ? (owe > 0 ? 'pos' : 'neg') : (owe > 0 ? 'neg' : 'pos'), Math.abs(owe) < 0.005 ? 'εντάξει' : owe > 0 ? `χρωστάει ${oN(PB)}` : `χρωστάει ${oN(PA)}`)}
       ${ods.map((x) => row(`#/odebt/${encodeURIComponent(x.who)}`, '🏢', `Γραφείο → ${x.who}`, 'χρωστάει το γραφείο, όχι εσύ (δεν μετράει στο σύνολο)', x.owed > 0.004 ? eur(x.owed) : '✓', x.owed > 0.004 ? 'neg' : 'muted', x.owed > 0.004 ? 'του χρωστάει' : 'εντάξει')).join('')}
-      ${od ? row(`#/odebt/${encodeURIComponent(me)}`, '🏢', 'Γραφείο', od.spent ? `γραφείο Β · έξοδα ${eur(od.spent)}${od.paid ? ` · σου έδωσε ${eur(od.paid)}` : ''}` : 'γραφείο Β · πάτα για να συνδέσεις έξοδα', od.owed > 0.004 ? eur(od.owed) : '✓', od.owed > 0.004 ? 'pos' : 'muted', od.owed > 0.004 ? 'σου χρωστάει' : 'εντάξει') : ''}
-      ${me === 'Β' && O.hasOffice() ? O.partners().map((pp) => ({ pp, ...O.partnerStatus(pp.id) })).filter((x) => Math.abs(x.owed) > 0.004).map((x) => row('#/office/partners', '🤝', x.pp.name, 'συνεργάτης γραφείου (δεν μετράει στο σύνολο)', eur(Math.abs(x.owed)), x.owed > 0 ? 'neg' : 'pos', x.owed > 0 ? 'του χρωστάς' : 'σου χρωστάει')).join('') : ''}
-      ${me === 'Α' ? row('#/kid', kidFace('Παιδί'), 'Παιδί', 'τα λεφτά του', Math.abs(d.kid) < 0.005 ? '✓' : eur(Math.abs(d.kid)), d.kid > 0.005 ? 'neg' : d.kid < -0.005 ? 'pos' : 'muted', d.kid > 0.005 ? 'χρωστάω' : d.kid < -0.005 ? 'μου χρωστάει' : 'εντάξει') : ''}
+      ${od ? row(`#/odebt/${encodeURIComponent(me)}`, '🏢', 'Γραφείο', od.spent ? `γραφείο ${genN(PB)} · έξοδα ${eur(od.spent)}${od.paid ? ` · σου έδωσε ${eur(od.paid)}` : ''}` : `γραφείο ${genN(PB)} · πάτα για να συνδέσεις έξοδα`, od.owed > 0.004 ? eur(od.owed) : '✓', od.owed > 0.004 ? 'pos' : 'muted', od.owed > 0.004 ? 'σου χρωστάει' : 'εντάξει') : ''}
+      ${me === PB && O.hasOffice() ? O.partners().map((pp) => ({ pp, ...O.partnerStatus(pp.id) })).filter((x) => Math.abs(x.owed) > 0.004).map((x) => row('#/office/partners', '🤝', x.pp.name, 'συνεργάτης γραφείου (δεν μετράει στο σύνολο)', eur(Math.abs(x.owed)), x.owed > 0 ? 'neg' : 'pos', x.owed > 0 ? 'του χρωστάς' : 'σου χρωστάει')).join('') : ''}
+      ${me === PA ? row('#/kid', kidFace(KID), KID, 'τα λεφτά του', Math.abs(d.kid) < 0.005 ? '✓' : eur(Math.abs(d.kid)), d.kid > 0.005 ? 'neg' : d.kid < -0.005 ? 'pos' : 'muted', d.kid > 0.005 ? 'χρωστάω' : d.kid < -0.005 ? 'μου χρωστάει' : 'εντάξει') : ''}
       ${ps.map(({ p, b }) => row(`#/people/${esc(p.id)}`, esc(p.name.slice(0, 1)), p.name, p.plan ? `🎯 ${eur(p.plan.m)}/μήνα` : esc(p.note || ''), Math.abs(b) < 0.005 ? '✓' : eur(Math.abs(b)), b > 0.005 ? 'pos' : b < -0.005 ? 'neg' : 'muted', b > 0.005 ? 'μου χρωστάει' : b < -0.005 ? 'χρωστάω' : 'εντάξει')).join('')}
     </div>
     ${R || gs.length ? `<div class="row" style="margin:14px 2px 6px"><h2 class="grow" style="margin:0">Ξεχρέωμα & στόχοι</h2><a class="btn sm" href="#/goals">Όλα ›</a></div>

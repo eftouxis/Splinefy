@@ -1,11 +1,12 @@
 // Lessons engine — same rules as the lessons Excel:
 // weekly schedule → lessons (not on «αργία» days) · per-day overrides (extra / cancelled / other hours)
 // value = hours × price per hour · balance = opening + lessons up to today − payments.
+import { PA, spaceId } from './who.js';
 import { records, state } from './store.js';
 import { today, addDays, parseISO, iso, pad, eur } from './util.js';
 
-export const LSP = 'a';                 // private space of Α
-export const hasLessons = () => state.user === 'Α' && !!state.data[LSP];
+export const LSP = spaceId(PA);              // private space of Α
+export const hasLessons = () => state.user === PA && !!state.data[LSP];
 export const DAYNAMES = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή'];
 
 // ---- school year: 16 June Y → 15 June Y+1 (winter schedule from 1 September) ----
@@ -293,7 +294,7 @@ export function endAt(l) {
   if (!m) return new Date(`${l.d}T21:00`).getTime();
   return new Date(`${l.d}T${m[1].padStart(2, '0')}:${m[2]}`).getTime() + (l.h || 1) * 36e5;
 }
-/** η ειδοποίηση «Πλήρωσε;» έρχεται ένα τέταρτο πριν τελειώσει το μάθημα (Α, 14/12/2026) */
+/** η ειδοποίηση «Πλήρωσε;» έρχεται ένα τέταρτο πριν τελειώσει το μάθημα (14/12/2026) */
 export const PAY_EARLY = 15 * 60000;
 /** 🔔 «Πλήρωσε;» στο κινητό: μία ειδοποίηση 15΄ πριν τη λήξη κάθε μαθήματος (ή του τελευταίου του μήνα, για όσους πληρώνουν μηνιαία),
  *  για ό,τι δεν έχει ήδη απαντηθεί και δεν είναι ήδη προπληρωμένο. [{k, at, st, a, mode, d, m}] */
@@ -360,7 +361,7 @@ export function toConfirm(now = new Date()) {
         mine.push({ mode: 'month', st, m, k, d: last.d, n: ls.length, a: Math.round(ls.reduce((s, l) => s + l.v, 0) * 100) / 100 });
       }
     }
-    // ένα «πλήρωσε;» ανά μαθητή, για ΟΛΟ το χρέος (Α, 17/12/2026: έμενε απλήρωτο μάθημα του Νοέμβρη και ρωτούσε μόνο τα 55 € του Δεκέμβρη, ήταν 80 €).
+    // ένα «πλήρωσε;» ανά μαθητή, για ΟΛΟ το χρέος (17/12/2026: έμενε απλήρωτο μάθημα του Νοέμβρη και ρωτούσε μόνο τα 55 € του Δεκέμβρη, ήταν 80 €).
     // Αν έχει δώσει ήδη κάτι, ρωτάει μόνο όσα χρωστάει ακόμα (π.χ. έδωσε 60 από τα 80 του μήνα → 20). ks = όλες οι ερωτήσεις που κλείνουν με την απάντηση
     if (!mine.length) continue;
     mine.sort((a, b) => (a.d < b.d ? 1 : -1));

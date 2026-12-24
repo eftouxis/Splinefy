@@ -1,4 +1,5 @@
-// #/odebt/<who> — «Γραφείο Β ↔ Α»: office expenses someone paid «το χρωστάει το γραφείο» and the office's repayments
+// #/odebt/<who> — «Γραφείο του Β ↔ Α»: office expenses someone paid «το χρωστάει το γραφείο» and the office's repayments
+import { PA, PB, oN, ston, tou } from '../who.js';
 import { esc, eur, today, dFull } from '../util.js';
 import { state } from '../store.js';
 import * as store from '../store.js';
@@ -19,31 +20,31 @@ function candidates(who) {
 export default {
   live: true,
   html([who]) {
-    const me = state.user; who = who ? decodeURIComponent(who) : me === 'Β' ? 'Α' : me;
+    const me = state.user; who = who ? decodeURIComponent(who) : me === PB ? PA : me;
     const x = O.officeDebts().find((d) => d.who === who) || { spent: 0, paid: 0, owed: 0, items: [], reps: [] };
     const all = x.items.map((r) => ({ d: r.d, a: r.a || 0, r, k: 'e' })).concat(x.reps.map((r) => ({ d: r.d, a: -(r.a || 0), r, k: 'p' }))).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
     let run = 0; for (const m of all) { run += m.a; m.bal = run; }
     const cand = candidates(who);
-    const isMe = who === me, toW = who === 'Α' ? 'στον Α' : 'σε ' + who;
+    const isMe = who === me, toW = who === PA ? ston(PA) : 'σε ' + who;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>🏢 Γραφείο ↔ ${esc(who)}</h1>${syncBadge()}</div>
-    <div class="card center"><div class="small muted">${isMe ? 'Σου χρωστάει το γραφείο της Β' : `Το γραφείο χρωστάει ${esc(toW)}`}</div>
+    <div class="card center"><div class="small muted">${isMe ? `Σου χρωστάει το γραφείο ${tou(PB)}` : `Το γραφείο χρωστάει ${esc(toW)}`}</div>
       <div class="mid ${x.owed > 0.004 ? (isMe ? 'pos' : 'neg') : 'muted'}" style="font-size:26px">${x.owed > 0.004 ? eur(x.owed) : '✓ εντάξει'}</div>
       <div class="small muted" style="margin-top:4px">έξοδα για το γραφείο ${eur(x.spent)} · επιστροφές ${eur(x.paid)}</div>
-      ${me === 'Β' && x.owed > 0.004 ? `<button class="btn primary" style="margin-top:10px" data-repay>Τον πλήρωσα</button>` : ''}</div>
+      ${me === PB && x.owed > 0.004 ? `<button class="btn primary" style="margin-top:10px" data-repay>Τον πλήρωσα</button>` : ''}</div>
     <div class="small muted" style="margin:4px 4px 6px">Όλες οι κινήσεις (νεότερες πάνω) · δίπλα το υπόλοιπο μετά από κάθε μία</div>
     <div class="list">${all.slice().reverse().map((m) => m.k === 'e'
       ? `<div class="item" data-go="#/edit/${esc(m.r._sp)}/${encodeURIComponent(m.r.id)}"><div class="dot">🧾</div><div class="grow"><div class="t">${esc(m.r.desc || m.r.cat || '')}</div><div class="s">${dFull(m.d)} · πλήρωσε ${esc(who)} για το γραφείο${m.r.inv ? ' · 📑 τιμολόγιο' : ''}${m.r.rec ? ' · ↻' : ''}</div></div>
         <div class="right"><div class="amt">+${eur(m.a)}</div><div class="small muted">υπόλ. ${eur(m.bal)}</div></div></div>`
       : `<div class="item" data-rep="${esc(m.r.id)}"><div class="dot">↩</div><div class="grow"><div class="t">Επιστροφή από το γραφείο</div><div class="s">${dFull(m.d)}</div></div>
         <div class="right"><div class="amt pos">−${eur(-m.a)}</div><div class="small muted">υπόλ. ${eur(m.bal)}</div></div></div>`).join('') || '<div class="item muted">Καμία κίνηση ακόμα</div>'}</div>
-    ${cand.length ? `<h2>Έξοδα για το γραφείο που τα χρωστάει ακόμα η Β</h2><div class="small muted" style="margin:-4px 4px 6px">Έχουν «🏢 Έξοδο του γραφείου» αλλά μετράνε στο Β–Α. Πάτα «→ Γραφείο» για να τα χρωστάει το γραφείο.</div>
+    ${cand.length ? `<h2>Έξοδα για το γραφείο που τα χρωστάει ακόμα ${oN(PB)}</h2><div class="small muted" style="margin:-4px 4px 6px">Έχουν «🏢 Έξοδο του γραφείου» αλλά μετράνε στο ${PB}–${PA}. Πάτα «→ Γραφείο» για να τα χρωστάει το γραφείο.</div>
       <div class="list">${cand.map((c) => `<div class="item"><div class="dot">${c.rec ? '↻' : '🧾'}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.rec ? `επαναλαμβανόμενο · ${c.n} φορές ως τώρα (όλες μαζί)` : dFull(c.d)}</div></div>
         <div class="right"><div class="amt">${eur(c.sum)}</div><button class="btn sm" data-conv="${esc(c.sp)}|${esc(c.id)}" style="margin-top:4px">→ Γραφείο</button></div></div>`).join('')}</div>
       ${cand.length > 1 ? '<button class="btn" style="width:100%;margin-top:8px" data-convall>Όλα → Γραφείο</button>' : ''}` : ''}
-    <div class="small muted" style="margin:8px 4px">Μπαίνουν εδώ τα έξοδα με «🏢 Έξοδο του γραφείου της Β» + «Το χρωστάει το γραφείο». Δεν μετράνε στο Β–Α.</div>`;
+    <div class="small muted" style="margin:8px 4px">Μπαίνουν εδώ τα έξοδα με «🏢 Έξοδο του γραφείου ${tou(PB)}» + «Το χρωστάει το γραφείο». Δεν μετράνε στο ${PB}–${PA}.</div>`;
   },
   mount(root, [who], ui) {
-    who = who ? decodeURIComponent(who) : state.user === 'Β' ? 'Α' : state.user;
+    who = who ? decodeURIComponent(who) : state.user === PB ? PA : state.user;
     root.querySelector('[data-back]').addEventListener('click', () => ui.back());
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
     root.querySelector('[data-repay]')?.addEventListener('click', () => window.__repaySheet?.(who));
@@ -51,7 +52,7 @@ export default {
     root.querySelectorAll('[data-conv]').forEach((b) => b.addEventListener('click', () => conv(b.dataset.conv)));
     root.querySelector('[data-convall]')?.addEventListener('click', async () => { for (const b of root.querySelectorAll('[data-conv]')) await conv(b.dataset.conv); });
     root.querySelectorAll('[data-rep]').forEach((b) => b.addEventListener('click', async () => {
-      if (state.user !== 'Β') return;
+      if (state.user !== PB) return;
       if (!(await ui.confirm('Να σβηστεί αυτή η επιστροφή;', 'Διαγραφή'))) return;
       await store.del('shared', b.dataset.rep);
     }));

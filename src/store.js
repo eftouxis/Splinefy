@@ -1,12 +1,13 @@
 // Local-first store: per space = base snapshot + operation log (last-writer-wins per field).
+import { PA, PB, genN, spaceId } from './who.js';
 import * as idb from './idb.js';
 import { tick, observe } from './hlc.js';
 import { uid } from './util.js';
 
 export const DEFAULT_SPACES = [
-  { id: 'shared', name: 'Κοινό', folder: 'Β & Α/Εφαρμογή', owner: 'Α', members: ['Α', 'Β'] },
-  { id: 'a', name: 'Προσωπικό Α', folder: 'Εφαρμογή – Α', owner: 'Α', members: ['Α'] },
-  { id: 'b', name: 'Προσωπικό Β', folder: 'Εφαρμογή – Β', owner: 'Β', members: ['Β'] },
+  { id: 'shared', name: 'Κοινό', folder: `${PB} & ${PA}/Εφαρμογή`, owner: PA, members: [PA, PB] },
+  { id: spaceId(PA), name: `Προσωπικό ${genN(PA)}`, folder: `Εφαρμογή – ${PA}`, owner: PA, members: [PA] },
+  { id: spaceId(PB), name: `Προσωπικό ${genN(PB)}`, folder: `Εφαρμογή – ${PB}`, owner: PB, members: [PB] },
 ];
 
 const S = {

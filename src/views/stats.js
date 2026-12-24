@@ -1,4 +1,5 @@
 // #/stats — statistics: months, years, categories, trips, bills
+import { KID, tou } from '../who.js';
 import { esc, eur, today, MONTHS, MSHORT, addMonths, dFull, norm } from '../util.js';
 import { state, records } from '../store.js';
 import { movements, fx, VIEWS } from '../ledger.js';
@@ -98,7 +99,7 @@ const pages = {
     const ms = Array.from({ length: 12 }, (_, i) => `${selY}-${String(i + 1).padStart(2, '0')}`).filter((m) => m <= t.slice(0, 7));
     const rows = ms.map((m) => ({ m, ...ST.month(view, m) }));
     const tot = ST.year(view, selY), ly = ST.year(view, selY - 1);
-    const noInc = view === 'Παιδί' || (view === 'Κοινά' && !ST.year(view, selY ?? Number(today().slice(0, 4))).inc);
+    const noInc = view === KID || (view === 'Κοινά' && !ST.year(view, selY ?? Number(today().slice(0, 4))).inc);
     const inv = false, sav = false;
     return `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-y="-1">◀</button><div class="grow center mid">${selY}</div><button class="btn sm ghost" data-y="1" ${selY >= Number(t.slice(0, 4)) ? 'disabled' : ''}>▶</button></div>
     <div class="card">${bars(ms.map((m) => MSHORT[Number(m.slice(5)) - 1]), [...(noInc ? [] : [{ name: 'Έσοδα', cls: 's-inc', values: rows.map((r) => r.inc) }]), { name: 'Έξοδα', cls: 's-exp', values: rows.map((r) => r.exp) }], ms.map((m) => 'm:' + m))}</div>
@@ -133,7 +134,7 @@ const pages = {
     const t = today(); const Y = ST.syOf(t); const f = ST.syOf(`${ST.firstMonth(view)}-01`);
     const ys = []; for (let y = f; y <= Y; y++) ys.push(y);
     const rows = ys.map((y) => ({ y, ...ST.schoolYear(view, y) }));
-    const noInc = view === 'Παιδί' || (view === 'Κοινά' && !rows[rows.length - 1]?.inc);
+    const noInc = view === KID || (view === 'Κοινά' && !rows[rows.length - 1]?.inc);
     const months = (y) => { const e = ST.syEnd(y) < t ? ST.syEnd(y) : t; const s = ST.syStart(y); return Math.max(1, (Number(e.slice(0, 4)) - Number(s.slice(0, 4))) * 12 + Number(e.slice(5, 7)) - Number(s.slice(5, 7)) + (Number(e.slice(8)) - Number(s.slice(8)) + 1) / 30); };
     const cur = rows[rows.length - 1], prev = rows[rows.length - 2];
     const prevSame = prev ? ST.dayRange(view, ST.syStart(Y - 1), (() => { const d = new Date(t + 'T12:00'); d.setFullYear(d.getFullYear() - 1); return d.toISOString().slice(0, 10); })()) : null;
@@ -166,7 +167,7 @@ const pages = {
     const t = today(); const Y = Number(t.slice(0, 4)); const f = Number(ST.firstMonth(view).slice(0, 4));
     const ys = []; for (let y = f; y <= Y; y++) ys.push(y);
     const rows = ys.map((y) => ({ y, ...ST.year(view, y) }));
-    const noInc = view === 'Παιδί' || (view === 'Κοινά' && !ST.year(view, selY ?? Number(today().slice(0, 4))).inc);
+    const noInc = view === KID || (view === 'Κοινά' && !ST.year(view, selY ?? Number(today().slice(0, 4))).inc);
     return `<div class="card">${bars(ys.map((y) => String(y).slice(2)), [...(noInc ? [] : [{ name: 'Έσοδα', cls: 's-inc', values: rows.map((r) => r.inc) }]), { name: 'Έξοδα', cls: 's-exp', values: rows.map((r) => r.exp) }], ys.map((y) => 'y:' + y))}</div>
     <div class="card"><table class="t st"><tr><th>Έτος</th>${noInc ? '' : '<th class="r">Έσοδα</th>'}<th class="r">Έξοδα</th>${noInc ? '' : '<th class="r">Διαφορά</th>'}<th class="r">Έξοδα/μήνα</th><th></th></tr>
       ${rows.slice().reverse().map((r) => { const nm = r.y === Y ? Number(t.slice(5, 7)) : 12; return `<tr data-k="y:${r.y}" class="click"><td><b>${r.y}</b></td>${noInc ? '' : `<td class="r pos" ${kp({ year: r.y }, 'Έσοδο')}>${k0(r.inc)}</td>`}<td class="r" ${kp({ year: r.y }, 'Έξοδο')}>${k0(r.exp)}</td>${noInc ? '' : `<td class="r ${r.inc - r.exp < 0 ? 'neg' : 'pos'}">${k0(r.inc - r.exp)}</td>`}<td class="r muted">${k0(r.exp / nm)}</td><td class="muted">›</td></tr>`; }).join('')}</table>
@@ -232,17 +233,17 @@ function rangeBar(from, to) {
     ${crange.k === 'c' ? `<div class="row" style="gap:6px;margin-bottom:8px"><input type="date" data-crf value="${esc(from)}" style="flex:1"><span class="small muted">έως</span><input type="date" data-crt value="${esc(to)}" style="flex:1"></div>` : `<div class="small muted" style="margin:0 4px 8px">${fmtD(from)} – ${fmtD(to)}</div>`}`;
 }
 
-const listView = () => (view === 'Κοινά' ? 'home' : view === 'Παιδί' ? 'phil' : 'mine');
+const listView = () => (view === 'Κοινά' ? 'home' : view === KID ? 'phil' : 'mine');
 export default {
   live: true,
   html([sub, arg]) {
-    const me = state.user; const views = [me, 'Κοινά', 'Παιδί'];
+    const me = state.user; const views = [me, 'Κοινά', KID];
     view = view && views.includes(view) ? view : me;
     if (sub && TABS.some(([k]) => k === sub)) tab = sub;
     if (!TABS.some(([k]) => k === tab)) tab = 'months';
     const body = sub === 'c' ? pages.cat([arg]) : sub === 'm' ? pages.month([arg]) : sub === 'y' ? pages.year([arg]) : sub === 'sy' ? pages.syear([arg]) : pages[tab]();
     return `<div class="chips" style="margin-bottom:8px">${views.map((v) => `<button class="chip ${v === view ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
-    ${view === 'Παιδί' ? `<a class="card row" href="#/kid" style="text-decoration:none;color:inherit"><span class="grow"><b>${kidFace('Παιδί')} Τα λεφτά του Παιδιού</b><div class="small muted">υπόλοιπο, ό,τι μπήκε και ξοδεύτηκε, μεταφορές</div></span><span class="muted">›</span></a>` : ''}
+    ${view === KID ? `<a class="card row" href="#/kid" style="text-decoration:none;color:inherit"><span class="grow"><b>${kidFace(KID)} Τα λεφτά ${tou(KID)}</b><div class="small muted">υπόλοιπο, ό,τι μπήκε και ξοδεύτηκε, μεταφορές</div></span><span class="muted">›</span></a>` : ''}
     ${sub === 'c' ? '' : `<div class="tabs">${TABS.map(([k, l]) => `<button class="${k === tab && sub !== 'm' && sub !== 'y' && sub !== 'sy' ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`}
     ${body}`;
   },

@@ -1,4 +1,4 @@
-// Στατιστικά → Υπόλοιπα: Ισολογισμός (like Monefy), Β ↔ Α, Παιδί
+// Στατιστικά → Υπόλοιπα: Ισολογισμός (like Monefy), Β ↔ Α, παιδί
 import { esc, eur, today, parseAmount } from '../util.js';
 import { movements, debt, totals, SAVE } from '../ledger.js';
 import { norm } from '../util.js';

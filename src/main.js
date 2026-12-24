@@ -7,7 +7,8 @@ import home from './views/home.js';
 import form from './views/form.js';
 import list from './views/list.js';
 import settings from './views/settings.js';
-import welcome from './views/welcome.js';
+import welcome, { prefill } from './views/welcome.js';
+import * as W from './who.js';
 import lessons from './views/lessons/index.js';
 import rec from './views/rec.js';
 import cats from './views/cats.js';
@@ -52,7 +53,7 @@ const ROUTES = [
   [/^#?\/?$/, home, 'home'], [/^#\/add\/(exp|inc|trf)(?:\?.*)?$/, form, 'add'], [/^#\/edit\/([\w-]+)\/(.+)$/, form, 'add'],
   [/^#\/list(?:\/(.*))?$/, list, 'list'], [/^#\/settings$/, settings, 'settings'],
   [/^#\/lessons(?:\/(\w+))?(?:\/(.+))?$/, lessons, 'lessons'],
-  [/^#\/rec(?:\/([\w-]+))?(?:\/(.+))?$/, rec, 'settings'], [/^#\/cats$/, cats, 'settings'],
+  [/^#\/rec(?:\/([\w-]+))?(?:\/(.+))?$/, rec, 'settings'], [/^#\/cats$/, cats, 'settings'], [/^#\/who$/, welcome, 'settings'],
   [/^#\/stats(?:\/(\w+))?(?:\/(.+))?$/, stats, 'stats'], [/^#\/cars(?:\/([\w-]+))?(?:\/(km))?$/, carsView, 'apps'], [/^#\/people(?:\/([\w-]+))?$/, peopleView, 'debts'],
   [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/calexp(?:\/(.+))?$/, calExpView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/changelog$/, changelogView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
 ];
@@ -238,9 +239,15 @@ function scheduleSync(ms = 4000) { clearTimeout(syncTimer); syncTimer = setTimeo
 
 async function start() {
   const theme = localStorage.getItem('theme'); if (theme) document.documentElement.dataset.theme = theme;
+  // τα ονόματα δεν είναι στον κώδικα: μια συσκευή που είχε ήδη την εφαρμογή τα παίρνει από τα δεδομένα της, μια καινούργια τα ζητάει
+  if (!W.ready) {
+    const n = await W.detect().catch(() => ({}));
+    if (W.complete(n) && (await W.save(n))) { location.reload(); return; }
+    prefill(n);
+  }
   try { if (await sync.handleRedirect()) setTimeout(() => ui.toast('Συνδέθηκες στο OneDrive ✓'), 300); }
   catch (e) { setTimeout(() => ui.toast('Σύνδεση: ' + e.message, 4000), 300); }
-  await store.init();
+  await store.init(); if (!W.ready) store.state.user = null;      // πρώτα τα ονόματα: ούτε σελίδες ούτε συγχρονισμός χωρίς αυτά
   syncState.last = (await store.kv.get('lastSync')) || 0;
   autoCalc(); initDateFix();
   // reopen where you left off (not inside a half-filled form)

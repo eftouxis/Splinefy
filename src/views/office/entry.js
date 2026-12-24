@@ -1,4 +1,5 @@
 // #/office/in/<id|new> and #/office/ex/<id|new> — client payment / office expense
+import { PB } from '../../who.js';
 import { esc, eur, today, parseAmount, norm } from '../../util.js';
 import * as store from '../../store.js';
 import * as O from '../../office.js';
@@ -19,7 +20,7 @@ export const srcOptions = (cur) => O.SRCS.map((x) => `<option value="${esc(x)}" 
 export function partPickHtml(nm, cur) {
   const ps = O.partners().filter((p) => p.active !== false || p.id === cur);
   return `<select name="${nm}"><option value=""></option>${ps.map((p) => `<option value="${esc(p.id)}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__new">＋ Νέος χώρος / επιχείρηση…</option></select>
-    <div data-newpart="${nm}" class="row" style="display:none;gap:6px;margin-top:6px"><input name="${nm}N" placeholder="Όνομα (π.χ. γυμναστήριο, Φαρμακείο Χ)" style="flex:1;min-width:0"><button type="button" class="btn sm" data-addpart="${nm}" style="width:auto;flex:none">Προσθήκη</button></div>
+    <div data-newpart="${nm}" class="row" style="display:none;gap:6px;margin-top:6px"><input name="${nm}N" placeholder="Όνομα (π.χ. γυμναστήριο, φαρμακείο)" style="flex:1;min-width:0"><button type="button" class="btn sm" data-addpart="${nm}" style="width:auto;flex:none">Προσθήκη</button></div>
     <div class="small muted" data-newparth="${nm}" style="display:none;margin-top:4px">Μπαίνει στους Συνεργάτες χωρίς αμοιβή και με έκπτωση πελάτη ${Math.round(O.NEW_PART_DISC * 100)}% (αλλάζει από εκεί).</div>`;
 }
 /** «＋ Νέος…» chosen but «Προσθήκη» not pressed: create it on save from the typed name */
@@ -214,7 +215,7 @@ export function entryView(k) {
           rec = { type: TYPE, d: f.d || today(), desc: f.desc.trim() || f.cat, cat: f.cat, a, pay: f.pay?.trim() || null, part: f.cat === 'Αμοιβή συνεργασίας' ? f.part : null, note: f.note?.trim() || null, asrc: f.asrc || null, inv: f.inv ? 1 : null, ivat: f.inv ? parseAmount(String(f.ivat ?? '')) : null };
           if (!f.id && f.rep) {
             const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 };
-            await store.put(O.OSP, null, { type: 'rec', biz: 1, name: rec.desc, a, cat: rec.cat, kind: 'Έξοδο', payer: 'Β', for: 'Β', asrc: rec.asrc, unit: fr.unit, every: fr.every, start: rec.d, pay: f.rpay === 'auto' ? 'auto' : 'manual' });
+            await store.put(O.OSP, null, { type: 'rec', biz: 1, name: rec.desc, a, cat: rec.cat, kind: 'Έξοδο', payer: PB, for: PB, asrc: rec.asrc, unit: fr.unit, every: fr.every, start: rec.d, pay: f.rpay === 'auto' ? 'auto' : 'manual' });
             st[k] = null; ui.toast('Μπήκε στα επαναλαμβανόμενα του γραφείου ✓'); ui.go('#/office'); return;
           }
         }

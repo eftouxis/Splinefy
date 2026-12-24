@@ -1,5 +1,6 @@
 // Εργασίες: things that repeat every N days / weeks / months / years (cleaning, vaccines, check-ups…).
 // Due = the next date set, else last done + the interval. Ticking = done today (kept in the history). Email when due (remind.js).
+import { PA, PB, KID, stem } from './who.js';
 import * as store from './store.js';
 import { today, addDays, addMonths, norm } from './util.js';
 
@@ -80,7 +81,7 @@ export const dueNow = () => all().filter((c) => c.home !== false && c.due <= tod
 // Στην κίνηση μένει chd: {s, id, d} (χώρος, εργασία, μέρα που σημειώθηκε). Τίποτα από το έξοδο δεν γράφεται στην εργασία: μπορεί να είναι προσωπικό και η εργασία κοινή.
 const STOPW = new Set(['και', 'του', 'της', 'των', 'τον', 'την', 'για', 'στο', 'στη', 'στην', 'στον', 'απο', 'με', 'σε', 'το', 'τα']);
 const COMMON = new Set(['καθαρ', 'αλλαγ', 'ελεγχ', 'πληρω', 'συντη', 'αγορα', 'ανανε', 'επισκ', 'ραντε', 'σερβι']);     // μόνες τους δεν λένε ποια εργασία είναι
-const PPL = ['α', 'β', 'παιδ'];
+const PPL = [PA, PB, KID].map(stem);
 const stems = (t) => [...new Set(norm(t).replace(/[^a-z0-9α-ω]+/g, ' ').split(' ').filter((w) => w.length > 2 && !STOPW.has(w)).map((w) => (/^ο?δοντ/.test(w) ? 'δοντ' : w.slice(0, 5))))];
 const pplOf = (t) => { const n = ` ${norm(t).replace(/[^a-zα-ω]+/g, ' ')}`; return PPL.filter((x) => n.includes(' ' + x)); };
 /** 2 = ίδιο πράγμα, 1 = μοιάζει, 0 = άσχετο */

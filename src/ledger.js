@@ -1,38 +1,39 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
+import { PA, PB, KID } from './who.js';
 import { records, setting, state, typeVersion } from './store.js';
 import { today, addDays, addMonths, monthKey, norm, dayOf } from './util.js';
 import { tsOf } from './hlc.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
 
-/** computed values of one movement (N amount±, P/Q Α paid/share, R/S Β paid/share, T Παιδί, U/V/W/X views) */
+/** computed values of one movement (N amount±, P/Q Α paid/share, R/S Β paid/share, T παιδί, U/V/W/X views) */
 /** part of an expense that other people (sister, friends…) owe back to the payer */
 export function othSum(r) {
   if (!r.oth || !r.oth.length || r.kind !== 'Έξοδο') return 0;
   return r.oth.reduce((s, o) => s + (o.a != null ? o.a : (o.f || 0) * (r.a || 0)), 0);
 }
-function whoFor(r) { const fo = r.for || '', k = r.kind; return fo === 'Παιδί' ? 'Παιδί' : k === 'Έσοδο' ? (fo === 'Κοινό' ? 'Κοινό' : r.payer) : (fo || 'Κοινό'); }
+function whoFor(r) { const fo = r.for || '', k = r.kind; return fo === KID ? KID : k === 'Έσοδο' ? (fo === 'Κοινό' ? 'Κοινό' : r.payer) : (fo || 'Κοινό'); }
 export function fx(r, t = today()) {
   if (r.fx) return r.fx.O ? r.fx : { ...r.fx, O: whoFor(r) };      // frozen Excel rows have no O
   const a = (r.a || 0) - othSum(r), k = r.kind, p = r.payer, fo = r.for || '';
   const N = r.d > t ? 0 : (k === 'Έσοδο' ? -a : a);
-  const O = fo === 'Παιδί' ? 'Παιδί' : k === 'Έσοδο' ? (fo === 'Κοινό' ? 'Κοινό' : p) : (fo || 'Κοινό');
+  const O = fo === KID ? KID : k === 'Έσοδο' ? (fo === 'Κοινό' ? 'Κοινό' : p) : (fo || 'Κοινό');
   const both = r.both ?? null, share = r.share ?? null;
-  const P = both !== null && k !== 'Έσοδο' ? both : (p === 'Α' ? N : 0);
-  const Q = share !== null && O === 'Κοινό' && k === 'Έξοδο' ? share : N * (p === 'Παιδί' ? 0 : O === 'Κοινό' ? 0.5 : (O === 'Α' || O === 'Παιδί') ? 1 : 0);
-  const R = both !== null && k !== 'Έσοδο' ? N - both : (p === 'Β' ? N : 0);
-  const S = share !== null && O === 'Κοινό' && k === 'Έξοδο' ? N - share : N * (p === 'Παιδί' ? 0 : O === 'Κοινό' ? 0.5 : O === 'Β' ? 1 : 0);
-  const T = p === 'Παιδί' ? N : (O === 'Παιδί' ? -N : 0);
-  const U = k === 'Μεταφορά' || O === 'Παιδί' ? 0 : Q;
-  const V = k === 'Μεταφορά' || O === 'Παιδί' ? 0 : S;
+  const P = both !== null && k !== 'Έσοδο' ? both : (p === PA ? N : 0);
+  const Q = share !== null && O === 'Κοινό' && k === 'Έξοδο' ? share : N * (p === KID ? 0 : O === 'Κοινό' ? 0.5 : (O === PA || O === KID) ? 1 : 0);
+  const R = both !== null && k !== 'Έσοδο' ? N - both : (p === PB ? N : 0);
+  const S = share !== null && O === 'Κοινό' && k === 'Έξοδο' ? N - share : N * (p === KID ? 0 : O === 'Κοινό' ? 0.5 : O === PB ? 1 : 0);
+  const T = p === KID ? N : (O === KID ? -N : 0);
+  const U = k === 'Μεταφορά' || O === KID ? 0 : Q;
+  const V = k === 'Μεταφορά' || O === KID ? 0 : S;
   const W = O === 'Κοινό' && k !== 'Μεταφορά' ? N : 0;          // shared expenses and shared income (e.g. rent)
-  const X = O === 'Παιδί' && k !== 'Μεταφορά' ? N : 0;
+  const X = O === KID && k !== 'Μεταφορά' ? N : 0;
   // «🏢 για το γραφείο»: still counts in who owes whom, but it is an expense of Β's office, not of her personal money
   // … unless «το χρωστάει το γραφείο»: then it is between the payer and the office, not between Α and Β
-  if (r.ofc && r.ooff && k === 'Έξοδο' && p !== 'Β') return { N, O, P: 0, Q: 0, R: 0, S: 0, T, U: 0, V: 0, W, X };
+  if (r.ofc && r.ooff && k === 'Έξοδο' && p !== PB) return { N, O, P: 0, Q: 0, R: 0, S: 0, T, U: 0, V: 0, W, X };
   return { N, O, P, Q, R, S, T, U, V: r.ofc && k === 'Έξοδο' ? 0 : V, W, X };
 }
-export const VIEWS = [['Α', 'U'], ['Β', 'V'], ['Κοινά', 'W'], ['Παιδί', 'X']];
+export const VIEWS = [[PA, 'U'], [PB, 'V'], ['Κοινά', 'W'], [KID, 'X']];
 
 /** «🧾 Πληρώνω εγώ» (vs «🔁 Αυτόματα»): the item waits for ✓ and counts on the day it was paid.
  *  Office expenses default to it (since REC_OK_FROM); household ones from the day they were switched (payFrom). */

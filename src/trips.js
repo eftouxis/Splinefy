@@ -1,4 +1,5 @@
 // Trips: a name + optional dates. While a trip with dates is on, new expenses get its tag automatically.
+import { PA, PB } from './who.js';
 import { records, state } from './store.js';
 import { movements, fx } from './ledger.js';
 import { today, addDays, norm } from './util.js';
@@ -6,7 +7,7 @@ import { today, addDays, norm } from './util.js';
 export const SP = 'shared';
 /** a trip only I go on lives in my personal space (the other one does not see it) */
 export const mySpace = () => state.spaces.find((s) => s.owner === state.user && s.members.length === 1)?.id || null;
-export const whoTxt = (t) => (t._sp && t._sp !== SP ? `μόνο ${state.spaces.find((s) => s.id === t._sp)?.owner || ''}` : 'Β & Α');
+export const whoTxt = (t) => (t._sp && t._sp !== SP ? `μόνο ${state.spaces.find((s) => s.id === t._sp)?.owner || ''}` : `${PB} & ${PA}`);
 /** all trips: records + names used on movements without a record */
 export function trips() {
   const recs = records('trip'); const byName = new Map(recs.map((t) => [norm(t.name).trim(), t]));

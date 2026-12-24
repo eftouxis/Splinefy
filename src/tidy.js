@@ -1,18 +1,19 @@
 // Personal movements that sit in the shared space (old Excel/Splid rows, imported recurring items):
 // the other person can see them although they concern only me. They move to my personal space; nothing about the money changes.
+import { PA } from './who.js';
 import * as store from './store.js';
 import { fx } from './ledger.js';
 
 const ME = () => store.state.user;
 export const mySpace = () => store.state.spaces.find((s) => s.owner === ME() && s.members.length === 1 && s.members.includes(ME()))?.id || null;
 const zero = (x) => Math.abs(x || 0) < 0.005;
-/** only me: I paid, it is for me, the other one and Παιδί are not touched (so the «who owes whom» stays the same) */
+/** only me: I paid, it is for me, the other one and παιδί are not touched (so the «who owes whom» stays the same) */
 function onlyMine(r) {
   const me = ME(); if (r.kind === 'Μεταφορά' || r.payer !== me || (r.oth && r.oth.length) || r.both != null || r.stu) return false;
   if (r.kind === 'Έξοδο' && r.for !== me) return false;
   if (r.kind === 'Έσοδο' && r.for && r.for !== me) return false;
   const f = fx({ ...r, d: r.d || r.start || '2000-01-01' }, '9999-12-31');
-  return zero(f.P - f.Q) && zero(f.T) && (me === 'Α' ? zero(f.R) && zero(f.S) : zero(f.P) && zero(f.Q));
+  return zero(f.P - f.Q) && zero(f.T) && (me === PA ? zero(f.R) && zero(f.S) : zero(f.P) && zero(f.Q));
 }
 export function misplaced() {
   if (!mySpace()) return { tx: [], rec: [] };

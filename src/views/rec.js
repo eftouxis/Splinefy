@@ -1,4 +1,5 @@
 // #/rec — recurring items (πάγια): list, add, change from a date, stop
+import { PA, PB, KID, AB, oN, tou } from '../who.js';
 import { esc, eur, today, addDays, addMonths, dFull, dShort, parseAmount } from '../util.js';
 import * as store from '../store.js';
 import { categories, recurringMovements, billType, isManual } from '../ledger.js';
@@ -70,7 +71,7 @@ const listView = {
       const nx = nextDate(r);
       return `<div class="item" data-go="#/rec/${esc(r._sp)}/${esc(r.id)}"><div class="dot">${ICON[r.cat] || '📄'}</div>
         <div class="grow"><div class="t">${r.kind === 'Έξοδο' ? (isManual(r) ? '🧾 ' : '🔁 ') : ''}${esc(r.name)}${r.biz ? ' <span class="space-tag">🏢 Γραφείο</span>' : ''}</div>
-        <div class="s">${r.start && r.start > t && nx ? 'ξεκινά ' + dFull(r.start) + ' · ' : ''}${freqLabel(r)} · ${r.start ? (nx ? 'επόμενο ' + dShort(nx) : 'τελείωσε') : '<span class="neg">⚠ χωρίς ημερομηνία έναρξης</span>'}${r.for === 'Κοινό' ? ' · Α & Β' : ''}${r.oth ? ' · μοιράζεται' : ''}${r.end && r.end >= t ? ' · έως ' + dFull(r.end) : ''}</div></div>
+        <div class="s">${r.start && r.start > t && nx ? 'ξεκινά ' + dFull(r.start) + ' · ' : ''}${freqLabel(r)} · ${r.start ? (nx ? 'επόμενο ' + dShort(nx) : 'τελείωσε') : '<span class="neg">⚠ χωρίς ημερομηνία έναρξης</span>'}${r.for === 'Κοινό' ? ` · ${AB}` : ''}${r.oth ? ' · μοιράζεται' : ''}${r.end && r.end >= t ? ' · έως ' + dFull(r.end) : ''}</div></div>
         <div class="amt ${r.kind === 'Έσοδο' ? 'pos' : ''}">${eur(r.a)}</div></div>`;
     };
     const sum = (l) => l.filter((r) => !r.start || r.start <= addMonths(t, 1)).reduce((s, r) => s + monthly(r) * (r.for === 'Κοινό' ? 0.5 : 1), 0);
@@ -78,7 +79,7 @@ const listView = {
     <div class="card small muted">🔁 Αυτόματα: μπαίνουν μόνα τους την ημέρα τους. 🧾 Πληρώνω εγώ: περιμένουν ✓ στην αρχική και μπαίνουν την ημέρα που πλήρωσες.
       <div style="margin-top:6px">Περίπου <b>${eur(sum(act))}</b> τον μήνα (το δικό σου μερίδιο).</div></div>
     ${sugCard(act)}
-    ${shared.length ? `<h2>Κοινά (τα βλέπει και η Β)</h2><div class="list">${shared.map(row).join('')}</div>` : ''}
+    ${shared.length ? `<h2>Κοινά (τα βλέπει και ${oN(PB)})</h2><div class="list">${shared.map(row).join('')}</div>` : ''}
     ${mine.length ? `<h2>Προσωπικά</h2><div class="list">${mine.map(row).join('')}</div>` : ''}
     ${old.length ? `<details class="more" style="margin-top:10px"><summary>Σταματημένα (${old.length}) ▾</summary><div class="list">${old.map(row).join('')}</div></details>` : ''}`;
   },
@@ -126,13 +127,13 @@ const formView = {
       <label class="f"><span>Τελειώνει</span>${seg('endMode', [['never', 'Ποτέ'], ['n', 'Μετά από … φορές'], ['d', 'Σε ημερομηνία']], f.endMode || 'never', 'fit')}</label>
       ${f.endMode === 'n' ? `<div class="row" style="gap:8px;margin:-4px 0 10px"><input name="endN" inputmode="numeric" value="${esc(f.endN || '')}" placeholder="π.χ. 12" style="width:90px"><span class="small muted grow">${(() => { const n = parseInt(f.endN, 10); const e = n > 0 ? endOf(cur, f, n) : null; return e ? `φορές συνολικά (από ${dFull(firstOf(cur, f))}) · τελευταία <b>${dFull(e)}</b>${e < t ? ' — έχει ήδη τελειώσει' : ''}` : 'φορές συνολικά, μαζί με όσες έγιναν'; })()}</span></div>`
         : f.endMode === 'd' ? `<label class="f" style="margin-top:-4px"><span>Τελευταία φορά έως</span><input type="date" name="end" value="${esc(f.end || '')}"></label>` : ''}
-      <label class="f"><span>${f.kind === 'Έσοδο' ? 'Τα παίρνει' : 'Πληρώνει'}</span>${seg('payer', [['Α', 'Α'], ['Β', 'Β']], f.payer)}</label>
+      <label class="f"><span>${f.kind === 'Έσοδο' ? 'Τα παίρνει' : 'Πληρώνει'}</span>${seg('payer', [[PA, PA], [PB, PB]], f.payer)}</label>
       ${f.kind === 'Έξοδο' ? forHtml(f, seg)
-        : `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || 'Α'], ['Κοινό', 'Α & Β'], ['Παιδί', 'Παιδί']], f.for || '', 'fit')}</label>`}
+        : `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || PA], ['Κοινό', AB], [KID, KID]], f.for || '', 'fit')}</label>`}
       ${f.kind === 'Έξοδο' ? `<label class="f"><span>Πληρωμή</span>${seg('pay', [['auto', '🔁 Αυτόματα'], ['manual', '🧾 Πληρώνω εγώ']], f.pay || (f.biz ? 'manual' : 'auto'), 'fit')}</label>
         <div class="small muted" style="margin:-6px 2px 10px">${(f.pay || (f.biz ? 'manual' : 'auto')) === 'manual' ? 'Περιμένει ✓ στην αρχική και μετράει την ημέρα που πλήρωσες.' : 'Χρεώνεται μόνο του και μετράει την ημέρα του.'}</div>` : ''}
-      ${f.kind === 'Έξοδο' && f.for === 'Β' && !f.withOth ? `<label class="row small" style="margin:-4px 2px 10px"><input type="checkbox" name="ofc" style="width:auto" ${f.ofc && f.ofc !== 'false' ? 'checked' : ''}> 🏢 Έξοδο του γραφείου της Β</label>
-        ${f.payer && f.payer !== 'Β' && f.payer !== 'Και οι 2' ? `<label class="row small" style="margin:-6px 2px 10px 26px"><input type="checkbox" name="ooff" style="width:auto" ${f.ooff && f.ooff !== 'false' ? 'checked' : ''}> …και το χρωστάει το γραφείο (όχι η Β)</label>` : ''}` : ''}
+      ${f.kind === 'Έξοδο' && f.for === PB && !f.withOth ? `<label class="row small" style="margin:-4px 2px 10px"><input type="checkbox" name="ofc" style="width:auto" ${f.ofc && f.ofc !== 'false' ? 'checked' : ''}> 🏢 Έξοδο του γραφείου ${tou(PB)}</label>
+        ${f.payer && f.payer !== PB && f.payer !== 'Και οι 2' ? `<label class="row small" style="margin:-6px 2px 10px 26px"><input type="checkbox" name="ooff" style="width:auto" ${f.ooff && f.ooff !== 'false' ? 'checked' : ''}> …και το χρωστάει το γραφείο (όχι ${oN(PB)})</label>` : ''}` : ''}
       ${f.kind === 'Έσοδο' ? `<label class="f"><span>Φόρος στην εκκαθάριση (%) — π.χ. ενοίκιο</span><input name="taxS" inputmode="decimal" value="${esc(f.taxS ?? (f.tax ? String(Math.round(f.tax * 10000) / 100).replace('.', ',') : ''))}" placeholder="άδειο = κανένας"></label>
         <div class="small muted" style="margin:-6px 2px 10px">Με φόρο: στα έσοδα μπαίνει μόνο το καθαρό· ο φόρος μαζεύεται στις Οφειλές → «Εφορία» μέχρι να πληρωθεί στην εκκαθάριση.</div>` : ''}
       ${cur ? '' : `<label class="f"><span>Ημερομηνία (πρώτη φορά)</span><input type="date" name="start" value="${esc(f.start || '')}"></label>`}
@@ -171,7 +172,7 @@ const formView = {
       const a = parseAmount(f.a); if (!f.name.trim() || a == null) { ui.toast('Όνομα και ποσό'); return; }
       const fr = FQ.toRec({ fq: f.fq, cn: f.fqn, cu: f.fqu }); if (!fr) { ui.toast('Γράψε κάθε πόσο'); return; }
       const { unit, every } = fr;
-      const rec = { type: 'rec', name: f.name.trim(), a, cat: f.cat, kind: f.kind, payer: f.payer, for: f.kind === 'Έσοδο' ? f.for || '' : f.for, unit, every, start: f.start || cur?.start || null, end: f.end || null, oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null, biz: cur?.biz || null, salary: cur?.salary || null, ofc: f.kind === 'Έξοδο' && f.for === 'Β' && f.ofc && f.ofc !== 'false' ? 1 : null };
+      const rec = { type: 'rec', name: f.name.trim(), a, cat: f.cat, kind: f.kind, payer: f.payer, for: f.kind === 'Έσοδο' ? f.for || '' : f.for, unit, every, start: f.start || cur?.start || null, end: f.end || null, oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null, biz: cur?.biz || null, salary: cur?.salary || null, ofc: f.kind === 'Έξοδο' && f.for === PB && f.ofc && f.ofc !== 'false' ? 1 : null };
       { const n = parseInt(f.endN, 10);
         if (f.endMode === 'n') { if (!(n > 0)) { ui.toast('Γράψε πόσες φορές'); return; } rec.end = endOf(cur, { ...f, fq: f.fq, cn: f.fqn, cu: f.fqu, start: rec.start }, n); rec.endN = n; }
         else { rec.endN = null; if (f.endMode !== 'd') rec.end = null; } }
@@ -180,7 +181,7 @@ const formView = {
       { const pv = f.kind === 'Έξοδο' ? f.pay || (cur?.biz ? 'manual' : 'auto') : null; rec.pay = pv;
         // switched to «Πληρώνω εγώ» now: the earlier times stay as they were (already counted)
         rec.payFrom = pv === 'manual' ? (cur ? (isManual(cur) ? cur.payFrom || null : today()) : null) : null; }
-      rec.ooff = rec.ofc && f.payer !== 'Β' && f.payer !== 'Και οι 2' && f.ooff && f.ooff !== 'false' ? 1 : null;
+      rec.ooff = rec.ofc && f.payer !== PB && f.payer !== 'Και οι 2' && f.ooff && f.ooff !== 'false' ? 1 : null;
       const personal = personalSpace();
       const target = personal && f.payer === store.state.user && (rec.for === store.state.user || (f.kind === 'Έσοδο' && !rec.for)) ? personal.id : 'shared';
       if (!cur) { await store.put(target, null, rec); f = null; ui.toast('Προστέθηκε ✓'); ui.go('#/rec'); return; }

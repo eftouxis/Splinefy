@@ -1,4 +1,5 @@
 // #/cards — Κάρτες (QR / barcodes) · #/cards/<id> ανοίγει μία · #/cards/pin/<N> η «📌 N» του καθενός (συντόμευση στο κινητό)
+import { PB, tou } from '../who.js';
 import { esc } from '../util.js';
 import * as store from '../store.js';
 import * as K from '../cards.js';
@@ -70,7 +71,7 @@ function editSheet(c = null) {
     const prev = () => { fmt = qq('fmt').value; const v = qq('code').value.trim(); const box = el.querySelector('[data-prev]');
       if (!v) { box.innerHTML = '<div class="small muted">Εδώ θα δεις τον κωδικό</div>'; return; }
       try { box.innerHTML = B.svg(v, fmt); } catch (e) { box.innerHTML = `<div class="small" style="color:var(--red)">${esc(e.message)}</div>`; } };
-    const privVis = () => { el.querySelector('[data-whotxt]').textContent = !who ? 'Τη βλέπετε και οι δύο.' : who === me() ? (mine ? 'Μόνο εσύ — δεν φτάνει καθόλου στη συσκευή του άλλου.' : 'Δική σου.') : `Τη βλέπει ${who === 'Β' ? 'η' : 'ο'} ${who}· εσύ τη βρίσκεις με το φίλτρο «🧑 ${who}».`; };
+    const privVis = () => { el.querySelector('[data-whotxt]').textContent = !who ? 'Τη βλέπετε και οι δύο.' : who === me() ? (mine ? 'Μόνο εσύ — δεν φτάνει καθόλου στη συσκευή του άλλου.' : 'Δική σου.') : `Τη βλέπει ${who === PB ? 'η' : 'ο'} ${who}· εσύ τη βρίσκεις με το φίλτρο «🧑 ${who}».`; };
     const iconPrev = () => { el.querySelector('[data-iconprev]').innerHTML = iconHtml({ icon, emo, name: qq('name').value || c?.name }, 40); };
     iconPrev(); qq('name').addEventListener('input', iconPrev);
     el.querySelector('[data-iconfile]').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; const u = await K.tinyIcon(f); if (u) { icon = u; emo = null; el.querySelector('[data-emo]').value = ''; iconPrev(); } else ui.toast('Δεν διαβάστηκε η εικόνα'); });
@@ -178,7 +179,7 @@ export default {
     const grid = (x) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${x.map(tile).join('')}</div>`;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span>${all.length ? '<button class="btn sm" data-wid style="width:auto">📲 Widget</button>' : ''}<button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
       ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση κάρτας…" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}${sorts}
-      ${all.length ? (act.length ? grid(act) : `<div class="card muted center">Καμία κάρτα εδώ.</div>`) : `<div class="card"><b>QR και barcodes σε ένα σημείο</b><div class="small muted" style="margin:6px 0 10px">Κάρτες πόντων, γυμναστήριο, σταθμός, εισιτήρια — δικές σου, της Β ή κοινές. Πρόσθεσε μία με «+ Κάρτα» ή φέρε όλες από το Catima.</div></div>`}
+      ${all.length ? (act.length ? grid(act) : `<div class="card muted center">Καμία κάρτα εδώ.</div>`) : `<div class="card"><b>QR και barcodes σε ένα σημείο</b><div class="small muted" style="margin:6px 0 10px">Κάρτες πόντων, γυμναστήριο, σταθμός, εισιτήρια — δικές σου, ${tou(PB)} ή κοινές. Πρόσθεσε μία με «+ Κάρτα» ή φέρε όλες από το Catima.</div></div>`}
       ${arch.length ? `<button class="btn ghost" data-arch style="margin-top:10px">🗄 Αρχείο (${arch.length}) ${showArch ? '▴' : '▾'}</button>${showArch ? grid(arch) : ''}` : ''}
       <label class="btn" style="width:100%;margin-top:14px">📥 Εισαγωγή από Catima (.zip ή .csv)<input type="file" accept=".zip,.csv,application/zip,text/csv" data-imp hidden></label>`;
   },

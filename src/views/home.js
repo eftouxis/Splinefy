@@ -1,3 +1,4 @@
+import { PA, PB, KID, AB, ON, ton, ston } from '../who.js';
 import { esc, eur, today, addDays, monthLabel, dShort, MONTHS_GEN, parseAmount } from '../util.js';
 import { choresCard, bindTicks } from './chores.js';
 import { medsCard, bindMeds } from './meds.js';
@@ -47,7 +48,7 @@ export default {
     const list = movements();
     const d = debt(list);
     const owe = d.aMinusShare;
-    const debtTxt = owe >= 0 ? 'Η Β χρωστάει στον Α' : 'Ο Α χρωστάει στη Β';
+    const debtTxt = owe >= 0 ? `${ON(PB)} χρωστάει ${ston(PA)}` : `${ON(PA)} χρωστάει ${ston(PB)}`;
     // month
     const P = period(t); const from = P.from, to = P.to > t ? t : P.to;          // never count the future (planned recurring items)
     const nDays = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1);
@@ -61,17 +62,17 @@ export default {
     const views = [me, 'Κοινά'];
     // upcoming (14 days): recurring + one-off entries with a future date
     const up = list.filter((r) => !r.skipped && r.d > t && r.d <= addDays(t, 14)).sort((a, b) => (a.d < b.d ? -1 : 1));
-    // everything I take part in: I paid, it was for me, shared, «Και οι 2», Παιδί (Α keeps his money) — also recurring ones that came today
-    const mine = (r) => r.payer === me || r.for === me || r.for === 'Κοινό' || r.payer === 'Και οι 2' || (me === 'Α' && (r.for === 'Παιδί' || r.payer === 'Παιδί')) || (r.kind === 'Έσοδο' && !r.for && r.payer === me);
+    // everything I take part in: I paid, it was for me, shared, «Και οι 2», παιδί (Α keeps his money) — also recurring ones that came today
+    const mine = (r) => r.payer === me || r.for === me || r.for === 'Κοινό' || r.payer === 'Και οι 2' || (me === PA && (r.for === KID || r.payer === KID)) || (r.kind === 'Έσοδο' && !r.for && r.payer === me);
     const recent = list.filter((r) => !r.skipped && r.d <= t && mine(r)).sort(newest).slice(0, 8);
-    const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === 'Α'));
+    const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === PA));
     const lessonSum = lessons.reduce((s, r) => s + (r.a || 0), 0);
     return `
     ${syncBadge()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${tidyCard()}${dueCard(dueList(false))}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === 'Α' && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${tidyCard()}${dueCard(dueList(false))}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
@@ -106,7 +107,7 @@ export default {
     root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; monthOff = 0; try { localStorage.setItem(LS_KEY, per); } catch (_) { /* private mode */ } ui.render(); }));
     root.querySelector('[data-allcats]')?.addEventListener('click', () => { allCats = !allCats; ui.render(); });
     root.querySelectorAll('[name=rf],[name=rt]').forEach((el) => el.addEventListener('change', () => { if (!el.value) return; if (el.name === 'rf') rFrom = el.value; else rTo = el.value; ui.render(); }));
-    const lview = () => (viewSel === 'Κοινά' ? 'home' : viewSel === 'Παιδί' ? 'phil' : 'mine');
+    const lview = () => (viewSel === 'Κοινά' ? 'home' : viewSel === KID ? 'phil' : 'mine');
     root.querySelectorAll('[data-hcat]').forEach((el) => el.addEventListener('click', () => {
       const [kind, cat] = el.dataset.hcat.split('|'); const [a, b] = root.querySelector('[data-plist]').dataset.plist.split('|');
       window.__listSet?.({ from: a, to: b, q: '', cat, kind, view: lview() }); ui.go('#/list');
@@ -149,7 +150,7 @@ function otherCard() {
   for (const sp of store.visibleSpaces()) for (const r of (store.state.data[sp.id]?.recs.values() || [])) {
     if (!['tx', 'rec'].includes(r.type) || !r._u || r._u === me || tsOf(r._m) <= seen) continue;
     if (r._x && r.type === 'tx') {                    // a removal that does not touch me (e.g. the other moved their own item to their personal space) is not news
-      const f = fx(r, '9999-12-31'); const mine = me === 'Α' ? f.Q : f.S;
+      const f = fx(r, '9999-12-31'); const mine = me === PA ? f.Q : f.S;
       if (Math.abs(mine || 0) < 0.005 && Math.abs((f.P || 0) - (f.Q || 0)) < 0.005) continue;
     }
     l.push({ r, sp: sp.id, isNew: tsOf(r._t?.type) > seen, del: !!r._x });
@@ -159,9 +160,9 @@ function otherCard() {
   for (let i = hl.length - 1; i >= 0; i--) if (dx.has(hl[i].key)) hl.splice(i, 1);
   if (!l.length && !hl.length) return '';
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
-  const who = me === 'Α' ? 'τη Β' : 'τον Α';
+  const who = me === PA ? ton(PB) : ton(PA);
   // each line: ✏️ = open it to fix something (the change then shows up as news on the other's device)
-  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" ${del ? '' : `data-nav="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}"`}>${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? 'Α & Β' : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
+  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" ${del ? '' : `data-nav="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}"`}>${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? AB : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
   const hline = (x) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" data-nav="${x.hash}">${x.txt}</span>${icoBtns(SEEN_O, x.key, null)}</div>`;
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length + hl.length})</b><button class="btn sm" data-seeno title="Εντάξει για όλα">OK για όλα</button></div>
     <div class="small" style="margin-top:6px">${hl.slice(0, 8).map(hline).join('')}${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;
@@ -188,7 +189,7 @@ function healthNews(seen, me) {
 }
 function tidyCard() {
   const m = TD.misplaced(); const n = m.tx.length + m.rec.length; if (!n) return '';
-  const other = state.user === 'Α' ? 'τη Β' : 'τον Α';
+  const other = state.user === PA ? ton(PB) : ton(PA);
   return `<div class="card" style="border-left:4px solid #e0a030"><b>🔒 ${n} προσωπικές σου κινήσεις φαίνονται και στ${other.slice(1)}</b>
     <div class="small muted" style="margin:4px 0 8px">Είναι παλιές ή επαναλαμβανόμενες κινήσεις που αφορούν μόνο εσένα (${m.rec.length ? `π.χ. ${esc(m.rec[0].name)}` : 'πλήρωσες εσύ, για σένα'}) αλλά είναι στο Κοινό. Μετακινούνται στα Προσωπικά — τα ποσά και τα «ποιος χρωστάει» δεν αλλάζουν.</div>
     <button class="btn sm primary" data-tidy>Μεταφορά στα Προσωπικά</button></div>`;

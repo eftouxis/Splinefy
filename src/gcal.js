@@ -75,9 +75,9 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const startOf = (time) => (String(time || '').match(/(\d{1,2})[:.](\d{2})/) || []).slice(1, 3).map((x) => x.padStart(2, '0')).join(':');
 /** which student an event is: «Όνομα», «Όνομα - Γ΄ Λυκείου», «Όνομα - IB» (school periods, breaks etc. match nobody).
  *  «Όνομα στο ημερολόγιο» (s.cal) wins: the whole title or its first part. Two students with the same name →
- *  the one without such a name (e.g. a one-off «Όνομα Γ Λυκείου» does not steal the regular Όνομα). */
+ *  the one without such a name (e.g. a one-off «Όνομα Γ Λυκείου» does not steal the regular «Όνομα»). */
 const key = (x) => norm(x).replace(/[^a-z0-9α-ω]+/g, ' ').trim();
-const ckey = (x) => norm(x).replace(/[΄'’`΄.]/g, '').replace(/\s+/g, ' ').trim();   // τίτλος ημερολογίου: η παύλα μετράει («Κ. - Γ΄ Λυκείου» ≠ «Κ. Γ Λυκείου»)
+const ckey = (x) => norm(x).replace(/[΄'’`΄.]/g, '').replace(/\s+/g, ' ').trim();   // τίτλος ημερολογίου: η παύλα μετράει («Χ. - Γ΄ Λυκείου» ≠ «Χ. Γ Λυκείου»)
 function studentOf(title, list, loc = '') {
   const first = String(title || '').split(/\s[-–—|]\s|,|\(/)[0], t = key(first); if (!t) return null;
   // ίδιος τίτλος σε δύο μαθητές → ξεχωρίζει από την «Τοποθεσία» του γεγονότος (📍 Διεύθυνση του μαθητή)

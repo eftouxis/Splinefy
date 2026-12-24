@@ -1,4 +1,5 @@
 // #/people — money with other people (Splid-like): balances, entries, settle up
+import { PA, PB, oN } from '../who.js';
 import { esc, eur, today, dFull, parseAmount } from '../util.js';
 import * as store from '../store.js';
 import * as P from '../people.js';
@@ -119,7 +120,7 @@ export function personSheet(ui, p) {
   sheet(`<div class="mid">${p ? 'Επεξεργασία' : 'Νέο άτομο'}</div>
     <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(p?.name || '')}" placeholder="π.χ. Μαμά, Αδερφή, Νονά"></label>
     <label class="f"><span>Σημείωση</span><input name="note" value="${esc(p?.note || '')}"></label>
-    <label class="row small" style="margin:0 2px 8px"><input type="checkbox" name="sh" style="width:auto" ${p?._sp === 'shared' ? 'checked' : ''}> <span>👫 Κοινό — το βλέπει και ${store.state.user === 'Β' ? 'ο Α' : 'η Β'}</span></label>
+    <label class="row small" style="margin:0 2px 8px"><input type="checkbox" name="sh" style="width:auto" ${p?._sp === 'shared' ? 'checked' : ''}> <span>👫 Κοινό — το βλέπει και ${store.state.user === PB ? oN(PA) : oN(PB)}</span></label>
     <label class="row small" style="margin:0 2px 12px"><input type="checkbox" name="bill" style="width:auto" ${p?.bill ? 'checked' : ''}> <span>🧾 Υπόλοιπο από λογαριασμό (π.χ. κοινόχρηστα: γράφεις κάθε φορά το υπόλοιπο που λέει ο λογαριασμός)</span></label>
     <label class="row small" style="margin:-4px 2px 12px"><input type="checkbox" name="card" style="width:auto" ${p?.card ? 'checked' : ''}> <span>💳 Πληρώνω και με κάρτα του/της (π.χ. πρόσθετο μέλος): οι αγορές γίνονται οφειλή</span></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>${p ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {

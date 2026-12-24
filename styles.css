@@ -143,7 +143,7 @@ body.has-sub { padding-bottom: calc(var(--nav) + 52px + env(safe-area-inset-bott
 @media (min-width: 900px) { #subnav { left: 210px; bottom: 0; } body.has-sub { padding-bottom: 60px; } }
 body.has-sub .toast { bottom: calc(var(--nav) + 68px + env(safe-area-inset-bottom)); }
 
-/* Υγεία Παιδιού */
+/* Υγεία παιδιού */
 .h-search { position: relative; margin: 0 0 8px; } .h-search input { padding-right: 40px; }
 .h-search button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 18px; color: var(--muted); cursor: pointer; padding: 6px 10px; }
 .h-item { padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; } .h-item:last-child { border-bottom: 0; } .h-item:active { background: var(--chip); }

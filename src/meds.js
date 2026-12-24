@@ -39,7 +39,7 @@ export function doses(m, horizon = Date.now() + 10 * 24 * H) {
       d = addDays(d, 1);
     }
     const now = Date.now(); let lp = -1; out.forEach((x, i) => { if (x.at <= now + SHOW) lp = i; });
-    // a (3.042): only the latest dose counts — a dose not ticked becomes missed («χαμένη») as soon as the next one shows up
+    // 3.042: only the latest dose counts — a dose not ticked becomes missed («χαμένη») as soon as the next one shows up
     // (its time is within the hour, like on the home page); also with «✕ δεν δόθηκε» or when a later dose was given.
     // A missed one can still be ticked from the history («Πάτα μια ✕ αν τελικά δόθηκε»).
     const sk = m.skip || {}; let lg = -1; out.forEach((x, i) => { if (x.given != null) lg = i; });

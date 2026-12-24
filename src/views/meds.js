@@ -1,5 +1,6 @@
 // #/meds — Φάρμακα: at set times of the day or every N hours, from a prescription, notification per medicine (none / email / phone)
 // #/meds/<who> — only one person's. Names come from the data (users, the child's and the pet's booklets, medicines entered) — none in the code.
+import { PA, PB } from '../who.js';
 import { esc } from '../util.js';
 import * as store from '../store.js';
 import * as M from '../meds.js';
@@ -12,7 +13,7 @@ const mySp = () => store.state.spaces.find((s) => s.owner === store.state.user &
 const kids = () => H.profiles().filter((p) => p.name).map((p) => ({ full: p.name.trim(), first: H.firstName(p), id: p.id }));   // every child's booklet
 const child = () => kids()[0]?.first || null;
 const isKid = (w) => !!w && kids().some((k) => k.first === w);
-const disp = (w) => { const k = w && kids().find((x) => x.full === w.trim()); return k ? k.first : w || null; };   // first name only («Παιδί», not the surname)
+const disp = (w) => { const k = w && kids().find((x) => x.full === w.trim()); return k ? k.first : w || null; };   // first name only («παιδί», not the surname)
 const pet = () => (P.hasData() ? P.name() : null);
 const ico = (who) => (who && who === pet() ? '🐕' : isKid(who) ? H.kidFace(who) : '🧑');
 const book = (who) => { if (who && who === pet()) return '#/pet'; const k = isKid(who) && kids().find((x) => x.first === who); if (k) { H.setCur(k.id); return '#/health'; } return null; };
@@ -39,14 +40,14 @@ const notifyPick = (m) => { const ch = !m ? 'mail' : !(m.mailTo || []).length ? 
       return `<label class="f"><span>Πότε</span><select name="lead">${M.LEADS.map(([v, l]) => `<option value="${v}" ${pre && v === ld ? 'selected' : ''}>${l}</option>`).join('')}<option value="x" ${pre ? '' : 'selected'}>Άλλο…</option></select></label>
       <div class="grid2" data-leadx ${pre ? 'hidden' : ''}><label class="f"><span>Πόσο πριν</span><input name="leadN" inputmode="numeric" value="${pre ? '' : ld % 60 ? ld : ld / 60}"></label>
       <label class="f"><span>&nbsp;</span><select name="leadU"><option value="1" ${pre || ld % 60 ? 'selected' : ''}>λεπτά</option><option value="60" ${!pre && !(ld % 60) ? 'selected' : ''}>ώρες</option></select></label></div>`; })()}</div>
-    <div class="row small" data-chwho style="margin:8px 2px 0;gap:16px" ${ch === 'none' ? 'hidden' : ''}>${['Α', 'Β'].map((u) => `<label class="row" style="gap:6px"><input type="checkbox" name="mail_${u}" style="width:auto" ${m ? ((m.mailTo || []).includes(u) ? 'checked' : '') : u === store.state.user ? 'checked' : ''}> ${u}</label>`).join('')}</div>
+    <div class="row small" data-chwho style="margin:8px 2px 0;gap:16px" ${ch === 'none' ? 'hidden' : ''}>${[PA, PB].map((u) => `<label class="row" style="gap:6px"><input type="checkbox" name="mail_${u}" style="width:auto" ${m ? ((m.mailTo || []).includes(u) ? 'checked' : '') : u === store.state.user ? 'checked' : ''}> ${u}</label>`).join('')}</div>
     <div class="small muted" data-chhint style="margin:6px 2px 0"></div></div>`; };
 function bindNotify(el) {
   let ch = el.querySelector('[data-ch] .on')?.dataset.val || 'mail';
   const hint = () => { el.querySelector('[data-chwho]').hidden = ch === 'none'; el.querySelector('[data-chlead]').hidden = ch === 'none'; el.querySelector('[data-chhint]').textContent = ch === 'cal' ? rpref().app ? 'Ειδοποίηση της εφαρμογής Splinefy στο κινητό (στον άλλο: μέσω του δικού του script).' : 'Ειδοποίηση στο κινητό μέσω Google Ημερολογίου (ημερολόγιο «Splinefy») — από το ίδιο script των υπενθυμίσεων.' : ch === 'mail' ? 'Email για κάθε δόση.' : 'Χωρίς ειδοποίηση — φαίνεται μόνο στην εφαρμογή.'; };
   const lx = () => { el.querySelector('[data-leadx]').hidden = el.querySelector('[name=lead]').value !== 'x'; }; el.querySelector('[name=lead]').addEventListener('change', lx);
   el.querySelectorAll('[data-ch] button').forEach((b) => b.addEventListener('click', () => { ch = b.dataset.val; el.querySelectorAll('[data-ch] button').forEach((x) => x.classList.toggle('on', x === b)); hint(); })); hint();
-  return () => { const to = ch === 'none' ? [] : ['Α', 'Β'].filter((u) => el.querySelector(`[name=mail_${u}]`).checked); const lv = el.querySelector('[name=lead]').value; const lead = lv === 'x' ? Math.round((Number(String(el.querySelector('[name=leadN]').value).replace(',', '.')) || 0) * Number(el.querySelector('[name=leadU]').value)) : Number(lv);
+  return () => { const to = ch === 'none' ? [] : [PA, PB].filter((u) => el.querySelector(`[name=mail_${u}]`).checked); const lv = el.querySelector('[name=lead]').value; const lead = lv === 'x' ? Math.round((Number(String(el.querySelector('[name=leadN]').value).replace(',', '.')) || 0) * Number(el.querySelector('[name=leadU]').value)) : Number(lv);
     return { mailTo: to, ch: to.length ? ch : null, lead: to.length ? lead || null : null }; };
 }
 

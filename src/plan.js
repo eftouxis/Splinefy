@@ -1,4 +1,5 @@
 // Pay-off plans (e.g. money owed to mother) + this month's spending room that keeps the instalment safe
+import { PB } from './who.js';
 import { state } from './store.js';
 import * as P from './people.js';
 import { movements, totals, fx } from './ledger.js';
@@ -23,7 +24,7 @@ export const plans = () => P.people().map((p) => status(p)).filter((s) => s && s
 const mySpace = () => state.spaces.find((x) => x.owner === state.user && x.members.length === 1)?.id || 'shared';
 export const goalSpace = mySpace;
 export function goals(t = today()) {
-  const col = state.user === 'Β' ? 'V' : 'U'; const cur = ym(t);
+  const col = state.user === PB ? 'V' : 'U'; const cur = ym(t);
   return records('goal', [mySpace()]).map((g) => {
     const cat = g.cat || 'Αποταμίευση'; let saved = g.start || 0, month = 0;
     for (const r of movements()) {

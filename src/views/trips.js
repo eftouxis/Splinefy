@@ -1,4 +1,5 @@
 // #/trips — trips: dates (auto-tag while you travel), totals, movements
+import { PA, PB, genN } from '../who.js';
 import { esc, eur, today, dFull, addDays, norm } from '../util.js';
 import * as store from '../store.js';
 import * as T from '../trips.js';
@@ -33,7 +34,7 @@ const detail = {
     <div class="small muted" style="margin:-6px 4px 10px">${T.whoTxt(x)} · ${x.start ? span(x) : s.from ? `${dFull(s.from)} – ${dFull(s.to)} (από τα έξοδα)` : 'χωρίς ημερομηνίες'}${x.auto !== false && x.start && x.end ? ' · τα έξοδα αυτών των ημερών μπαίνουν μόνα τους' : ''}</div>
     <div class="grid3"><div class="card kpi"><div class="label">Σύνολο</div><div class="mid">${eur(s.N)}</div></div>
       <div class="card kpi"><div class="label">Ανά μέρα (${s.days})</div><div class="mid">${eur(s.N / s.days)}</div></div>
-      <div class="card kpi"><div class="label">${me === 'Β' ? 'Μερίδιο Β' : 'Μερίδιο Α'}</div><div class="mid">${eur(me === 'Β' ? s.S : s.Q)}</div><div class="small muted">${me === 'Β' ? 'Α' : 'Β'} ${eur(me === 'Β' ? s.Q : s.S)}</div></div></div>
+      <div class="card kpi"><div class="label">${me === PB ? `Μερίδιο ${genN(PB)}` : `Μερίδιο ${genN(PA)}`}</div><div class="mid">${eur(me === PB ? s.S : s.Q)}</div><div class="small muted">${me === PB ? PA : PB} ${eur(me === PB ? s.Q : s.S)}</div></div></div>
     ${x.start ? '' : `<button class="btn" style="width:100%;margin-bottom:8px" data-dates>📅 Βάλε ημερομηνίες (για να μπαίνουν τα έξοδα μόνα τους)</button>`}
     <a class="btn green" style="width:100%;margin-bottom:12px" href="#/add/exp?trip=${encodeURIComponent(x.name)}">+ Έξοδο σε αυτό το ταξίδι</a>
     <div class="list">${ls.map((r) => itemHtml(r, { showDate: true, today: t })).join('') || '<div class="item muted">Κανένα έξοδο ακόμα</div>'}</div>`;
@@ -53,7 +54,7 @@ export function tripSheet(ui, x, after) {
     <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(x.name)}" placeholder="π.χ. Ρώμη Πάσχα"></label>
     <div class="grid2"><label class="f"><span>Από</span><input type="date" name="start" value="${esc(x.start || '')}"></label>
       <label class="f"><span>Έως</span><input type="date" name="end" value="${esc(x.end || '')}"></label></div>
-    <label class="f"><span>Ποιοι πάνε</span><div class="seg" data-seg="who">${[['both', 'Β & Α'], ['me', 'Μόνο εγώ']].map(([v, l]) => `<button type="button" data-val="${v}" class="${v === (x._sp && x._sp !== T.SP ? 'me' : 'both') ? 'on' : ''}">${l}</button>`).join('')}</div></label>
+    <label class="f"><span>Ποιοι πάνε</span><div class="seg" data-seg="who">${[['both', `${PB} & ${PA}`], ['me', 'Μόνο εγώ']].map(([v, l]) => `<button type="button" data-val="${v}" class="${v === (x._sp && x._sp !== T.SP ? 'me' : 'both') ? 'on' : ''}">${l}</button>`).join('')}</div></label>
     <div class="small muted" style="margin:-4px 2px 10px">«Μόνο εγώ»: το ταξίδι το βλέπεις μόνο εσύ.</div>
     <label class="row small" style="margin:0 2px 12px"><input type="checkbox" name="auto" style="width:auto" ${x.auto !== false ? 'checked' : ''}> Τα έξοδα αυτών των ημερών να μπαίνουν μόνα τους στο ταξίδι</label>
     <button class="btn primary" data-save>Αποθήκευση</button>${isNew ? '' : '<button class="btn" data-del style="color:var(--red)">Διαγραφή ταξιδιού</button>'}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {

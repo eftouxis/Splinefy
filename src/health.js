@@ -1,6 +1,7 @@
 // Υγεία παιδιών: ηλεκτρονικό βιβλιάριο — επισκέψεις (hvisit), εξετάσεις (hlab), εμβόλια (hvac), έγγραφα (hdoc), ημερολόγιο (hlog: πυρετός, φάρμακα, συμπτώματα…), στοιχεία (hprofile: ένα ανά παιδί).
 // Κάθε εγγραφή έχει child = το id του hprofile του παιδιού· χωρίς child = το πρώτο παιδί ('hprofile'). Όλα στον κοινό χώρο.
-// Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία Παιδιού» — όχι μέσα στον συγχρονισμό.
+// Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία του παιδιού» — όχι μέσα στον συγχρονισμό.
+import { KID, genN } from './who.js';
 import * as store from './store.js';
 import { provider } from './sync.js';
 import { parseISO, today, docBlob } from './util.js';
@@ -11,7 +12,7 @@ export const SP = 'shared';
 // όλα τα προφίλ (παιδιά και ενήλικες) στον κοινό χώρο — τα βλέπετε και οι δύο. SPS: διαβάζει και τον προσωπικό, για όσα είχαν μπει εκεί πριν
 export const mySp = () => store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || null;
 export const SPS = () => [SP, mySp()].filter(Boolean);
-export const DOC_DIR = 'Υγεία Παιδιού';
+export const DOC_DIR = `Υγεία ${genN(KID)}`;
 export const KINDS = ['Νόσος', 'Εμβολιασμός', 'Έλεγχος', 'Συνταγή', 'Παραπεμπτικό', 'Βεβαίωση', 'Νοσηλεία'];
 export const ANALYTES = {"rbc":["Ερυθρά αιμοσφαίρια (RBC)","Γενική αίματος","ερυθρα rbc"],
   "hgb":["Αιμοσφαιρίνη (HGB)","Γενική αίματος","hb hgb αιμοσφαιρινη αναιμια"],
@@ -170,7 +171,7 @@ export const vaccines = (c) => mine('hvac', c).sort((a, b) => (a.ord ?? 99) - (b
 export const docs = (c) => mine('hdoc', c).sort(byD);
 export const logs = (c) => mine('hlog', c).sort((a, b) => (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));
 export const hasData = () => profiles().length > 0 || store.records('hvisit', SPS()).length + store.records('hlab', SPS()).length + store.records('hvac', SPS()).length > 0;
-/** title of the app: one child → «Υγεία · Παιδί», more → «Υγεία παιδιών» */
+/** title of the app: one child → «Υγεία · παιδί», more → «Υγεία παιδιών» */
 export const appTitle = () => (profiles().some((p) => p.adult) ? 'Υγεία' : profiles().length > 1 ? 'Υγεία παιδιών' : firstName(profiles()[0]) ? `Υγεία · ${firstName(profiles()[0])}` : 'Υγεία παιδιών');
 
 // ---- diary (ημερολόγιο): kind → [icon, label, health?] ----
@@ -387,7 +388,7 @@ export async function importFile(file) {
 }
 
 // ---- files on OneDrive ----
-/** each child's documents folder: the first child's is «Υγεία Παιδιού» (as it always was), the others «Υγεία <όνομα>» */
+/** each child's documents folder: the first child's is «Υγεία του παιδιού» (as it always was), the others «Υγεία <όνομα>» */
 export const docDir = (c = cur()) => profile(c).docDir || (c === FIRST ? DOC_DIR : `Υγεία ${firstName(profile(c)) || c}`);
 async function dir(c) { const P = provider(); return { P, f: await P.folder(store.spaceById(spOf(c)).folder + '/' + docDir(c)) }; }
 const cache = new Map();

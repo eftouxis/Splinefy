@@ -1,5 +1,6 @@
 // Έλεγχος υπολοίπου: πόσα θα έπρεπε να έχεις (μετρητά + τράπεζες) σύμφωνα με τις κινήσεις, έναντι όσων έχεις πραγματικά.
 // Αφετηρία: ο τελευταίος έλεγχος που «αποδέχτηκες», αλλιώς το αρχικό υπόλοιπο (Ρυθμίσεις). Ποσά λογαριασμών = δεδομένα, όχι κώδικας.
+import { PA } from './who.js';
 import * as store from './store.js';
 import { state } from './store.js';
 import { today } from './util.js';
@@ -23,7 +24,7 @@ export function base() {
 /** αναμενόμενο υπόλοιπο και από πού βγαίνει */
 export function expected(b = base(), to = today()) {
   if (!b) return null;
-  const me = state.user, A = me === 'Α';
+  const me = state.user, A = me === PA;
   const r0 = { inc: 0, exp: 0, inv: 0, partner: 0, phil: 0, others: 0, cred: 0, held: 0, n: 0, months: new Map() };
   const addM = (d, v) => { const m = d.slice(0, 7); r0.months.set(m, (r0.months.get(m) || 0) + v); };
   const inR = (d) => (b.incl ? d >= b.d : d > b.d) && d <= to;

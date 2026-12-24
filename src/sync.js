@@ -74,7 +74,7 @@ const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
 // remembered folder ids (path → {drive, item, at}); forgotten when a folder is gone and when the account changes
 const DIR_MS = 12 * 36e5; let dirMem = null;
 const dirs = async () => (dirMem ||= (await store.kv.get('dirs')) || {});
-async function forgetDirs() {
+export async function forgetDirs() {
   const d = await dirs(); if (Object.keys(d).length) await store.kv.set('dirsLast', { ...((await store.kv.get('dirsLast')) || {}), ...d });
   dirMem = {}; await store.kv.set('dirs', null);
 }

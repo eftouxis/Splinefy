@@ -1,4 +1,5 @@
 // #/recon — 🧮 Έλεγχος υπολοίπου
+import { PB, KID, ton, tou } from '../who.js';
 import { esc, eur, dFull, MONTHS } from '../util.js';
 import * as R from '../recon.js';
 import { sheet } from './lessons/ui.js';
@@ -24,7 +25,7 @@ export default {
     ${e ? `<div class="card"><div class="small muted" style="margin-bottom:6px">Τι θα έπρεπε να έχεις</div>
       <div class="row" style="padding:5px 0;border-bottom:1px solid var(--line,#2a3442)"><span class="grow">${b.src === 'check' ? `Έλεγχος ${dFull(b.d)}` : `Αρχικό υπόλοιπο ${dFull(b.d)}`}</span><b>${eur(b.a)}</b></div>
       ${row('Έσοδα', e.inc, 'pos')}${row('Έξοδα', e.exp)}${e.inv ? row('Σε επενδύσεις / αποταμίευση', e.inv) : ''}
-      ${row('Με τη Β (κοινά, πληρωμές μεταξύ σας)', e.partner)}${e.phil ? row('Λεφτά του Παιδιού που κρατάς', e.phil) : ''}${e.others ? row('Με άλλους (Οφειλές: δόσατε / πήρατε χρήματα)', e.others) : ''}${e.cred ? row('Πληρώθηκαν από πιστωτικό (π.χ. διαχείριση)', e.cred) : ''}${e.held ? row('Χρήματα άλλων που κρατάς (π.χ. αποθεματικό)', e.held) : ''}
+      ${row(`Με ${ton(PB)} (κοινά, πληρωμές μεταξύ σας)`, e.partner)}${e.phil ? row(`Λεφτά ${tou(KID)} που κρατάς`, e.phil) : ''}${e.others ? row('Με άλλους (Οφειλές: δόσατε / πήρατε χρήματα)', e.others) : ''}${e.cred ? row('Πληρώθηκαν από πιστωτικό (π.χ. διαχείριση)', e.cred) : ''}${e.held ? row('Χρήματα άλλων που κρατάς (π.χ. αποθεματικό)', e.held) : ''}
       <div class="row" style="padding-top:8px"><span class="grow mid">Αναμενόμενο</span><span class="mid">${eur(e.total)}</span></div></div>` : ''}
     ${diff != null ? `<div class="card center" style="border:2px solid ${Math.abs(diff) < 5 ? 'var(--green)' : 'var(--red)'}"><div class="small muted">Διαφορά (έχεις − θα έπρεπε)</div>
       <div class="big ${Math.abs(diff) < 5 ? 'pos' : 'neg'}" style="font-size:28px;font-weight:700">${sgn(diff)}</div>

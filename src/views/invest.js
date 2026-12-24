@@ -1,4 +1,5 @@
 // #/inv — Επενδύσεις και αποταμίευση: σύνολα, ανά χρονιά και μήνα· πατάς για τις κινήσεις
+import { PB } from '../who.js';
 import { eur, today, MONTHS } from '../util.js';
 import { state } from '../store.js';
 import { movements, fx } from '../ledger.js';
@@ -7,7 +8,7 @@ let selY = null;
 export default {
   live: true,
   html() {
-    const t = today(); const Y = Number(t.slice(0, 4)); selY = selY || Y; const col = state.user === 'Β' ? 'V' : 'U';
+    const t = today(); const Y = Number(t.slice(0, 4)); selY = selY || Y; const col = state.user === PB ? 'V' : 'U';
     const l = movements().filter((r) => r.kind === 'Έξοδο' && (r.cat === 'Επενδύσεις' || r.cat === 'Αποταμίευση') && r.d <= t && !r.skipped).map((r) => ({ r, v: Math.abs(fx(r)[col] || 0) })).filter((x) => x.v > 0.004);
     const sum = (f) => l.filter(f).reduce((s, x) => s + x.v, 0);
     const I = (x) => x.r.cat === 'Επενδύσεις', S = (x) => x.r.cat === 'Αποταμίευση';

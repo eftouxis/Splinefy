@@ -1,4 +1,5 @@
 // #/lessons… — router of the lessons screens (only Α)
+import { PA, ston } from '../../who.js';
 import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN, readLink } from '../../util.js';
 import * as L from '../../lessons.js';
 import { syncBadge } from '../../main.js';
@@ -161,7 +162,7 @@ const payQ = {
 };
 const PAGES = { pq: payQ, s: studentView, edit: editView, sched: schedView, sal: salView, stats: statsView, hol: holView, all: allView, help: helpView };
 const pick = (p) => (!L.hasLessons() ? denied : PAGES[p[0]] || home);
-const denied = { html: () => '<div class="card">Τα μαθήματα φαίνονται μόνο στον Α.</div>' };
+const denied = { html: () => `<div class="card">Τα μαθήματα φαίνονται μόνο ${ston(PA)}.</div>` };
 export default {
   live: true,
   html(p, ui) { return pick(p).html(p.slice(1), ui); },

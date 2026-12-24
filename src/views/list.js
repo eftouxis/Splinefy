@@ -1,3 +1,4 @@
+import { PB, KID, tou } from '../who.js';
 import { esc, eur, today, monthLabel, dShort, norm } from '../util.js';
 import { movements, fx, othSum, SAVE, billType } from '../ledger.js';
 import { state } from '../store.js';
@@ -13,7 +14,7 @@ let q = '', month = null, shown = 150, rng = null, view = 'mine', catF = null, g
 const openCats = new Set();      // ανοιχτές κατηγορίες στην προβολή «ανά κατηγορία»
 window.__listSet = (o) => { if (o.clear) rng = null; if (o.q !== undefined) q = o.q; if (o.month) { month = o.month; per = 'm'; anc = `${o.month}-01`; rng = null; } if (o.year) { per = 'y'; anc = `${o.year}-01-01`; rng = null; } if (o.from) rng = [o.from, o.to]; if (o.view) view = o.view; catF = o.cat ? { cat: o.cat, kind: o.kind } : null; kindF = !o.cat && o.kind ? o.kind : null; carF = o.car ? { id: o.car, k: o.ck || 'all' } : null; shown = 150; };
 // με τα ονόματα, όπως το «Για ποιον» στη φόρμα· τα ονόματα έρχονται από τον χρήστη και τα μέλη του κοινού χώρου
-const viewsL = () => [['mine', state.user || 'Τα δικά μου'], ['home', state.spaces.find((s) => s.id === 'shared')?.members.join(' & ') || 'Κοινά σπιτιού'], ['phil', 'Παιδί'], ['all', 'Όλες']];
+const viewsL = () => [['mine', state.user || 'Τα δικά μου'], ['home', state.spaces.find((s) => s.id === 'shared')?.members.join(' & ') || 'Κοινά σπιτιού'], ['phil', KID], ['all', 'Όλες']];
 const when = (r) => r.md || r.d;            // salaries count in the month they concern
 
 export default {
@@ -41,10 +42,10 @@ export default {
       if (rng) list = list.filter((r) => when(r) >= rng[0] && when(r) <= rng[1]);
     } else if (rng) list = list.filter((r) => when(r) >= rng[0] && when(r) <= rng[1]);
     else list = list.filter((r) => when(r) >= pr[0] && when(r) <= pr[1]);
-    const col = state.user === 'Β' ? 'V' : 'U';          // my share, same as the home page
+    const col = state.user === PB ? 'V' : 'U';          // my share, same as the home page
     const mine = (r) => Math.abs(fx(r, '9999-12-31')[col] || 0);
     const O = (r) => fx(r).O;
-    const keep = { mine: (r) => r.kind !== 'Μεταφορά' && mine(r) > 0.004, home: (r) => r.kind !== 'Μεταφορά' && O(r) === 'Κοινό', phil: (r) => O(r) === 'Παιδί' || r.payer === 'Παιδί', all: () => true }[view];
+    const keep = { mine: (r) => r.kind !== 'Μεταφορά' && mine(r) > 0.004, home: (r) => r.kind !== 'Μεταφορά' && O(r) === 'Κοινό', phil: (r) => O(r) === KID || r.payer === KID, all: () => true }[view];
     if (catF) list = list.filter((r) => r.kind === catF.kind && (catF.kind === 'Έξοδο' ? (catF.cat === 'Ταξίδι' ? !!r.trip : !r.trip && r.cat === catF.cat) : r.cat === catF.cat));
     const isSave = (r) => r.kind === 'Έξοδο' && SAVE.has(r.cat);
     if (kindF) list = list.filter((r) => r.kind === kindF && !(kindF === 'Έξοδο' && isSave(r)));     // «Έξοδα» όπως στα σύνολα: χωρίς επενδύσεις / αποταμίευση
@@ -85,7 +86,7 @@ export default {
             <div class="list" style="margin:0 0 6px 14px">${g.rs.map((r) => itemHtml(r, { today: t, showDate: true, amt: view === 'mine' ? val(r) : null })).join('')}</div></details>`; }).join('');
       }
     }
-    const note = { mine: 'Μόνο ό,τι σε βαραίνει και μόνο το μερίδιό σου (όπως η αρχική)', home: 'Κοινά έξοδα και έσοδα του σπιτιού — ολόκληρα ποσά', phil: 'Κινήσεις του Παιδιού', all: 'Όλες οι κινήσεις — ολόκληρα ποσά' }[view];
+    const note = { mine: 'Μόνο ό,τι σε βαραίνει και μόνο το μερίδιό σου (όπως η αρχική)', home: 'Κοινά έξοδα και έσοδα του σπιτιού — ολόκληρα ποσά', phil: `Κινήσεις ${tou(KID)}`, all: 'Όλες οι κινήσεις — ολόκληρα ποσά' }[view];
     return `<input type="search" name="q" placeholder="🔍 Αναζήτηση" value="${esc(q)}" style="margin-bottom:10px">
     ${q ? `<div class="row" style="gap:6px;margin-bottom:8px"><label class="small muted">Από</label><input type="date" data-qf value="${esc(rng && rng[0] > '2000' ? rng[0] : '')}" style="flex:1"><label class="small muted">έως</label><input type="date" data-qt value="${esc(rng && rng[1] < '2100' ? rng[1] : '')}" style="flex:1">${rng ? '<button class="btn sm ghost" data-norng style="width:auto">✕</button>' : ''}</div>` : rng ? `<div class="row" style="gap:6px;margin-bottom:8px"><input type="date" data-qf value="${esc(rng[0] > '2000' ? rng[0] : '')}" style="flex:1"><span class="small muted">έως</span><input type="date" data-qt value="${esc(rng[1] < '2100' ? rng[1] : '')}" style="flex:1"><button class="btn sm ghost" data-norng style="width:auto">✕</button></div>` : `<div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-m="-1" ${per === 'all' ? 'style="visibility:hidden"' : ''}>◀</button><div class="grow center mid">${perLabel}</div><button class="btn sm ghost" data-m="1" ${per === 'all' ? 'style="visibility:hidden"' : ''}>▶</button></div>
     <div class="chips" style="margin-bottom:8px;justify-content:center;flex-wrap:nowrap;gap:4px">${[['d', 'Ημέρα'], ['m', 'Μήνας'], ['y', 'Χρόνος'], ['all', 'Όλα'], ['rng', 'Διάστημα']].map(([k, l]) => `<button class="chip ${k === per ? 'on' : ''}" data-per="${k}" style="flex:1 1 auto;min-width:0;padding:7px 6px;white-space:nowrap">${l}</button>`).join('')}</div>`}

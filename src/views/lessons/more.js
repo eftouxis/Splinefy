@@ -24,7 +24,7 @@ export const editView = {
       <div class="grid2"><label class="f"><span>Ξεκίνησε</span><input type="date" name="start" value="${esc(st?.start || t)}"></label>
       <label class="f"><span>Τελευταίο μάθημα (κενό = ως το τέλος της χρονιάς)</span><input type="date" name="end" value="${esc(st?.end || '')}"></label></div>
       <label class="f"><span>📅 Όνομα στο ημερολόγιο (αν διαφέρει)</span><input name="cal" value="${esc(st?.cal || '')}" placeholder="όπως το γράφεις στο Google Calendar"></label>
-      <label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}" placeholder="π.χ. Οδός 39 — όπως στην Τοποθεσία του ημερολογίου"></label>
+      <label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}" placeholder="π.χ. Οδός 12 — όπως στην Τοποθεσία του ημερολογίου"></label>
       <label class="f"><span>Σημειώσεις</span><input name="note" value="${esc(st?.note || '')}" placeholder="π.χ. Γ΄ Λυκείου · γονιός: …"></label>
       <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}" placeholder="μαθητής, γονιός, φίλος…"></label>
       <datalist id="refList">${[...new Set([...L.students().filter((x) => x.id !== st?.id).map((x) => x.full || x.name), ...L.students().map((x) => x.ref)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>

@@ -1,5 +1,6 @@
 // #/calexp — 💶 Προγραμματισμένα έξοδα από ημερολόγιο: τι αναγνωρίστηκε ως έξοδο, τι έρχεται, και «είναι / δεν είναι έξοδο».
 // #/calexp/no/<key> (από την ειδοποίηση «✕ Όχι»): αυτή τη φορά δεν θέλει καταχώρηση.
+import { PA, PB, ton } from '../who.js';
 import { esc, eur, dShort, today, addDays, readLink } from '../util.js';
 import * as X from '../calendar.js';
 import * as CE from '../calexp.js';
@@ -11,7 +12,7 @@ const dot = (e) => `<i style="width:10px;height:10px;border-radius:3px;backgroun
 // ο τίτλος ολόκληρος (σε όσες γραμμές χρειαστεί), τα κουμπιά σε δική τους γραμμή από κάτω
 export const payRow = (x) => `<div class="item" style="display:block">
   <div style="display:flex;gap:8px;align-items:baseline">${dot(x.e)}<div style="flex:1;min-width:0"><div style="font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.3">${esc(X.title(x.e))}</div><div class="small muted">${whenTxt(x.e)}</div></div></div>
-  <div class="row" style="gap:6px;justify-content:flex-end;margin-top:8px"><span class="small muted grow">Πλήρωσε:</span><button class="btn sm" data-cepay="${esc(x.k)}" data-p="Α" style="width:auto">Α</button><button class="btn sm" data-cepay="${esc(x.k)}" data-p="Β" style="width:auto">Β</button><button class="btn sm ghost" data-cedone="${esc(x.k)}" title="Δεν χρειάζεται" style="width:auto">✕</button></div></div>`;
+  <div class="row" style="gap:6px;justify-content:flex-end;margin-top:8px"><span class="small muted grow">Πλήρωσε:</span><button class="btn sm" data-cepay="${esc(x.k)}" data-p="${PA}" style="width:auto">${PA}</button><button class="btn sm" data-cepay="${esc(x.k)}" data-p="${PB}" style="width:auto">${PB}</button><button class="btn sm ghost" data-cedone="${esc(x.k)}" title="Δεν χρειάζεται" style="width:auto">✕</button></div></div>`;
 export function bindPay(root, ui) {
   const find = (k) => CE.pending().find((x) => x.k === k) || (() => { const e = CE.findKey(k); return e ? { e, k } : null; })();
   root.querySelectorAll('[data-cepay]').forEach((b) => b.addEventListener('click', () => { const x = find(b.dataset.cepay); if (x) ui.go(CE.formHash(x, b.dataset.p)); }));
@@ -37,7 +38,7 @@ export default {
       <button class="btn sm ghost" data-yes="${esc(x.k)}" style="width:auto;flex:none">＋ Έξοδο</button></div>`;
     const ch = CE.chosen();
     const pick = `<details class="card small" ${ch.length ? '' : 'open'}><summary class="mid" style="cursor:pointer">Ημερολόγιο για έλεγχο: ${ch.length ? esc(ch.map((id) => X.nm(X.cal(id)) || '?').join(', ')) : '<span class="neg">κανένα</span>'}</summary>
-      <div class="muted" style="margin:6px 0">Ελέγχει μόνο αυτά (π.χ. το κοινό με τη Β). Αν δεν φαίνεται κάποιο, άναψέ το στο ⋮ του Ημερολογίου.</div>
+      <div class="muted" style="margin:6px 0">Ελέγχει μόνο αυτά (π.χ. το κοινό με ${ton(PB)}). Αν δεν φαίνεται κάποιο, άναψέ το στο ⋮ του Ημερολογίου.</div>
       <div class="list">${X.visible(true).map((c) => `<label class="item" style="gap:12px"><input type="checkbox" data-cecal="${esc(c.id)}" style="width:22px;height:22px;accent-color:${esc(c.col)}" ${ch.includes(c.id) ? 'checked' : ''}><span class="grow">${esc(X.nm(c))}</span></label>`).join('') || '<div class="item muted">—</div>'}</div></details>`;
     if (!ch.length) return `<h2 style="margin-top:4px">💶 Προγραμματισμένα έξοδα από ημερολόγιο</h2>${pick}<div class="card small muted">Διάλεξε ημερολόγιο για να αρχίσει να ρωτάει.</div>`;
     return `<h2 style="margin-top:4px">💶 Προγραμματισμένα έξοδα από ημερολόγιο</h2>${pick}

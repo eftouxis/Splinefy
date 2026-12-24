@@ -1,4 +1,4 @@
-// 💶 Έξοδα από το ημερολόγιο: συμβάντα του Google ημερολογίου που μοιάζουν με έξοδο (π.χ. «Κούρεμα Παιδιού»).
+// 💶 Έξοδα από το ημερολόγιο: συμβάντα του Google ημερολογίου που μοιάζουν με έξοδο (π.χ. «Κούρεμα του παιδιού»).
 // Στην ώρα τους: ειδοποίηση στο κινητό + κάρτα στην αρχική «πόσο και ποιος πλήρωσε». Λίστα στο #/calexp για έλεγχο.
 // Αναγνώριση: λέξεις-κλειδιά ή ίδιος τίτλος με παλιό έξοδο· «είναι / δεν είναι έξοδο» από τη λίστα, ανά τίτλο (μετράει και για τις επόμενες φορές).
 // Μόνο συμβάντα από τη μέρα που μπήκε η λειτουργία και μετά (since).
@@ -20,7 +20,7 @@ const lessonMemo = new Map();
 const lesson = (e) => { const k = `${e.s}|${e.l || ''}`; if (!lessonMemo.has(k)) { let v = false; try { v = isLesson(X.title(e), e.l || ''); } catch (_) { /* */ } lessonMemo.set(k, v); } return lessonMemo.get(k); };
 setInterval(() => lessonMemo.clear(), 60000);
 // γενέθλια, ακυρωμένα, αργίες, και τα ιδιαίτερα μαθήματα (μαθητής = έσοδο: αυτά τα ρωτάει το «Πλήρωσε;» των Μαθημάτων)
-// μόνο τα ημερολόγια που διάλεξες (Α, 16/12: το κοινό με τη Β, που εκείνη ξεχνάει να περνάει τα έξοδα) — κανένα = ανενεργό
+// μόνο τα ημερολόγια που διάλεξες (π.χ. το κοινό του σπιτιού) — κανένα = ανενεργό
 export const chosen = () => P().cals || [];
 export async function setCals(ids) { await setP({ cals: ids }); lessonMemo.clear(); mm = null; try { await loadHist(true); } catch (_) { /* */ } }
 const skip = (e) => !chosen().includes(e.cal) || e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`) || lesson(e);
@@ -54,14 +54,14 @@ export function judge(e) {
 }
 export const why = (j) => (j.why === 'you' ? 'το σημείωσες εσύ' : j.why === 'past' ? `όπως το έξοδο «${j.last.desc}»` : `λέξη «${j.kw}…»`);
 
-// ίδιο όνομα; ίδιο, ή οι περισσότερες λέξεις κοινές, με ρίζα 5 γραμμάτων («Κούρεμα Παιδιού» = «Κούρεμα του Παιδιού» = «Παιδιού κούρεμα»)
+// ίδιο όνομα; ίδιο, ή οι περισσότερες λέξεις κοινές, με ρίζα 5 γραμμάτων («Κούρεμα παιδιού» = «Κούρεμα του παιδιού» = «Παιδιού κούρεμα»)
 const STOP = new Set(['και', 'του', 'της', 'των', 'τον', 'την', 'το', 'τα', 'τη', 'ο', 'η', 'οι', 'με', 'για', 'σε', 'στο', 'στη', 'στην', 'στον', 'απο', 'μου', 'σου']);
 const words = (t) => t.split(' ').filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.slice(0, 5));
 export function sameName(a, b) {
   if (!a || !b) return false; if (a === b) return true;
   const [s, l] = a.length <= b.length ? [a, b] : [b, a];
   const ws = words(s), wl = words(l); if (!ws.length) return false;
-  if (ws.length === 1) return wl.length === 1 && ws[0] === wl[0];          // μία λέξη: μόνο ίδια (αλλιώς «Κούρεμα» θα έπιανε και το «Κούρεμα Παιδιού»)
+  if (ws.length === 1) return wl.length === 1 && ws[0] === wl[0];          // μία λέξη: μόνο ίδια (αλλιώς «Κούρεμα» θα έπιανε και το «Κούρεμα του παιδιού»)
   const set = new Set(wl); const hit = ws.filter((w) => set.has(w)).length;
   return hit >= 2 && hit / ws.length >= 0.6;
 }
