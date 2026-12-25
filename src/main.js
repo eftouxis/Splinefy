@@ -47,7 +47,7 @@ import { hasLessons } from './lessons.js';
 import { autoCalc } from './views/calc.js';
 import { initDateFix } from './datefix.js';
 
-import { sheetHistory, sheetClosed, afterSheet, backPending } from './views/lessons/ui.js';
+import { sheetHistory, sheetClosed, afterSheet, backPending, tr } from './views/lessons/ui.js';
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
 const ROUTES = [
@@ -97,7 +97,7 @@ store.onDeleted((g) => {
   m.textContent = `Διαγράφηκε: ${TR.title(g)}`;
   const b = document.createElement('button'); b.textContent = 'Αναίρεση'; b.dataset.undo = '';
   b.style.cssText = 'background:none;border:0;color:inherit;text-decoration:underline;font-weight:700;font-size:inherit;padding:4px 0;white-space:nowrap';
-  b.onclick = async () => { t.remove(); if (await store.restore(store.trashOf(g))) ui.toast('Επανήλθε ✓'); };
+  b.onclick = async () => { t.remove(); if (await tr(null, () => store.restore(store.trashOf(g)))) ui.toast('Επανήλθε ✓'); };
   t.append(m, b); document.body.appendChild(t);
   setTimeout(() => t.remove(), UNDO_MS);
 });

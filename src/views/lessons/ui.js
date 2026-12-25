@@ -67,13 +67,19 @@ export const label = (s) => L.label(s);
 export function studentChips(list, sel, name = 'stu') {
   return `<div class="chips" data-chips="${name}">${list.map((s) => `<button type="button" class="chip ${s.id === sel ? 'on' : ''}" data-id="${esc(s.id)}">${esc(label(s))}</button>`).join('')}</div>`;
 }
+/** «+ άλλοι»: όσοι δεν φαίνονται στην πρώτη λίστα */
+const moreChips = (rest) => (rest.length ? `<div class="chips" style="margin-top:6px"><button type="button" class="chip" data-more>+ άλλοι</button></div><template data-rest>${rest.map((s) => `<button type="button" class="chip" data-id="${esc(s.id)}">${esc(label(s))}</button>`).join('')}</template>` : '');
 function bindChips(el, name, onPick) {
   const box = el.querySelector(`[data-chips="${name}"]`); if (!box) return;
+  el.querySelector('[data-more]')?.addEventListener('click', (e) => { box.append(el.querySelector('[data-rest]').content.cloneNode(true)); e.target.parentElement.remove(); });
   box.addEventListener('click', (e) => {
     const id = e.target.dataset.id; if (!id) return;
     box.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === e.target)); onPick(id);
   });
 }
+
+/** αλλαγή σε μαθήματα που την έκανες εσύ: γράφεται και στο Google Calendar, λίγο μετά (stu = null: όποιου μαθητή άλλαξε κάτι) */
+export async function tr(stu, fn) { const { r, n } = await GC.track(stu, fn); if (n) gcalPush(); return r; }
 
 /** one lesson (student + day): hours, cancel, back to schedule */
 /** μαθήματα του προγράμματος του ίδιου μαθητή, ως 7 μέρες πριν/μετά, που θα μπορούσαν να «μεταφέρθηκαν» σε αυτή τη μέρα */
@@ -84,11 +90,11 @@ function moveCands(stu, d) {
 /** το μάθημα της od μεταφέρεται στη nd (ακυρώνεται εκεί, μετράει στη νέα μέρα ως «μεταφορά», όχι έκτακτο) */
 async function doMove(stu, od, nd, h, time) {
   const ex = L.lessons({ stu, from: nd, to: nd, all: true })[0];
-  await store.batch(async () => {
+  await tr(stu, () => store.batch(async () => {
     await store.put(L.LSP, `lx:${stu}:${od}`, { type: 'lx', stu, d: od, h: 0, time: null, mvTo: nd });
     if (ex && ex.h > 0 && !ex.sched) await store.put(L.LSP, `lx:${stu}:${nd}`, { type: 'lx', stu, d: nd, mv: od });
-    else await store.put(L.LSP, `lx:${stu}:${nd}`, { type: 'lx', stu, d: nd, h: Math.round(((ex && ex.h > 0 ? ex.h : 0) + h) * 1e6) / 1e6, time: time || ex?.time || null, mv: od });
-  }, `Μεταφορά μαθήματος ${dShort(od)} → ${dShort(nd)}`);
+    else await store.put(L.LSP, `lx:${stu}:${nd}`, { type: 'lx', stu, d: nd, h: Math.round(((ex && ex.h > 0 ? ex.h : 0) + h) * 1e6) / 1e6, time: (ex && ex.h > 0 ? L.joinTimes(ex.time, time) : time) || null, mv: od });
+  }, `Μεταφορά μαθήματος ${dShort(od)} → ${dShort(nd)}`));
 }
 /** «είναι μεταφορά του μαθήματος…;» για έκτακτο μάθημα */
 export function moveAsk(ui, stu, d, h) {
@@ -117,6 +123,7 @@ export function lessonSheet(stu, d, ui) {
     <div class="small muted" data-valtxt></div>
     <label class="row small" style="gap:8px;margin:10px 2px"><input type="checkbox" name="onl" style="width:auto" ${L.online(stu, d) ? 'checked' : ''}> 💻 Διαδικτυακό</label>
     ${(() => { const on = L.notes(stu).filter((n) => n.d === d || (n.imp && !n.done && n.d < d)); return on.length ? `<div class="note small" style="margin:8px 0">${on.map((n) => `<div class="row" style="margin:3px 0"><span class="grow">${n.imp ? (n.done ? '✓ ' : '📌 ') : '📝 '}${esc(n.text)}${n.d !== d ? ` <span class="muted">(${dShort(n.d)})</span>` : ''}</span>${n.imp && !n.done ? `<button type="button" class="btn sm" data-ndone="${esc(n.id)}" style="width:auto">✓</button>` : ''}</div>`).join('')}</div>` : ''; })()}
+    ${(() => { const p = L.notes(stu).filter((n) => !n.imp && n.d < d); return p.length ? `<div class="note small" style="margin:8px 0">${p.filter((n) => n.d === p[0].d).map((n) => `<div style="margin:3px 0">📝 <span class="muted">${dShort(n.d)}:</span> ${esc(n.text)}</div>`).join('')}</div>` : ''; })()}
     <label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp"></label>
     <label class="f"><span>📝 Σημείωση μαθήματος</span><input name="nnote"></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>
@@ -139,8 +146,8 @@ export function lessonSheet(stu, d, ui) {
       if (imp) await store.put(L.LSP, null, { type: 'lnote', stu, d, text: imp, imp: 1, done: null });
       if (nt) await store.put(L.LSP, null, { type: 'lnote', stu, d, text: nt, imp: null });
     };
-    el.querySelector('[data-dellesson]')?.addEventListener('click', async () => { await store.del(L.LSP, l.ov); close(); ui.toast('Το μάθημα σβήστηκε ✓'); });
-    el.querySelector('[data-reset]')?.addEventListener('click', async () => { await store.del(L.LSP, l.ov, { quiet: true }); close(); ui.toast('Όπως το πρόγραμμα ✓'); });
+    el.querySelector('[data-dellesson]')?.addEventListener('click', async () => { await tr(stu, () => store.del(L.LSP, l.ov)); close(); ui.toast('Το μάθημα σβήστηκε ✓'); });
+    el.querySelector('[data-reset]')?.addEventListener('click', async () => { await tr(stu, () => store.del(L.LSP, l.ov, { quiet: true })); close(); ui.toast('Όπως το πρόγραμμα ✓'); });
     el.querySelector('[data-slotfrom]')?.addEventListener('click', () => { close(); slotSheet(ui, stu, slot, d); });
     el.querySelector('[data-ismove]')?.addEventListener('click', () => { close(); setTimeout(() => moveAsk(ui, stu, d, l.h), 0); });
     el.querySelector('[data-move]')?.addEventListener('click', () => { close(); setTimeout(() => {
@@ -154,10 +161,10 @@ export function lessonSheet(stu, d, ui) {
     el.querySelector('[data-sdel]')?.addEventListener('click', async () => {
       const ans = await askScope('Διαγραφή', `${esc(L.label(st))} · ${dShort(d)} ${d.slice(0, 4)}`, { del: true });
       if (!ans) return;
-      await store.batch(async () => {
+      await tr(stu, () => store.batch(async () => {
         if (ans === 'one') await store.put(L.LSP, `lx:${stu}:${d}`, { type: 'lx', stu, d, h: 0, time: null });
         else { if (l?.ov) await store.del(L.LSP, l.ov); if (ans === 'fwd') await slotFrom(slot, d, null); else await slotAll(slot, null); }
-      }, `Μάθημα ${L.label(st)} · ${dShort(d)}${ans === 'one' ? '' : ans === 'fwd' ? ' και τα επόμενα' : ' (όλα)'}`);
+      }, `Μάθημα ${L.label(st)} · ${dShort(d)}${ans === 'one' ? '' : ans === 'fwd' ? ' και τα επόμενα' : ' (όλα)'}`));
       close(); ui.toast(ans === 'one' ? 'Διαγράφηκε ✓' : ans === 'fwd' ? 'Διαγράφηκε από εδώ και πέρα ✓' : 'Διαγράφηκε ✓');
     });
     el.querySelector('[data-ok]').onclick = async () => {
@@ -169,9 +176,9 @@ export function lessonSheet(stu, d, ui) {
       const id = `lx:${stu}:${d}`;
       const same = Math.abs(h - sched) < 1e-9 && (time === (l?.time || '') || !l?.ov);
       const onlyThis = async () => {
-        if (same && sched) { if (l?.ov) await store.del(L.LSP, l.ov, { quiet: true }); }
-        else if (!sched && !h) { if (l?.ov) await store.del(L.LSP, l.ov); close(); ui.toast('Το μάθημα σβήστηκε ✓'); return; }   // extra lesson that did not happen → gone
-        else await store.put(L.LSP, id, { type: 'lx', stu, d, h: Math.round(h * 1e6) / 1e6, time: time || null });
+        if (same && sched) { if (l?.ov) await tr(stu, () => store.del(L.LSP, l.ov, { quiet: true })); }
+        else if (!sched && !h) { if (l?.ov) await tr(stu, () => store.del(L.LSP, l.ov)); close(); ui.toast('Το μάθημα σβήστηκε ✓'); return; }   // extra lesson that did not happen → gone
+        else await tr(stu, () => store.put(L.LSP, id, { type: 'lx', stu, d, h: Math.round(h * 1e6) / 1e6, time: time || null }));
         close(); ui.toast(h ? 'Αποθηκεύτηκε ✓' : 'Σημειώθηκε ότι δεν έγινε');
       };
       const timeCh = time !== (l?.time || '');
@@ -180,9 +187,8 @@ export function lessonSheet(stu, d, ui) {
       const ans = await askScope('Αποθήκευση αλλαγής', `${esc(L.label(st))} · ${dShort(d)} ${d.slice(0, 4)}`);
       if (!ans) return;
       if (ans === 'one') return onlyThis();
-      if (l?.ov) await store.del(L.LSP, l.ov, { quiet: true });
       const set = h ? { h: Math.round(h * 1e6) / 1e6, time: spanOf(time || slot.time, h) } : null;
-      if (ans === 'fwd') await slotFrom(slot, d, set); else await slotAll(slot, set);
+      await tr(stu, async () => { if (l?.ov) await store.del(L.LSP, l.ov, { quiet: true }); if (ans === 'fwd') await slotFrom(slot, d, set); else await slotAll(slot, set); });
       close(); ui.toast(!h ? 'Σταμάτησε ✓ — τα προηγούμενα μένουν' : ans === 'fwd' ? 'Άλλαξε από εδώ και πέρα ✓' : 'Άλλαξε σε όλα ✓');
     };
   });
@@ -190,21 +196,24 @@ export function lessonSheet(stu, d, ui) {
 
 /** add a lesson outside the schedule */
 export function addLessonSheet(ui, stu0 = null, d0 = today()) {
-  const list = L.students().filter((s) => L.isActive(s, d0));
-  let stu = stu0 || list[0]?.id, d = d0;
+  const list = L.students().filter((s) => L.isActive(s, d0)), rest = L.students().filter((s) => !list.includes(s));      // περιστασιακοί που έχουν καιρό να κάνουν μάθημα: στο «+ άλλοι»
+  let stu = stu0 || list[0]?.id || rest[0]?.id, d = d0;
   if (!stu) { ui.toast('Πρόσθεσε πρώτα μαθητή'); return; }
   sheet(`<div class="mid">Νέο μάθημα${stu0 ? ' · ' + esc(L.label(L.student(stu0))) : ''}</div><div class="small muted" style="margin-bottom:10px">έκτακτο ή μεταφορά (τα κανονικά μπαίνουν μόνα τους από το πρόγραμμα)</div>
-    ${stu0 ? '' : studentChips(list, stu)}
+    ${stu0 ? '' : studentChips(list.length ? list : rest, stu) + moreChips(list.length ? rest : [])}
     <div class="grid2" style="margin-top:12px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${d}"></label>
     <label class="f"><span>Ώρες</span><input name="h" inputmode="decimal" value="${fmtH(L.student(stu)?.dur || 1)}"></label></div>
+    <label class="f"><span>Ώρα έναρξης</span><input type="time" name="t0"></label>
     <button class="btn primary" data-ok>Προσθήκη</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     bindChips(el, 'stu', (id) => { stu = id; el.querySelector('[name=h]').value = fmtH(L.student(id).dur || 1); });
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
       d = el.querySelector('[name=d]').value; const h = parseAmount(el.querySelector('[name=h]').value.replace(/(\d+):(\d+)/, '$1+$2/60'));
       if (!d || !h) { ui.toast('Ημερομηνία και ώρες'); return; }
+      const t0 = el.querySelector('[name=t0]').value; if (!t0) { ui.toast('Βάλε και ώρα έναρξης'); return; }
       const ex = L.lessons({ stu, from: d, to: d, all: true })[0];
-      await store.put(L.LSP, `lx:${stu}:${d}`, { type: 'lx', stu, d, h: (ex && ex.h > 0 ? ex.h : 0) + h });
+      const more = ex && ex.h > 0, nt = spanOf(t0, h);
+      await tr(stu, () => store.put(L.LSP, `lx:${stu}:${d}`, { type: 'lx', stu, d, h: Math.round(((more ? ex.h : 0) + h) * 1e6) / 1e6, time: more ? L.joinTimes(ex.time, nt) : nt }));
       close(); ui.toast('Προστέθηκε ✓');
       if (!(ex && ex.sched)) setTimeout(() => moveAsk(ui, stu, d, h), 300);
     };
@@ -216,7 +225,7 @@ const addMonthsU = (s, n) => { const [y, m] = s.split('-').map(Number); const d 
 /** the month a payment concerns → stored date (last day of an earlier month / first day of a later one), null when it is the payment month */
 const mdOf = (mm, d) => { if (!mm || mm === d.slice(0, 7)) return null; if (mm < d.slice(0, 7)) { const [y, m] = mm.split('-').map(Number); return `${mm}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; } return `${mm}-01`; };
 export function paySheet(ui, stu0 = null, tx = null) {
-  const list = L.students().filter((s) => L.isActive(s) || s.id === stu0 || s.id === tx?.stu);
+  const list = L.students().filter((s) => L.isActive(s) || L.balance(s.id) > 0.005 || s.id === stu0 || s.id === tx?.stu);      // και όποιος σταμάτησε αλλά χρωστάει
   let stu = stu0 || tx?.stu || list[0]?.id;
   if (!stu) { ui.toast('Πρόσθεσε πρώτα μαθητή'); return; }
   const suggest = (id) => { const b = L.balance(id); return b > 0.005 ? b : L.priceAt(L.student(id)).price || ''; };
@@ -324,24 +333,24 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
       const ans = started ? await askScope('Διαγραφή', sub, { ...prog, del: true })
         : (await ui.confirm('Θα σβηστούν και τα μαθήματα αυτής της γραμμής. Διαγραφή;', 'Διαγραφή')) && 'all';
       if (!ans) return;
-      await store.batch(async () => { if (ans === 'fwd') await slotFrom(slot, next, null); else if (started) await slotAll(slot, null); else await store.del(L.LSP, slot.id); },
-        `Πρόγραμμα ${L.label(st)}${ans === 'fwd' && next ? ` · από ${dShort(next)}` : ''}`);
+      await tr(stu, () => store.batch(async () => { if (ans === 'fwd') await slotFrom(slot, next, null); else if (started) await slotAll(slot, null); else await store.del(L.LSP, slot.id); },
+        `Πρόγραμμα ${L.label(st)}${ans === 'fwd' && next ? ` · από ${dShort(next)}` : ''}`));
       close(); ui.toast('Αποθηκεύτηκε ✓');
     });
     el.querySelector('[data-ok]').onclick = async () => {
       const v = vals(); if (!v.h) { ui.toast('Γράψε ώρες'); return; }
       if (slot && (v.time || '') === (slot.time || '') && Math.abs(v.h - slot.h) > 1e-9) v.time = spanOf(v.time, v.h);    // other hours, same start → the end follows
-      if (!slot) { const from = q('from').value || t; await store.put(L.LSP, null, { type: 'sched', stu, ...v, from, to: L.yEnd(L.yearOf(from)) }); }
+      if (!slot) { const from = q('from').value || t; await tr(stu, () => store.put(L.LSP, null, { type: 'sched', stu, ...v, from, to: L.yEnd(L.yearOf(from)) })); }
       else if (started) {
         const ch = v.wd !== slot.wd || Math.abs(v.h - slot.h) > 1e-9 || (v.time || '') !== (slot.time || '');
         if (!ch) { close(); return; }
         const ans = await askScope('Αποθήκευση αλλαγής', sub, prog);
         if (!ans) return;
-        if (ans === 'fwd') await slotFrom(slot, next, v); else await slotAll(slot, v);
+        await tr(stu, () => (ans === 'fwd' ? slotFrom(slot, next, v) : slotAll(slot, v)));
       } else {
         const to = ended ? q('to').value || slot.to : slot.to;
         const from = q('from').value || slot.from; if (to && to < from) { ui.toast('Το «τελευταίο» είναι πριν από το «πρώτο»'); return; }
-        await store.put(L.LSP, slot.id, { ...v, from, to });
+        await tr(stu, () => store.put(L.LSP, slot.id, { ...v, from, to }));
       }
       close(); ui.toast('Το πρόγραμμα αποθηκεύτηκε ✓');
     };
@@ -397,6 +406,10 @@ const undoable = () => gcAuto.filter((x) => (x.kind === 'gone' || x.kind === 'ad
 const KIND_TXT = { time: 'άλλη ώρα / διάρκεια', add: 'μάθημα που δεν υπάρχει στην εφαρμογή', gone: 'δεν είναι στο ημερολόγιο', move: 'μεταφορά' };
 export function gcalCard() {
   if (!GC.connected()) return '';
+  const nearC = GC.near.length ? `<div class="card" style="border-left:4px solid #e0a030"><b>📅 Λάθος όνομα στο ημερολόγιο;</b>${GC.near.map((x, i) => `<div class="row small" style="margin-top:6px;gap:6px"><span class="grow">«${esc(x.t)}» · ${dShort(x.d)} ${esc(x.time)}${x.n > 1 ? ` (και άλλα ${x.n - 1})` : ''}<br><span class="muted">μοιάζει με ${esc(L.label(L.student(x.stu)))}, δεν μετράει για μάθημα</span></span><button class="btn sm ghost" data-gnear="${i}" style="width:auto" title="Δεν είναι μαθητής">✕</button></div>`).join('')}</div>` : '';
+  return nearC + gcalCard0();
+}
+function gcalCard0() {
   if (GC.viaScript() && !gcErr && !(gcRes && gcRes.length) && !undoable().length) return '';      // μόνος του σε κάθε άνοιγμα: η κάρτα όταν κάτι ρωτάει ή μπήκε/ακυρώθηκε μόνο του (για ↶)
   if (NV.isApp && !GC.viaScript()) return `<a class="card" href="#/settings" style="display:block;text-decoration:none;color:inherit"><div class="row" style="gap:8px">${calIcon()}<b class="grow">Συγχρονισμός από ημερολόγιο</b><span class="muted">›</span></div>
     <div class="small muted" style="margin-top:6px">Στην εφαρμογή Android ο έλεγχος γίνεται μέσω του script: βάλε το «Κλειδί» στις Ρυθμίσεις → Υπενθυμίσεις με email.</div></a>`;
@@ -418,23 +431,38 @@ export async function gcalRun(ui, interactive = false) {
   try {
     if (NV.isApp && !GC.viaScript()) throw new Error('βάλε το «Κλειδί» του script στις Ρυθμίσεις → Υπενθυμίσεις με email');
     if (!GC.viaScript() && !GC.hasToken()) { if (!interactive) throw new Error('Πάτα «Έλεγχος» για σύνδεση με Google'); await GC.signIn(); }
+    let werr = null; try { await GC.push(); } catch (e) { werr = e; }        // πρώτα οι δικές σου αλλαγές προς το ημερολόγιο, μετά ό,τι άλλαξε εκεί
     const all = await GC.check();
     // όλα περνάνε μόνα τους (3.037: και τα νέα μαθήματα), με ↶ για νέο και ακυρωμένο — αν το σβήσει ή το κάνει «❌» στο ημερολόγιο, ακυρώνεται μόνο του
     // «ας τα κάνει όλα μόνο του, το ημερολόγιο είναι απόλυτα ενημερωμένο» — καμία ερώτηση· για πολλά μαζί υπάρχει «↶ Όλα»
-    const auto = all;
-    for (const x of auto) await GC.apply(x);
+    const auto = [];
+    for (const x of all) if (await GC.apply(x) !== false) auto.push(x);
     if (auto.length) { const ks = new Set(auto.map((x) => `${x.stu}|${x.d}`)); gcAuto = [...auto, ...gcAuto.filter((x) => !ks.has(`${x.stu}|${x.d}`))].slice(0, 20); }   // ένα μάθημα μία φορά: η νεότερη αλλαγή του
-    gcRes = all.filter((x) => !auto.includes(x)); res = { auto: auto.length, ask: gcRes.length };
+    gcRes = []; if (werr) gcErr = notWritten(werr); res = { auto: auto.length, ask: gcRes.length };
   } catch (e) { gcErr = e.message; }
   gcBusy = false; ui.refresh?.();
   return res || { err: gcErr };
 }
+const notWritten = (e) => `Δεν γράφτηκε στο ημερολόγιο: ${e.message}. Θα ξαναπροσπαθήσει μόνο του.`;
+/** γράφει στο ημερολόγιο ό,τι μόλις άλλαξες στην εφαρμογή (μαζεύει τις αλλαγές που γίνονται μαζί) */
+let pushT = null, uiRef = null;
+export function gcalPush(ms = 1200) {
+  clearTimeout(pushT);
+  pushT = setTimeout(async () => {
+    if (gcBusy) { gcalPush(2000); return; }
+    gcBusy = true; let n = 0;
+    try { n = await GC.push(); if (n) gcErr = ''; } catch (e) { gcErr = notWritten(e); }
+    gcBusy = false; if (n && !document.querySelector('.toast.undo')) uiRef?.toast('📅 Άλλαξε και στο ημερολόγιο ✓');
+    uiRef?.refresh?.();
+  }, ms);
+}
 /** στο άνοιγμα της εφαρμογής (μετά τον πρώτο συγχρονισμό) και κάθε 10΄ όσο είσαι στα Μαθήματα */
-export function gcalAuto(ui) { if (GC.canAuto() && !gcBusy && Date.now() - gcAt > 10 * 60000) gcalRun(ui); }
+export function gcalAuto(ui) { uiRef = ui; if (GC.canAuto() && !gcBusy && Date.now() - gcAt > 10 * 60000) gcalRun(ui); }
 let pullBound = false;
 export function bindGcal(root, ui) {
   const run = (interactive) => gcalRun(ui, interactive);
   if (!pullBound) { pullBound = true; window.addEventListener('splinefy-pull', () => { if (GC.canAuto() && location.hash.startsWith('#/lessons')) gcalRun(ui); }); }
+  root.querySelectorAll('[data-gnear]').forEach((b) => b.addEventListener('click', async () => { const x = GC.near[Number(b.dataset.gnear)]; if (x) { await GC.dropNear(x.t); ui.render(); } }));
   root.querySelector('[data-gcheck]')?.addEventListener('click', () => run(true));
   root.querySelectorAll('[data-gok]').forEach((b) => b.addEventListener('click', async () => { const x = gcRes[Number(b.dataset.gok)]; await GC.apply(x); gcRes = gcRes.filter((y) => y !== x); ui.render(); }));
   root.querySelectorAll('[data-gno]').forEach((b) => b.addEventListener('click', async () => { const x = gcRes[Number(b.dataset.gno)]; await GC.ignore(x); gcRes = gcRes.filter((y) => y !== x); ui.render(); }));
@@ -529,7 +557,7 @@ export function bindConfirm(root, ui) {
   root.querySelectorAll('[data-pyes]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pyes'); if (x) pay(x, x.a, x.mode === 'lesson' ? x.d : t); }));
   root.querySelectorAll('[data-plater]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'plater'); if (!x) return; await ack(x, 'later'); ui.toast(`${L.label(x.st)}: μένει στα «Μου χρωστάνε»`); }));
   root.querySelectorAll('[data-pnot]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'pnot'); if (!x) return;
-    await store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null }); await ack(x, 'no', null, true); ui.toast('Σημειώθηκε ότι δεν έγινε'); }));
+    await tr(x.st.id, () => store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null })); await ack(x, 'no', null, true); ui.toast('Σημειώθηκε ότι δεν έγινε'); }));
   root.querySelectorAll('[data-pother]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pother'); if (x) confirmOther(ui, x); }));
   root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const [id, v] = b.dataset.pmode.split('|');
     const st = L.student(id); await store.put(L.LSP, id, { pay: v, paySince: t }); ui.toast(`${st ? L.label(st) : ''}: ${(L.PAYMODES.find((m) => m[0] === v) || [0, ''])[1]} ✓`); }));
@@ -570,9 +598,8 @@ export function msgText(kind, st, to, opt = {}) {
   }
   if (kind === 'debt') {
     const { bal, ls } = debtLessons(st.id); if (!bal) return `${hi} `;
-    const ms = [...new Set(ls.map((l) => l.d.slice(0, 7)))];
-    const what = ms.length === 1 && ls.length ? `τα μαθήματα του ${MONTHS_GEN[Number(ms[0].slice(5)) - 1]} (${ls.length} ${ls.length === 1 ? 'μάθημα' : 'μαθήματα'})`
-      : ls.length ? `τα μαθήματα από ${dShort(ls[0].d).replace(/^\D+\s*/, '')} έως ${dShort(ls[ls.length - 1].d).replace(/^\D+\s*/, '')} (${ls.length} μαθήματα)` : 'τα μαθήματα';
+    const dm = (l) => `${Number(l.d.slice(8))}/${Number(l.d.slice(5, 7))}`;      // λίγα μαθήματα: μία μία οι ημερομηνίες, για να ξέρει ο γονιός ποια είναι
+    const what = !ls.length ? 'τα μαθήματα' : ls.length === 1 ? `το μάθημα στις ${dm(ls[0])}` : ls.length <= 10 ? `τα μαθήματα στις ${ls.map(dm).join(', ')}` : `τα μαθήματα από ${dm(ls[0])} έως ${dm(ls[ls.length - 1])} (${ls.length} μαθήματα)`;
     return `${hi} Για ${what} το ποσό είναι ${eur(bal)}. Ευχαριστώ!`;
   }
   if (kind === 'cancel') {

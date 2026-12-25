@@ -100,6 +100,8 @@ export async function peek(from, to) {
   const j = await call('ev', null, { from, to, cals: ids.join(',') });
   return (j.ev || []).map((e) => fromSrv(e, ids[e.c]));
 }
+/** from..to από ένα μόνο ημερολόγιο, όπως είναι τώρα στο Google */
+export async function readCal(id, from, to) { const j = await call('ev', null, { from, to, cals: id }); if ((j.bad || []).length) throw new Error('το ημερολόγιο δεν διαβάζεται'); return (j.ev || []).map((e) => fromSrv(e, id)); }
 /** κατάσταση γενεθλίων στο script: 'ok', 'noapi', 'auth' ή μήνυμα λάθους */
 export const bdState = () => LS.get('calx.bd', 'ok');
 /** fn για κάθε στοιχείο, το πολύ n μαζί· επιστρέφει allSettled */

@@ -2,6 +2,7 @@
 import { esc } from '../util.js';
 import * as store from '../store.js';
 import * as TR from '../trash.js';
+import { tr } from './lessons/ui.js';
 
 const when = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const left = (ms) => Math.max(0, Math.ceil((ms + TR.DAYS * 864e5 - Date.now()) / 864e5));
@@ -26,7 +27,7 @@ export default {
     root.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
       const [sp, id] = b.dataset.restore.split('|'); const t = store.anyRecord(sp, id); if (!t) return;
       t._sp = sp; b.disabled = true;
-      if (await store.restore(t)) ui.toast('Επανήλθε ✓');
+      if (await tr(null, () => store.restore(t))) ui.toast('Επανήλθε ✓');
     }));
   },
 };

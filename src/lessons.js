@@ -50,6 +50,17 @@ export function holidays(Y) {
   const own = records('hol', [LSP]).filter((h) => h.from <= yEnd(Y) && (h.to || h.from) >= yStart(Y)).map((h) => ({ ...h, to: h.to || h.from }));
   return autoHolidays(Y).map((h) => ({ ...h, off: off.has(`${h.name}:${h.from}`) })).concat(own).sort((a, b) => (a.from < b.from ? -1 : 1));
 }
+/** οι ώρες έναρξης ενός μαθήματος: «17:00–18:00» → ['17:00'] · δύο την ίδια μέρα «17:00–18:00 · 19:00–20:00» → ['17:00', '19:00'] */
+export const startsOf = (time) => String(time || '').split('·').map((x) => { const m = x.match(/(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; }).filter(Boolean);
+/** ώρες δύο μαθημάτων της ίδιας μέρας σε μία γραμμή, με τη σειρά τους */
+export const joinTimes = (...ts) => ts.flatMap((t) => String(t || '').split('·')).map((x) => x.trim()).filter(Boolean).sort((a, b) => ((startsOf(a)[0] || '') < (startsOf(b)[0] || '') ? -1 : 1)).join(' · ');
+/** λήξη σε λεπτά της ημέρας (δύο μαθήματα: η λήξη του τελευταίου)· null χωρίς ώρα */
+const endMin = (l) => {
+  const p = String(l.time || '').split('·'); const s = startsOf(l.time); if (!s.length) return null;
+  const min = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  if (p.length > 1) { const e = p[p.length - 1].match(/[–-]\s*(\d{1,2})[:.](\d{2})/); if (e) return min(`${e[1].padStart(2, '0')}:${e[2]}`); }
+  return min(s[0]) + (l.h || 1) * 60;
+};
 const RANK = { 'αργία': 3, 'γιορτή': 2, 'ειδική': 1 };
 
 // ---- cached computation (rebuilt when the data changes) ----
@@ -83,7 +94,7 @@ function build() {
       const key = `${sl.stu}|${d}`; const cur = L.get(key);
       const h = sl.h || st.dur || 1;
       if (hol.get(d)?.kind === 'αργία') { const k0 = skip.get(key); if (k0) k0.h += h; else skip.set(key, { stu: sl.stu, d, h, time: sl.time || '' }); continue; }
-      if (cur) { cur.h += h; cur.sched += h; } else L.set(key, { stu: sl.stu, d, h, sched: h, time: sl.time || '', slot: sl.id });
+      if (cur) { cur.h += h; cur.sched += h; cur.time = joinTimes(cur.time, sl.time); } else L.set(key, { stu: sl.stu, d, h, sched: h, time: sl.time || '', slot: sl.id });
     }
   }
   for (const x of lx) {
@@ -281,18 +292,19 @@ export function prepaid(stu) {
 // Κάθε μαθητής έχει st.pay: 'lesson' (πληρώνει με το μάθημα) · 'month' (στο τέλος του μήνα) · 'none' / κενό (δεν ρωτάει).
 // Η απάντηση κρατιέται σε εγγραφή 'lack' (k = «μαθητής|ημερομηνία» ή «μαθητής|M|μήνας»), για να μη ρωτήσει ξανά.
 export const PAYMODES = [['lesson', 'Με το μάθημα'], ['month', 'Με τον μήνα'], ['none', 'Μη ρωτάς']];
-export const acks = () => new Map(records('lack', [LSP]).map((a) => [a.k, a]));
+/** «Όχι ακόμα»: ξαναρωτάει μετά από τόσες μέρες, αν χρωστάει ακόμα */
+export const LATER = 3;
+export const acks = () => { const lim = addDays(today(), -LATER); return new Map(records('lack', [LSP]).filter((a) => a.ans !== 'later' || (a.at || '') > lim).map((a) => [a.k, a])); };
 /** τελείωσε: περασμένη μέρα, ή σήμερα μετά την ώρα λήξης */
 export function ended(l, now = new Date()) {
   const t = today(); if (l.d < t) return true; if (l.d > t) return false;
-  const m = String(l.time || '').match(/(\d{1,2})[:.](\d{2})/); if (!m) return now.getHours() >= 21;
-  return Number(m[1]) * 60 + Number(m[2]) + (l.h || 1) * 60 <= now.getHours() * 60 + now.getMinutes();
+  const e = endMin(l); if (e == null) return now.getHours() >= 21;
+  return e <= now.getHours() * 60 + now.getMinutes();
 }
 /** ώρα λήξης μαθήματος (ms) */
 export function endAt(l) {
-  const m = String(l.time || '').match(/(\d{1,2})[:.](\d{2})/);
-  if (!m) return new Date(`${l.d}T21:00`).getTime();
-  return new Date(`${l.d}T${m[1].padStart(2, '0')}:${m[2]}`).getTime() + (l.h || 1) * 36e5;
+  const e = endMin(l);
+  return e == null ? new Date(`${l.d}T21:00`).getTime() : new Date(`${l.d}T00:00`).setMinutes(e);
 }
 /** η ειδοποίηση «Πλήρωσε;» έρχεται ένα τέταρτο πριν τελειώσει το μάθημα (14/12/2026) */
 export const PAY_EARLY = 15 * 60000;
@@ -377,13 +389,13 @@ export function toMessage() {
   const sent = new Map(records('lmsg', [LSP]).map((m) => [m.k, m])); const out = [];
   const ok = (stu) => { const st = cache.byId.get(stu); return st && hasPhone(st) ? st : null; };
   for (const l of cache.lessons) {
-    if (l.d < t || l.d > wk) continue; const st = ok(l.stu); if (!st) continue;
+    if (l.d < t || l.d > wk || (l.d === t && started(l))) continue; const st = ok(l.stu); if (!st) continue;
     const changed = l.ov && l.sched && (l.time !== l.otime || l.h !== l.oh), extra = !l.sched;
     if (changed || (extra && l.d > t)) { const k = `C|${l.stu}|${l.d}|${l.time}|${l.h}`; if (!sent.has(k)) out.push({ kind: 'change', st, l, k, d: l.d }); }
     else if (l.d === tm1) { const k = `R|${l.stu}|${l.d}`; if (!sent.has(k)) out.push({ kind: 'remind', st, l, k, d: l.d }); }
   }
   for (const c of cache.cancelled) {
-    if (c.d < t || c.d > wk) continue; const st = ok(c.stu); if (!st) continue;
+    if (c.d < t || c.d > wk || (c.d === t && started(c))) continue; const st = ok(c.stu); if (!st) continue;
     const k = `X|${c.stu}|${c.d}`; if (!sent.has(k)) out.push({ kind: 'cancel', st, l: c, k, d: c.d });
   }
   for (const st of cache.students) {

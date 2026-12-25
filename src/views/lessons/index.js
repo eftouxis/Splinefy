@@ -86,12 +86,7 @@ const home = {
     // week
     const ws = addDays(L.isoWeekStart(t), weekOff * 7), we = addDays(ws, 6);
     const wl = [...L.lessons({ from: ws, to: we, all: true }), ...L.cancelledIn(ws, we)].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.time || '').localeCompare(String(b.time || ''))));
-    let days = '';
-    for (let d = ws; d <= we; d = addDays(d, 1)) {
-      const ls = wl.filter((l) => l.d === d); const hol = L.holidayOn(d);
-      if (!ls.length && !(hol && d >= ws)) continue;
-      days += `<div class="day ${d === t ? 'today' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
-      days += ls.map((l) => {
+    const lrow = (l) => {
         const st = L.student(l.stu); const past = L.started(l);
         const status = !l.h ? (l.mvTo ? `<span class="muted small" style="text-align:right;display:block">μεταφέρθηκε<br>→ ${dShort(l.mvTo)}</span>` : `<span class="neg">${l.d >= t ? '✖ ακυρώθηκε' : 'δεν έγινε'}</span>`) : past ? (() => { const u = UNP.get(`${l.stu}|${l.d}`) || 0; return u > 0.004 ? `<span style="color:#f08a3c">απλήρωτο${Math.abs(u - l.v) > 0.004 ? ' ' + eur(u) : ''}</span>` : '<span class="pos">πληρώθηκε</span>'; })() : '';   // δεξιά, κάτω από το ποσό: μόνο η πληρωμή
         const b = l.h ? L.balance(l.stu) : 0; const after = !past && l.h ? L.balance(l.stu, l.d, true) : null;
@@ -100,10 +95,19 @@ const home = {
           <div class="grow"><div class="t" style="${l.h ? '' : 'text-decoration:line-through'}">${esc(L.label(st))}${L.openNotes(l.stu).length && l.d >= t ? ' 📌' : ''}</div>
           <div class="s">${l.h ? hoursTxt(l.h) : hoursTxt(l.sched)}${l.h && l.sched && Math.abs(l.h - l.sched) > 1 / 60 - 1e-6 && hoursTxt(l.h) !== hoursTxt(l.sched) ? ` <span class="muted">(αντί ${hoursTxt(l.sched)})</span>` : ''}${l.mv && l.h ? ` · μεταφορά από ${dShort(l.mv)}` : !l.h && l.mvTo ? '' : !l.sched ? ' · έκτακτο' : ''}${l.h && L.online(l.stu, l.d) ? ' · 💻 διαδικτυακό' : ''}${b > 0.005 ? ` · <b class="neg">χρωστάει ${eur(b)}</b>` : b < -0.005 ? ` · <span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(l.stu); return pp?.n ? ` (${pp.n} μαθ.)` : ''; })()}</span>` : ''}${after != null && Math.abs(b) > 0.005 && after > 0.005 ? ` · μετά ${eur(after)}` : ''}</div></div>
           <div class="right"><div class="amt">${l.h ? eur(l.v) : ''}</div><div class="small">${status}</div></div></div>`;
-      }).join('') || '';
+    };
+    // σήμερα, πρώτα πρώτα· χωρίς μάθημα σήμερα, το επόμενο
+    const tl = [...L.lessons({ from: t, to: t }), ...L.cancelledIn(t, t)].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), nx = tl.some((l) => l.h) ? null : L.lessons({ from: addDays(t, 1), to: addDays(t, 60) })[0];
+    const todayC = `<div class="row" style="margin:2px 2px 6px"><h2 class="grow" style="margin:0">Σήμερα</h2></div><div class="list" style="margin-bottom:12px">${tl.map(lrow).join('')}${nx ? `<div class="item click" data-lesson="${esc(nx.stu)}|${nx.d}"><div class="grow s muted">${tl.length ? '' : 'Κανένα μάθημα · '}επόμενο ${dShort(nx.d)}${nx.time ? ' ' + esc(String(nx.time).split(/[–-]/)[0]) : ''} · ${esc(L.label(L.student(nx.stu)))}</div></div>` : !tl.length ? '<div class="item muted">Κανένα μάθημα</div>' : ''}</div>`;
+    let days = '';
+    for (let d = ws; d <= we; d = addDays(d, 1)) {
+      const ls = wl.filter((l) => l.d === d); const hol = L.holidayOn(d);
+      if (!ls.length && !(hol && d >= ws)) continue;
+      days += `<div class="day ${d === t ? 'today' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
+      days += ls.map(lrow).join('');
     }
     const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
-    return `${syncBadge()}${confirmCard()}
+    return `${syncBadge()}${todayC}${confirmCard()}
     ${messagesCard()}
     ${(() => {
 
