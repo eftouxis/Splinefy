@@ -90,7 +90,7 @@ const home = {
           <div class="row"><span class="grow">Έσοδα χωρίς τον ΦΠΑ</span><b>${eur(z.net)}</b></div>
           <div class="row"><span class="grow">ΦΠΑ αποδείξεων (<span data-vatset style="text-decoration:underline;cursor:pointer">${String(Math.round(O.vatRate() * 1000) / 10).replace('.', ',')}%</span>)</span><b>${eur(z.vat)}</b></div>
           ${z.ninv ? `<div class="row"><span class="grow"><a href="${L(m, 'inv')}">Αγορές με τιμολόγιο</a> · ΦΠΑ ${eur(z.ivat)}</span><b>${eur(z.inv)}</b></div>` : ''}
-          ${z.fee ? `<div class="row"><span class="grow">Αμοιβές συνεργατών (μέσα στα έξοδα)</span><b>${eur(z.fee)}</b></div>` : ''}
+          ${z.fee ? `<div class="row"><span class="grow">Αμοιβές συνεργατών (στα έξοδα όταν τις πληρώσεις)</span><b>${eur(z.fee)}</b></div>` : ''}
           ${z.disc ? `<div class="row"><span class="grow">Εκπτώσεις σε πελάτες συνεργατών</span><b>${eur(z.disc)}</b></div>` : ''}
           <div class="row"><span class="grow"><span data-pfee style="text-decoration:underline;cursor:pointer">Προμήθειες κάρτας / IRIS</span></span><b>${eur(z.byCat.get(O.COMM_CAT) || 0)}</b></div>
           <div class="row"><span class="grow">Μισθός σου</span><b>${eur(z.sal)}</b></div>
@@ -157,7 +157,9 @@ function goalSheet(ui) {
     <div class="small muted" style="margin-bottom:10px">Πάγια γραφείου τον μήνα: ${eur(O.fixed().reduce((s, x) => s + (x.m || 0), 0))} — συνήθως μαξιλάρι = 3–6 μήνες πάγια.</div>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async () => { const open = el.querySelector('[name=open]').value.trim(); await store.put(O.OSP, 'office', { type: 'opref', goal: parseAmount(el.querySelector('[name=goal]').value) || 0, open: parseAmount(open) || 0, asOf: open ? el.querySelector('[name=asOf]').value || today() : null }); close(); };
+    el.querySelector('[data-ok]').onclick = async () => { const open = el.querySelector('[name=open]').value.trim(), goal = parseAmount(el.querySelector('[name=goal]').value) || 0, asOf = open ? el.querySelector('[name=asOf]').value || today() : null;
+      const onlyGoal = goal !== (pr.goal || 0) && (parseAmount(open) || 0) === (pr.open || 0) && asOf === (pr.asOf || null);      // the amount was not counted again
+      await store.put(O.OSP, 'office', { type: 'opref', goal, open: parseAmount(open) || 0, asOf, ...(onlyGoal ? {} : { asAt: asOf === today() ? Date.now() : null }) }); close(); };
   });
 }
 
@@ -212,7 +214,7 @@ const clientsView = {
 };
 const clientView = {
   html([name]) {
-    const ps = O.clientPays(name); const sum = ps.reduce((s, r) => s + (r.a || 0), 0); const due = O.clientDue(name); const cd = O.clientCard(name);
+    name = nowName(name); const ps = O.clientPays(name); const sum = ps.reduce((s, r) => s + (r.a || 0), 0); const due = O.clientDue(name); const cd = O.clientCard(name);
     return `<div class="top">${back()}<h1>${esc(name)}</h1><button class="btn sm" data-card>${cd ? 'Στοιχεία' : '+ Στοιχεία'}</button></div>
     ${(() => { const s = O.clientSource(name); return s ? `<div class="small muted" style="margin:-4px 4px 8px">Σε έμαθε από: <b>${esc(O.srcLabel(s))}</b>${s.who ? ` · ${s.src === 'Σύσταση από πελάτη' ? `<a href="#/office/c/${encodeURIComponent(s.who)}">${esc(s.who)}</a>` : esc(s.who)}` : ''}${s.set ? '' : ' (από τις πληρωμές του)'}</div>` : '<div class="small muted" style="margin:-4px 4px 8px">Από πού σε έμαθε: — (πάτα «Στοιχεία»)</div>'; })()}
     ${cd && (cd.phone || cd.email || cd.note) ? `<div class="card small">${cd.phone ? `📞 <a href="tel:${esc(cd.phone.replace(/[^\d+]/g, ''))}">${esc(cd.phone)}</a>` : ''}${cd.phone && cd.email ? ' · ' : ''}${cd.email ? `✉️ <a href="mailto:${esc(cd.email)}">${esc(cd.email)}</a>` : ''}${cd.note ? `<div class="muted" style="margin-top:4px">${esc(cd.note)}</div>` : ''}</div>` : ''}
@@ -223,10 +225,29 @@ const clientView = {
     <a class="btn green" style="width:100%;margin-bottom:12px" href="#/office/in/new?cl=${encodeURIComponent(name)}">+ Έσοδο από ${esc(name.split(' ')[0])}</a>
     <div class="list">${ps.map(payRow).join('')}</div>`;
   },
-  mount(root, [name], ui) { bindCommon(root, ui); root.querySelector('[data-card]').addEventListener('click', () => clientSheet(ui, O.clientCard(decodeURIComponent(name)), decodeURIComponent(name))); },
+  mount(root, [name0], ui) { const name = nowName(decodeURIComponent(name0)); bindCommon(root, ui); root.querySelector('[data-card]').addEventListener('click', () => clientSheet(ui, O.clientCard(name), name, true)); },
 };
-/** a client's card: name, phone, e-mail, note (renaming the card does not touch past payments) */
-function clientSheet(ui, c, name = '') {
+/** «Ένωση πελατών»: this client's payments and details go to the one picked, and only that one stays */
+function mergeSheet(ui, from) {
+  sheet(`<div class="mid">Ένωση: ${esc(from)}</div><div class="small muted">Διάλεξε τον πελάτη που θα μείνει.</div>
+    <label class="f" style="margin-top:10px"><span>Πελάτης</span><input name="mq" autocomplete="off"></label><div class="list" data-ml></div><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close; const q = el.querySelector('[name=mq]'), box = el.querySelector('[data-ml]'), kf = O.clKey(from);
+    const draw = () => { const w = q.value.trim() || from.split(/\s+/)[0];
+      box.innerHTML = O.clients().filter((c) => O.clKey(c.name) !== kf).map((c) => ({ c, r: rank(c.name, w) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || (a.c.last < b.c.last ? 1 : -1)).slice(0, 6)
+        .map(({ c }) => `<div class="item" data-into="${esc(c.name)}" style="cursor:pointer"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.n ? `${c.n} ${c.n === 1 ? 'πληρωμή' : 'πληρωμές'} · ${dFull(c.last)}` : 'χωρίς πληρωμές'}</div></div></div>`).join('') || '<div class="item muted">Κανένας</div>'; };
+    q.addEventListener('input', draw); draw();
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-into]'); if (!b) return; const to = b.dataset.into; close(); moveClient(ui, from, to, true); });
+  });
+}
+/** rename / merge, then stay on the client's page under the new name */
+const MOVED = new Map();
+async function moveClient(ui, from, to, ask) {
+  if (ask && !(await ui.confirm(`Ένωση: όλα του πελάτη «${esc(from)}» πάνε στον «${esc(to)}». Δεν αναιρείται.`, 'Ένωση'))) return false;
+  await O.renameClient(from, to); MOVED.delete(to); if (from !== to) MOVED.set(from, to); ui.toast(ask ? 'Ενώθηκαν ✓' : 'Αποθηκεύτηκε ✓'); ui.render(); return true;
+}
+const nowName = (n) => { for (let i = 0; i < 20 && MOVED.has(n); i++) n = MOVED.get(n); return n; };
+/** a client's card: name, phone, e-mail, note (a new name goes to all the past payments too) */
+function clientSheet(ui, c, name = '', page = false) {
   sheet(`<div class="mid">${c ? 'Στοιχεία πελάτη' : 'Νέος πελάτης'}</div>
     <label class="f" style="margin-top:10px"><span>Ονοματεπώνυμο</span><input name="name" value="${esc(c?.name || name || '')}"></label>
     <div class="grid2"><label class="f"><span>Κινητό</span><input name="phone" inputmode="tel" value="${esc(c?.phone || '')}"></label><label class="f"><span>E-mail</span><input name="email" inputmode="email" value="${esc(c?.email || '')}"></label></div>
@@ -235,15 +256,21 @@ function clientSheet(ui, c, name = '') {
       <label class="f" data-srcpart style="${cur?.src === 'Συνεργαζόμενος χώρος' ? '' : 'display:none'}"><span>Ποιος χώρος / επιχείρηση σε σύστησε</span>${partPickHtml('srcPart', cur?.part)}</label>
       ${srcWhoHtml(cur?.src, cur?.who)}`; })()}
     <label class="f"><span>Σημείωση</span><input name="note" value="${esc(c?.note || '')}"></label>
-    <button class="btn primary" data-ok>Αποθήκευση</button>${c ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή στοιχείων</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    <button class="btn primary" data-ok>Αποθήκευση</button>${c ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή στοιχείων</button>' : ''}${page ? '<button class="btn" data-merge>Ένωση με άλλον πελάτη</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => { await store.del(c._sp, c.id); close(); });
+    el.querySelector('[data-merge]')?.addEventListener('click', () => { close(); mergeSheet(ui, name); });
     bindSrcWho(el, 'src', 'srcWho', (s) => { el.querySelector('[data-srcpart]').style.display = s === 'Συνεργαζόμενος χώρος' ? '' : 'none'; });
     bindPartPick(el, 'srcPart');
     el.querySelector('[data-ok]').onclick = async () => {
       const v = (k) => el.querySelector(`[name=${k}]`).value.trim() || null; const nm = v('name'); if (!nm) return;
-      await store.put(O.OSP, c?.id || null, { type: 'ocl', name: nm, phone: v('phone'), email: v('email'), note: v('note'), src: v('src'), srcWho: v('src') && v('src') !== 'Συνεργαζόμενος χώρος' ? v('srcWho') : null, srcPart: v('src') === 'Συνεργαζόμενος χώρος' ? await resolvePart(v('srcPart'), v('srcPartN')) : null }); close();
-      if (!c) ui.go(`#/office/c/${encodeURIComponent(nm)}`);
+      const old = page ? name : c?.name, ren = old && nm !== old;
+      const other = O.clKey(nm) !== O.clKey(old || '') && (O.clientCard(nm) || O.clientPays(nm).length);
+      if (!old && O.clientCard(nm)) { close(); ui.toast('Υπάρχει ήδη ✓'); ui.go(`#/office/c/${encodeURIComponent(nm)}`); return; }
+      const card = c || (old ? O.clientCard(old) : null);
+      await store.put(O.OSP, card?.id || null, { type: 'ocl', name: ren && card ? card.name : ren ? old : nm, phone: v('phone'), email: v('email'), note: v('note'), src: v('src'), srcWho: v('src') && v('src') !== 'Συνεργαζόμενος χώρος' ? v('srcWho') : null, srcPart: v('src') === 'Συνεργαζόμενος χώρος' ? await resolvePart(v('srcPart'), v('srcPartN')) : null }); close();
+      if (ren) await moveClient(ui, old, nm, !!other);
+      if (!old) ui.go(`#/office/c/${encodeURIComponent(nm)}`);
     };
   });
 }
@@ -282,6 +309,7 @@ function partnerSheet(ui, p) {
       const name = el.querySelector('[name=name]').value.trim(); if (!name) return;
       const raw = el.querySelector('[name=pct]').value.trim(); let pct = parseAmount(raw.replace('%', ''), true) || 0; if (raw.endsWith('%') || pct > 1) pct /= 100;
       const dsc = (parseAmount(el.querySelector('[name=disc]').value.replace('%', ''), true) || 0) / 100;
+      if (p && pct !== (p.pct || 0)) await O.freezeFees(p.id);
       await store.put(p?._sp || O.OSP, p?.id || null, { type: 'opart', name, pct, disc: dsc || null, active: el.querySelector('[name=active]').checked });
       close(); ui.toast('Αποθηκεύτηκε ✓');
     };
@@ -458,7 +486,7 @@ const cashView = {
     const owed = O.partners().map((p) => ({ p, ...O.partnerStatus(p.id) })).filter((x) => Math.abs(x.owed) > 0.004);
     return `<div class="top">${back('#/office')}<span class="grow"></span></div>
     <div class="card" data-goal style="cursor:pointer"><div class="row"><b class="grow">🏦 Ταμείο γραφείου</b><b class="${bal < 0 ? 'neg' : 'pos'}" style="font-size:20px">${eur(bal)}</b></div>
-      <div class="small muted" style="margin-top:4px">Πόσα χρήματα έχει η επιχείρηση${pr.asOf ? ` σήμερα: όσα είχε ο λογαριασμός στις ${dFull(pr.asOf)} + έσοδα − έξοδα − μισθοί από τότε` : ': όλα τα έσοδα − όλα τα έξοδα − οι μισθοί σου από την αρχή'}. Τα έξοδα που πλήρωσε άλλος για το γραφείο αφαιρούνται όταν του τα επιστρέψεις.</div>
+      <div class="small muted" style="margin-top:4px">Πόσα χρήματα έχει η επιχείρηση${pr.asOf ? ` σήμερα: όσα είχε ο λογαριασμός στις ${dFull(pr.asOf)} + έσοδα − έξοδα − μισθοί από τότε` : ': όλα τα έσοδα − όλα τα έξοδα − οι μισθοί σου από την αρχή'}. Έξοδα που πληρώθηκαν με προσωπικά χρήματα αφαιρούνται μόνο όταν επιστραφούν από το γραφείο.</div>
       ${pr.asOf ? '' : '<div class="small neg" style="margin-top:4px">⚠ Πάτα εδώ και γράψε πόσα έχει πραγματικά ο λογαριασμός του γραφείου σήμερα, για να είναι σωστό.</div>'}
       ${pr.goal ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.max(0, Math.min(100, Math.round((bal / pr.goal) * 100)))}%"></i></div><div class="small muted" style="margin-top:4px">Μαξιλάρι γραφείου: στόχος ${eur(pr.goal)} · ${bal >= pr.goal ? '✓ πέτυχε' : `λείπουν ${eur(pr.goal - bal)}`}</div>` : '<div class="small muted" style="margin-top:4px">Πάτα για στόχο «μαξιλάρι γραφείου»</div>'}</div>
     ${odebts.length || owed.length ? `<div class="card"><b>Τι χρωστάει το γραφείο</b>

@@ -2,9 +2,10 @@
 // the salary she pays herself (an office expense that is her personal income), fixed-cost budget, office cushion.
 // Everything lives in Β's personal space, so only she sees it.
 import { PB, genN, spaceId } from './who.js';
-import { records, state } from './store.js';
+import { records, state, putMany } from './store.js';
 import { recurringMovements, dueList, REC_OK_FROM } from './ledger.js';
-import { today, norm } from './util.js';
+import { today, norm, dayOf } from './util.js';
+import { tsOf } from './hlc.js';
 
 export const OSP = spaceId(PB);
 /** επαναλαμβανόμενα έξοδα γραφείου από αυτή την ημέρα και μετά μετράνε μόνο όταν Β πατήσει ✓ (τα παλιότερα μετρούσαν ήδη μόνα τους) */
@@ -15,6 +16,8 @@ export const hasOffice = () => state.user === PB && !!state.data[OSP];
 export const PAYS = ['Μετρητά', 'POS', 'IRIS', 'Εθνική', 'Revolut', 'IBAN'];
 export const ECATS = ['Πάγια έξοδα', 'Marketing', 'Αμοιβή συνεργασίας', 'Πληρωμή Συνεργάτη', 'Εξοπλισμός γραφείου', 'ΕΦΚΑ / Φόροι', 'Λογιστής', 'Αγορές', 'Άλλο'];
 /** expense categories (can be changed in the expense form → «✎ Κατηγορίες») */
+/** κατηγορίες πληρωμής συνεργάτη: η φόρμα ρωτάει ποιον (αλλιώς η οφειλή δεν σβήνει) */
+export const isPartCat = (c) => /συνεργ/.test(norm(c || ''));
 export const ecats = () => (Array.isArray(pref().ecats) && pref().ecats.length ? pref().ecats : ECATS);
 /** where a client heard about the office */
 export const SRCS = ['Συνεργαζόμενος χώρος', 'Instagram', 'Facebook', 'TikTok', 'Google / αναζήτηση', 'Ιστοσελίδα', 'Σύσταση από πελάτη', 'Φίλοι / γνωστοί', 'Γιατρός / φαρμακείο', 'Ομιλία / εκδήλωση', 'Άλλο'];
@@ -83,7 +86,7 @@ export function svcGroup(s) {
 const ym = (d) => d.slice(0, 7);
 /** expenses marked «🏢 για το γραφείο» in the household money (tx + recurring), as office expenses */
 function viaSharedList() {
-  const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== PB ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== PB ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, pm: r.pm || null, _sp: r._sp, ext: true });
+  const m = (r, rec) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, pay: r.payer !== PB ? `πλήρωσε ${r.payer}` : null, payer: r.payer, ooff: r.ooff && r.payer !== PB ? 1 : null, inv: r.inv || null, ivat: r.ivat ?? null, rec, pm: r.pm || null, _sp: r._sp, _t: r._t, ext: true });
   return records('tx').filter((r) => r.ofc && r.kind === 'Έξοδο').map((r) => m(r, undefined))
     .concat(recurringMovements('2100-01-01', false).filter((r) => r.ofc && !r.skipped && !r.pend && r.kind === 'Έξοδο').map((r) => m(r, r.rec)));
 }
@@ -96,6 +99,15 @@ export function officeDebts(t = today()) {
   for (const r of records('orep')) if (r.d <= t) add(r.to, 'paid', r.a || 0).reps.push(r);
   return [...m.values()].map((x) => ({ ...x, owed: Math.round((x.spent - x.paid) * 100) / 100 }));
 }
+/** card / IRIS commissions of some payments, per month and method */
+function commissions(inc) {
+  const hist = feeHistory(pref()), comm = new Map();
+  for (const r of inc) {
+    const f = ratesAt(hist, r.d)[r.pay]; if (!f || (!f.p && !f.f) || !r.a) continue; const k = `${ym(r.d)}|${r.pay}`;
+    const x = comm.get(k) || { m: ym(r.d), pay: r.pay, a: 0, base: 0, n: 0 }; x.a += r.a * (f.p || 0) + (f.f || 0); x.base += r.a; x.n++; comm.set(k, x);
+  }
+  return [...comm.values()];
+}
 let C = { v: -1 };
 function build() {
   const v0 = `${state.version}|${today()}`; if (C.v === v0) return C;
@@ -104,24 +116,23 @@ function build() {
   const pById = new Map(parts.map((p) => [p.id, p]));
   const inc = records('oin', sp).map((r) => ({ ...r, fee: r.fee != null ? r.fee : (r.part && pById.get(r.part) ? (r.a || 0) * (pById.get(r.part).pct || 0) : 0) }));
   const t = today();
-  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && !r.pend).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, pm: r.pm || null, _sp: r._sp, part: null, asrc: r.asrc || null }));
+  // what the form wrote on the recurring item itself (invoice, VAT, partner, payment method, note) goes to each of its times
+  const defs = new Map(records('rec', sp).map((r) => [r.id, r]));
+  const recEx = recurringMovements('2100-01-01', true).filter((r) => !r.skipped && !r.pend).map((r) => { const f = defs.get(r.rec) || {};
+    return { id: r.id, type: 'oex', d: r.d, desc: r.desc, cat: r.cat, a: r.a, rec: r.rec, pm: r.pm || null, _sp: r._sp, _t: r._t, part: f.part || null, asrc: r.asrc || null, pay: f.how || null, note: r.note || f.note || null,
+      inv: f.inv || null, ivat: f.inv && f.ivat != null ? (f.a && r.a !== f.a ? Math.round((f.ivat * r.a * 100) / f.a) / 100 : f.ivat) : null }; });
   const salary = recurringMovements('2100-01-01', false).filter((r) => r.salary && !r.skipped && r._sp === OSP).map((r) => ({ id: r.id, type: 'oex', d: r.d, desc: `Μισθός ${genN(PB)}`, cat: SALARY_CAT, a: r.a, rec: r.rec, _sp: r._sp, sal: true }));
   // expenses marked «🏢 για το γραφείο» in the shared/personal money (e.g. a phone bill paid by Α for Β)
   const viaShared = viaSharedList();
   // card / IRIS commissions: one computed expense per month and method, from the rates in the office settings
-  const hist = feeHistory(records('opref', sp).find((r) => r.id === 'office')); const comm = new Map();
-  for (const r of inc) {
-    const f = ratesAt(hist, r.d)[r.pay]; if (!f || (!f.p && !f.f) || !r.a) continue; const k = `${ym(r.d)}|${r.pay}`;
-    const x = comm.get(k) || { m: ym(r.d), pay: r.pay, a: 0, base: 0, n: 0 }; x.a += r.a * (f.p || 0) + (f.f || 0); x.base += r.a; x.n++; comm.set(k, x);
-  }
-  const commEx = [...comm.values()].map((x) => { const end = `${x.m}-${String(new Date(Number(x.m.slice(0, 4)), Number(x.m.slice(5)), 0).getDate()).padStart(2, '0')}`;
+  const commEx = commissions(inc).map((x) => { const end = `${x.m}-${String(new Date(Number(x.m.slice(0, 4)), Number(x.m.slice(5)), 0).getDate()).padStart(2, '0')}`;
     return { id: `comm-${x.m}-${x.pay}`, type: 'oex', d: end < t ? end : t, desc: `Προμήθεια ${x.pay} (${x.n} πληρωμές, ${Math.round(x.base)} €)`, cat: COMM_CAT, a: Math.round(x.a * 100) / 100, pay: x.pay, comm: true, _sp: OSP }; });
   const exp = records('oex', sp).concat(recEx, salary, viaShared, commEx);
   inc.sort((a, b) => (a.d < b.d ? 1 : -1)); exp.sort((a, b) => (a.d < b.d ? 1 : -1));
   // έτοιμα μία φορά ανά αλλαγή: ως σήμερα, και πληρωμές / καρτέλα ανά πελάτη (αλλιώς κάθε πελάτης ξαναδιάβαζε όλες τις πληρωμές)
   const byCl = new Map(), cards = new Map();
-  for (const r of inc) { const k = norm(r.cl || '').trim(); (byCl.get(k) || byCl.set(k, []).get(k)).push(r); }
-  records('ocl', sp).forEach((c, i) => { const k = norm(c.name).trim(); if (!cards.has(k)) cards.set(k, { c, i }); });
+  for (const r of inc) { const k = clKey(r.cl || ''); (byCl.get(k) || byCl.set(k, []).get(k)).push(r); }
+  for (const c of records('ocl', sp)) { const k = clKey(c.name); if (!cards.has(k)) cards.set(k, c); }
   C = { v: v0, parts, pById, inc, exp, incT: inc.filter((r) => r.d <= t), expT: exp.filter((r) => r.d <= t), byCl, cards, t };
   return C;
 }
@@ -156,14 +167,35 @@ export function totals(from, to) {
   }
   return { inc, rcpt, exp, sal, fee, n, net, vat, disc, inv, ivat, ninv, res: inc - exp - sal, bySvc, byCat, byPay };
 }
-/** money of the office now: opening + all income − all expenses − salaries */
+/** money of the office now: what it had on a day + what came in − what went out since then.
+ *  On that same day, only what was written after the amount was counted (asAt). Office expenses paid with someone's personal money
+ *  never left the office account: they leave it when the office pays them back (orep). */
 export function balance() {
-  const p = pref(); const from = p.asOf ? addDaysS(p.asOf, 1) : '2000-01-01';
-  // cash: expenses that someone else paid «for the office» leave the account only when the office pays them back
-  const owed = officeDebts().reduce((s, x) => s + x.items.filter((r) => r.d >= from).reduce((a, r) => a + (r.a || 0), 0) - x.reps.filter((r) => r.d >= from).reduce((a, r) => a + (r.a || 0), 0), 0);
-  return (p.open || 0) + totals(from, today()).res + owed;
+  const p = pref(), t = today(), st = (k) => p._t?.[k] || '';
+  // compared by the change stamps, which stay in order also between devices with different clocks
+  let at = p.asAt ? st('asAt') : st('open') > st('asOf') ? st('open') : st('asOf');
+  if (!p.asOf || !at || dayOf(p.asAt || tsOf(at)) !== p.asOf) at = '~';
+  const on = (r) => r.d <= t && (!p.asOf || r.d > p.asOf || (r.d === p.asOf && (r._t?.type || '') > at));
+  const sum = (l) => l.reduce((s, r) => s + (r.a || 0), 0);
+  const inc = incomes().filter(on);
+  return (p.open || 0) + sum(inc) - sum(commissions(inc).map((x) => ({ a: Math.round(x.a * 100) / 100 })))
+    - sum(expenses().filter((r) => !r.ext && !r.comm && on(r))) - sum(records('orep').filter(on));
 }
-const addDaysS = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+/** before a partner's fee changes: old payments without a written fee keep the fee they had until now */
+export async function freezeFees(id) {
+  const pct = partner(id)?.pct || 0;
+  const l = records('oin', [OSP]).filter((r) => r.part === id && r.fee == null);
+  if (l.length) await putMany(OSP, l.map((r) => ({ id: r.id, set: { fee: Math.round((r.a || 0) * pct * 100) / 100 } })));
+}
+/** the money of a payment (typed = the price before the discount). An old payment keeps its amount, fee and VAT rate unless the amount, the partner or the discount changed */
+export function payCalc({ typed, part, dsc, svc, rcpt, was }) {
+  const pp = partner(part), old = was && (was.part || '') === (part || '') ? was : null, r2 = (x) => Math.round(x * 100) / 100;
+  const vr = rcpt ? (was?.rcpt ? was.vr ?? null : vatRate()) : null, oDsc = !!(old?.list && old.disc);
+  if (old && typed === (oDsc ? old.list : old.a) && (dsc ?? oDsc) === oDsc) return { a: old.a, list: old.list ?? null, disc: old.disc ?? null, fee: old.fee ?? null, vr };
+  const a = dsc && pp?.disc ? discPrice(typed, pp.disc, svc) : typed;
+  const pct = old && old.fee != null && old.a ? (Math.abs(old.fee / old.a - (pp?.pct || 0)) < 0.001 ? pp?.pct || 0 : old.fee / old.a) : pp?.pct || 0;
+  return { a, list: a < typed ? typed : null, disc: a < typed ? r2(typed - a) : null, fee: pp ? r2(a * pct) : null, vr };
+}
 /** what is owed to each partner: fees from their clients − what was paid to them */
 export function partnerStatus(id) {
   const fees = incomes().filter((r) => r.part === id).reduce((s, r) => s + (r.fee || 0), 0);
@@ -182,32 +214,54 @@ export function partnerClients(id) {
 }
 /** a new place that recommended a client: no fee, the usual client discount (15%) */
 export const NEW_PART_DISC = 0.15;
+/** one client = the same words in any order («Όνομα Επώνυμο» = «Επώνυμο Όνομα») */
+const CK = new Map();
+export const clKey = (name) => { let k = CK.get(name); if (k === undefined) { if (CK.size > 20000) CK.clear(); CK.set(name, (k = norm(name).trim().split(/\s+/).sort().join(' '))); } return k; };
 /** clients: name → {name, n, sum, first, last, svc} */
 export function clients() {
   const m = new Map();
   for (const r of incomes(true)) {
-    if (!r.cl) continue; const k = norm(r.cl).trim();
+    if (!r.cl) continue; const k = clKey(r.cl);
     const x = m.get(k) || { name: r.cl.trim(), n: 0, sum: 0, first: r.d, last: r.d, lastSvc: '', lastA: 0 };
     x.n++; x.sum += r.a || 0; if (r.d < x.first) x.first = r.d; if (r.d >= x.last) { x.last = r.d; x.name = r.cl.trim(); x.lastSvc = r.svc || ''; x.lastA = r.a || 0; }
     m.set(k, x);
   }
   // the client list (cards with phone / e-mail, also people who never paid through the app yet)
   for (const c of records('ocl', [OSP])) {
-    const k = norm(c.name).trim(); const rev = k.split(/\s+/).reverse().join(' ');
-    const x = m.get(k) || m.get(rev);
+    const k = clKey(c.name); const x = m.get(k);
     if (x) x.card = c; else m.set(k, { name: c.name.trim(), n: 0, sum: 0, first: '', last: '', lastSvc: '', lastA: 0, card: c });
   }
   return [...m.values()];
 }
 /** a client's card by name (also with first/last name the other way round) */
-export function clientCard(name) { const k = norm(name).trim(), rev = k.split(/\s+/).reverse().join(' '); const M = build().cards, a = M.get(k), b = M.get(rev); return (a && b ? (a.i <= b.i ? a : b) : a || b)?.c || null; }
-export const clientPays = (name) => { const k = norm(name).trim(); return (build().byCl.get(k) || []).slice(); };
+export const clientCard = (name) => build().cards.get(clKey(name)) || null;
+export const clientPays = (name) => (build().byCl.get(clKey(name)) || []).slice();
+/** rename a client everywhere (payments, card, special prices, «ποιος πελάτης» of others). When the new name is another client, the two become one */
+export async function renameClient(from, to) {
+  to = to.trim(); const kf = clKey(from), c = clientCard(from), o = clKey(to) === kf ? null : clientCard(to); const ch = [];
+  for (const r of clientPays(from)) if (r.cl !== to) ch.push({ id: r.id, set: { cl: to } });
+  for (const x of records('ocl', [OSP])) if (x.src === 'Σύσταση από πελάτη' && x.srcWho && clKey(x.srcWho) === kf) ch.push({ id: x.id, set: { srcWho: to } });
+  if (c && !o) ch.push({ id: c.id, set: { name: to } });
+  if (c && o) {
+    const set = {}; for (const f of ['phone', 'email']) if (!o[f] && c[f]) set[f] = c[f];
+    if (!o.src && c.src) Object.assign(set, { src: c.src, srcWho: c.srcWho ?? null, srcPart: c.srcPart ?? null });
+    const more = [c.phone && o.phone && c.phone !== o.phone ? c.phone : '', c.email && o.email && c.email !== o.email ? c.email : '', c.note && c.note !== o.note ? c.note : ''].filter(Boolean);
+    if (more.length) set.note = [o.note, ...more].filter(Boolean).join(' · ');
+    if (Object.keys(set).length) ch.push({ id: o.id, set });
+    ch.push({ id: c.id, del: true });
+  }
+  const cp = { ...(pref().cprices || {}) }; let n = 0;
+  for (const [k, v] of Object.entries(cp)) { const i = k.lastIndexOf('|'); if (clKey(k.slice(0, i)) !== kf) continue; delete cp[k]; const nk = `${norm(to).trim()}${k.slice(i)}`; if (cp[nk] == null) cp[nk] = v; n++; }
+  if (n) ch.push({ id: 'office', set: { type: 'opref', cprices: cp } });
+  if (ch.length) await putMany(OSP, ch, { quiet: true });
+}
 /** τιμοκατάλογος: οι υπηρεσίες με την τιμή τους (Β τις ορίζει στο «💶 Τιμές») */
 export const priceList = () => (Array.isArray(pref().prices) ? pref().prices : []);
 const cpKey = (cl, svc) => `${norm(cl || '').trim()}|${svcGroup(svc || '')}`;
+const cpFind = (m, cl, svc) => { const k = cpKey(cl, svc); if (m[k] != null) return k; const g = k.slice(k.lastIndexOf('|')), c = clKey(cl || ''); return Object.keys(m).find((x) => x.endsWith(g) && clKey(x.slice(0, x.lastIndexOf('|'))) === c) || k; };
 /** ειδική τιμή ενός πελάτη για μια υπηρεσία (αν έχει οριστεί) */
-export const clientPrice = (cl, svc) => (pref().cprices || {})[cpKey(cl, svc)] ?? null;
-export const cpUpdate = (cl, svc, price) => { const m = { ...(pref().cprices || {}) }; const k = cpKey(cl, svc); if (price == null) delete m[k]; else m[k] = price; return { cprices: m }; };
+export const clientPrice = (cl, svc) => { const m = pref().cprices || {}; return m[cpFind(m, cl, svc)] ?? null; };
+export const cpUpdate = (cl, svc, price) => { const m = { ...(pref().cprices || {}) }; const k = cpFind(m, cl, svc); if (price == null) delete m[k]; else m[k] = price; return { cprices: m }; };
 /** η τιμή που προτείνεται: του πελάτη → του τιμοκαταλόγου → η συνηθισμένη από το ιστορικό */
 export function priceFor(cl, svc) {
   if (!svc) return null;
@@ -250,7 +304,7 @@ export function clientDue(name) { const l = clientPays(name)[0]; return l && l.d
 export const pendingReceipts = () => incomes(true).filter((r) => r.rcpt && r.rpend).sort((a, b) => (a.d < b.d ? -1 : 1));
 export function clientsWithDue() {
   const m = new Map();
-  for (const r of incomes(true)) { if (!r.cl) continue; const k = norm(r.cl).trim(); if (!m.has(k)) m.set(k, r); }   // newest first
+  for (const r of incomes(true)) { if (!r.cl) continue; const k = clKey(r.cl); if (!m.has(k)) m.set(k, r); }   // newest first
   return [...m.values()].filter((r) => r.due && Math.abs(r.due) > 0.004).map((r) => ({ name: r.cl.trim(), due: r.due, d: r.d }));
 }
 /** movements for a period ('YYYY-MM' or 'YYYY') and a filter: in, ex, rcpt, sal, svc:<group>, cat:<cat>, pay:<method>, part:<id> */

@@ -9,9 +9,19 @@ import * as FQ from '../freq.js';
 const st = { in: null, ex: null };
 const chips = (name, list, val) => `<div class="chips" data-ch="${name}">${list.map(([v, l]) => `<button type="button" class="chip ${String(v) === String(val ?? '') ? 'on' : ''}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
 const cm = (x) => (x == null || x === '' ? '' : String(x).replace('.', ','));
+/** new payment from a client's page: service, price, partner and payment method as the last time (a first visit or a settlement is not repeated) */
+function fromLast(cl) {
+  const f = { cl, svc: '', a: '', pay: 'Μετρητά', part: '' }; const l = cl && O.clientPays(cl)[0]; const src = cl ? O.clientSource(cl) : null;
+  const act = (id) => (id && O.partner(id) && O.partner(id).active !== false ? id : '');
+  f.part = act(l?.part) || act(src?.part); if (!l) return f;
+  if (O.PAYS.includes(l.pay)) f.pay = l.pay;
+  if (!l.svc || /^(Πρώτη συνεδρία|Πακέτο \(προκαταβολή)/.test(O.svcGroup(l.svc))) return f;
+  f.svc = l.svc; const p = O.priceFor(cl, l.svc)?.price ?? (l.list || l.a); if (p) { f.a = cm(p); f.aAuto = 1; }
+  return f;
+}
 function blank(k) {
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  if (k === 'in') return { id: null, d: today(), cl: q.get('cl') || '', svc: '', a: '', pay: 'Μετρητά', rcpt: false, part: '', note: '' };
+  if (k === 'in') return { id: null, d: today(), ...fromLast(q.get('cl') || ''), rcpt: false, note: '' };
   return { id: null, d: today(), desc: '', cat: q.get('part') ? 'Αμοιβή συνεργασίας' : '', a: q.get('a') || '', pay: '', part: q.get('part') || '', note: '', rep: false, repf: 'm1' };
 }
 /** the options of «Από πού σε έμαθε» (the partner choice also covers any business that recommended her) */
@@ -81,7 +91,7 @@ export function entryView(k) {
       let f = st[k];
       if (!f || (id === 'new' ? f.id : f.id !== id) || location.hash.includes('?')) {
         if (id === 'new') f = blank(k);
-        else { const r = store.state.data[O.OSP]?.recs.get(id); if (!r) return '<div class="top"><h1>Δεν βρέθηκε</h1></div>'; f = { ...blank(k), ...r, _r0: !!r.rcpt, a: cm(r.list && r.disc ? r.list : r.a), dsc: !!(r.list && r.disc), id, dueK: r.due > 0 ? 'owes' : r.due < 0 ? 'iowe' : '', dueA: r.due ? cm(Math.abs(r.due)) : '' }; }
+        else { const r = store.state.data[O.OSP]?.recs.get(id); if (!r) return '<div class="top"><h1>Δεν βρέθηκε</h1></div>'; f = { ...blank(k), ...r, was: { a: r.a, list: r.list, disc: r.disc, fee: r.fee, part: r.part, rcpt: r.rcpt, vr: r.vr }, _r0: !!r.rcpt, a: cm(r.list && r.disc ? r.list : r.a), dsc: !!(r.list && r.disc), id, dueK: r.due > 0 ? 'owes' : r.due < 0 ? 'iowe' : '', dueA: r.due ? cm(Math.abs(r.due)) : '' }; }
         st[k] = f; if (location.hash.includes('?')) history.replaceState(null, '', `#/office/${k}/${id}`);
       }
       const parts = O.partners().filter((p) => p.active !== false || p.id === f.part);
@@ -128,7 +138,7 @@ export function entryView(k) {
         <label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off"><span class="ac-list" data-ac hidden></span></span></label>
         <label class="f"><span class="row"><span class="grow">Κατηγορία</span><button type="button" class="btn sm ghost" data-ecats style="padding:2px 8px">✎ Κατηγορίες</button></span>${chips('cat', [...new Set([...O.ecats(), ...(f.cat ? [f.cat] : [])])].map((c) => [c, c]), f.cat)}</label>
         ${/marketing|διαφήμ|προώθ/i.test(f.cat || '') || f.asrc ? `<label class="f"><span>Διαφήμιση για <span class="small muted">(για να βγαίνει πόσο κόστισε κάθε νέος πελάτης)</span></span>${chips('asrc', [['', 'Γενικά'], ...O.SRCS.filter((x) => x !== 'Συνεργαζόμενος χώρος' && x !== 'Σύσταση από πελάτη' && x !== 'Φίλοι / γνωστοί').map((x) => [x, x])], f.asrc || '')}</label>` : ''}
-        ${f.cat === 'Αμοιβή συνεργασίας' ? `<label class="f"><span>Σε ποιον συνεργάτη</span>${chips('part', parts.map((p) => [p.id, p.name]), f.part)}</label>` : ''}
+        ${O.isPartCat(f.cat) && parts.length ? `<label class="f"><span>Σε ποιον συνεργάτη</span>${chips('part', parts.map((p) => [p.id, p.name]), f.part)}</label>` : ''}
         <label class="row small" style="margin:0 2px 10px"><input type="checkbox" name="inv" style="width:auto" ${f.inv ? 'checked' : ''}> 📑 Με τιμολόγιο (στο ΑΦΜ του γραφείου)</label>
         ${f.inv ? `<label class="f" style="margin-top:-4px"><span>Ο ΦΠΑ που γράφει το τιμολόγιο, σε €</span><input name="ivat" inputmode="decimal" value="${esc(f.ivat ?? '')}"></label>
           <div class="small muted" style="margin:-6px 2px 10px">Αν το αφήσεις κενό, μετράει ΦΠΑ ${Math.round(O.vatRate() * 100)}% μέσα στο ποσό${parseAmount(f.a) ? ` (= ${cm(Math.round(((parseAmount(f.a) || 0) - (parseAmount(f.a) || 0) / (1 + O.vatRate())) * 100) / 100)} € για ${cm(parseAmount(f.a))} €)` : ''}. Γράψε ποσό μόνο αν το τιμολόγιο έχει άλλο ΦΠΑ (π.χ. 6% ή 13%).</div>` : ''}
@@ -159,12 +169,13 @@ export function entryView(k) {
       const fee = root.querySelector('[data-fee]');
       // the amount typed is the normal price; with the partner discount ticked the client pays less (that is what is saved)
       const pD = O.partner(f.part)?.disc || 0, dC = root.querySelector('[name=dsc]');
-      const fin = () => { const a = parseAmount(aI.value) || 0; return dC && dC.checked ? O.discPrice(a, pD, root.querySelector('[name=svc]')?.value || f.svc) : a; };
-      const upFee = () => { if (!fee) return; const pp = O.partner(f.part); const a = fin(); fee.textContent = pp && pp.pct ? `Αμοιβή ${pp.name}: ${eur(a * (pp.pct || 0))} (θα τη χρωστάς)` : ''; };
+      const calc = () => O.payCalc({ typed: parseAmount(aI.value) || 0, part: f.part, dsc: dC ? dC.checked : undefined, svc: root.querySelector('[name=svc]')?.value || f.svc, rcpt: !!root.querySelector('[name=rcpt]')?.checked, was: f.was });
+      const fin = () => calc().a;
+      const upFee = () => { if (!fee) return; const pp = O.partner(f.part); const c = calc(), v = c.fee ?? c.a * (pp?.pct || 0); fee.textContent = pp && v ? `Αμοιβή ${pp.name}: ${eur(v)} (θα τη χρωστάς)` : ''; };
       upFee(); aI.addEventListener('input', upFee);
       // VAT breakdown for the receipt
       const vatBox = root.querySelector('[data-vat]'), rc = root.querySelector('[name=rcpt]');
-      const upVat = () => { if (!vatBox) return; const a = fin(); const r = O.vatRate(); const pc = Math.round(r * 1000) / 10;
+      const upVat = () => { if (!vatBox) return; const a = fin(); const r = calc().vr ?? O.vatRate(); const pc = Math.round(r * 1000) / 10;
         if (!a) { vatBox.innerHTML = rc.checked ? `Με απόδειξη: το ποσό περιλαμβάνει ΦΠΑ ${String(pc).replace('.', ',')}%` : 'Χωρίς απόδειξη: όλο το ποσό είναι καθαρό'; return; }
         const sp = O.split(a, rc.checked, r);
         vatBox.innerHTML = rc.checked ? `🧾 Χωρίς ΦΠΑ <b>${eur(sp.net)}</b> · ΦΠΑ ${String(pc).replace('.', ',')}% <b>${eur(sp.vat)}</b> · Σύνολο <b>${eur(a)}</b>` : `Χωρίς απόδειξη: καθαρό <b>${eur(a)}</b>`; };
@@ -204,18 +215,18 @@ export function entryView(k) {
         let rec;
         if (k === 'in') {
           if (!f.cl.trim()) { ui.toast('Γράψε πελάτη'); return; }
-          const pp = O.partner(f.part); const list = a, dOn = !!(pp?.disc && f.dsc !== false); a = dOn ? O.discPrice(list, pp.disc, f.svc) : list;
+          const pp = O.partner(f.part); const m = O.payCalc({ typed: a, part: f.part, dsc: pp?.disc ? f.dsc !== false : undefined, svc: f.svc, rcpt: !!f.rcpt, was: f.was }); a = m.a;
           const dv = parseAmount(f.dueA) || 0; const due = f.dueK === 'owes' ? dv : f.dueK === 'iowe' ? -dv : 0;
           if (f.dueK && !dv) { ui.toast('Γράψε πόσα χρωστάει / χρωστάς'); return; }
-          rec = { type: TYPE, d: f.d || today(), cl: f.cl.trim(), svc: f.svc.trim() || null, a, pay: f.pay || null, rcpt: !!f.rcpt, part: f.part || null, fee: pp && pp.pct ? Math.round(a * (pp.pct || 0) * 100) / 100 : null, due: due || null,
-            ...(dOn && list > a ? { list, disc: Math.round((list - a) * 100) / 100 } : { list: null, disc: null }), rpend: f.rcpt ? (f.id && f._r0 ? f.rpend || null : 1) : null, vr: f.rcpt ? O.vatRate() : null, note: f.note?.trim() || null };
+          rec = { type: TYPE, d: f.d || today(), cl: f.cl.trim(), svc: f.svc.trim() || null, a, pay: f.pay || null, rcpt: !!f.rcpt, part: f.part || null, fee: m.fee, due: due || null,
+            list: m.list, disc: m.disc, rpend: f.rcpt ? (f.id && f._r0 ? f.rpend || null : 1) : null, vr: m.vr, note: f.note?.trim() || null };
         } else {
           if (!f.cat) { ui.toast('Διάλεξε κατηγορία'); return; }
-          if (f.cat === 'Αμοιβή συνεργασίας' && !f.part) { ui.toast('Διάλεξε συνεργάτη'); return; }
-          rec = { type: TYPE, d: f.d || today(), desc: f.desc.trim() || f.cat, cat: f.cat, a, pay: f.pay?.trim() || null, part: f.cat === 'Αμοιβή συνεργασίας' ? f.part : null, note: f.note?.trim() || null, asrc: f.asrc || null, inv: f.inv ? 1 : null, ivat: f.inv ? parseAmount(String(f.ivat ?? '')) : null };
+          if (O.isPartCat(f.cat) && !f.part && !f.id && O.partners().some((p) => p.active !== false)) { ui.toast('Διάλεξε συνεργάτη'); return; }
+          rec = { type: TYPE, d: f.d || today(), desc: f.desc.trim() || f.cat, cat: f.cat, a, pay: f.pay?.trim() || null, part: O.isPartCat(f.cat) ? f.part || null : null, note: f.note?.trim() || null, asrc: f.asrc || null, inv: f.inv ? 1 : null, ivat: f.inv ? parseAmount(String(f.ivat ?? '')) : null };
           if (!f.id && f.rep) {
             const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 };
-            await store.put(O.OSP, null, { type: 'rec', biz: 1, name: rec.desc, a, cat: rec.cat, kind: 'Έξοδο', payer: PB, for: PB, asrc: rec.asrc, unit: fr.unit, every: fr.every, start: rec.d, pay: f.rpay === 'auto' ? 'auto' : 'manual' });
+            await store.put(O.OSP, null, { type: 'rec', biz: 1, name: rec.desc, a, cat: rec.cat, kind: 'Έξοδο', payer: PB, for: PB, asrc: rec.asrc, inv: rec.inv, ivat: rec.ivat, part: rec.part, how: rec.pay, note: rec.note, unit: fr.unit, every: fr.every, start: rec.d, pay: f.rpay === 'auto' ? 'auto' : 'manual' });
             st[k] = null; ui.toast('Μπήκε στα επαναλαμβανόμενα του γραφείου ✓'); ui.go('#/office'); return;
           }
         }

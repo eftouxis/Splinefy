@@ -4,6 +4,7 @@ import { esc, eur, today, addDays, addMonths, dFull, dShort, parseAmount, nth, d
 import * as store from '../store.js';
 import { categories, recurringMovements, billType, isManual } from '../ledger.js';
 import { norm } from '../util.js';
+import { ecats } from '../office.js';
 import { ICON } from './common.js';
 import * as FQ from './freq.js';
 import { readOth, rowsOth, forHtml, forPick, bindOth } from './othui.js';
@@ -119,7 +120,7 @@ const formView = {
     <div class="card" style="margin-top:${cur ? 0 : 10}px">
       <label class="f"><span>Όνομα</span><input name="name" value="${esc(f.name)}"></label>
       <div class="grid2"><label class="f"><span>Ποσό</span><input name="a" inputmode="decimal" value="${esc(f.a)}"></label>
-      <label class="f"><span>Κατηγορία</span><select name="cat">${categories(f.kind).map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
+      <label class="f"><span>Κατηγορία</span><select name="cat">${[...new Set([...(cur?.biz ? ecats() : categories(f.kind)), ...(f.cat ? [f.cat] : [])])].map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
       ${(() => { const mon = cur && (FQ.toRec({ fq: f.fq, cn: f.cn ?? f.fqn, cu: f.cu ?? f.fqu }) || {}).unit === 'm'; const nx = cur ? nextDate(cur) : null;
         if (!mon || !nx) return `<label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>`;
         const dom = Number(f.dom || dayOfRec(cur));
@@ -134,6 +135,8 @@ const formView = {
         : `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || PA], ['Κοινό', AB], [KID, KID]], f.for || '', 'fit')}</label>`}
       ${f.kind === 'Έξοδο' ? `<label class="f"><span>Πληρωμή</span>${seg('pay', [['auto', '🔁 Αυτόματα'], ['manual', '🧾 Πληρώνω εγώ']], f.pay || (f.biz ? 'manual' : 'auto'), 'fit')}</label>
         <div class="small muted" style="margin:-6px 2px 10px">${(f.pay || (f.biz ? 'manual' : 'auto')) === 'manual' ? 'Περιμένει ✓ στην αρχική και μετράει την ημέρα που πλήρωσες.' : 'Χρεώνεται μόνο του και μετράει την ημέρα του.'}</div>` : ''}
+      ${cur?.biz ? `<label class="row small" style="margin:-4px 2px 10px"><input type="checkbox" name="inv" style="width:auto" ${f.inv ? 'checked' : ''}> 📑 Με τιμολόγιο (στο ΑΦΜ του γραφείου)</label>
+        ${f.inv ? `<label class="f"><span>ΦΠΑ τιμολογίου (€)</span><input name="ivat" inputmode="decimal" value="${esc(String(f.ivat ?? '').replace('.', ','))}"></label>` : ''}` : ''}
       ${f.kind === 'Έξοδο' && f.for === PB && !f.withOth ? `<label class="row small" style="margin:-4px 2px 10px"><input type="checkbox" name="ofc" style="width:auto" ${f.ofc && f.ofc !== 'false' ? 'checked' : ''}> 🏢 Έξοδο του γραφείου ${tou(PB)}</label>
         ${f.payer && f.payer !== PB && f.payer !== 'Και οι 2' ? `<label class="row small" style="margin:-6px 2px 10px 26px"><input type="checkbox" name="ooff" style="width:auto" ${f.ooff && f.ooff !== 'false' ? 'checked' : ''}> …και το χρωστάει το γραφείο (όχι ${oN(PB)})</label>` : ''}` : ''}
       ${f.kind === 'Έσοδο' ? `<label class="f"><span>Φόρος στην εκκαθάριση (%)</span><input name="taxS" inputmode="decimal" value="${esc(f.taxS ?? (f.tax ? String(Math.round(f.tax * 10000) / 100).replace('.', ',') : ''))}"></label>
@@ -160,6 +163,7 @@ const formView = {
       if (sg.dataset.seg === 'kind') { f.cat = categories(v)[0] || ''; f.for = v === 'Έσοδο' ? '' : 'Κοινό'; }
       ui.render();
     }));
+    root.querySelector('[name=inv]')?.addEventListener('change', () => { read(); ui.render(); });
     root.querySelector('[name=dom]')?.addEventListener('change', () => { read(); ui.render(); });
     root.querySelector('[name=endN]')?.addEventListener('change', () => { read(); ui.render(); });
     root.querySelector('[data-freq]')?.addEventListener('change', () => { read(); f.cn = f.fqn; f.cu = f.fqu; ui.render(); });
@@ -175,6 +179,7 @@ const formView = {
       const fr = FQ.toRec({ fq: f.fq, cn: f.fqn, cu: f.fqu }); if (!fr) { ui.toast('Γράψε κάθε πόσο'); return; }
       const { unit, every } = fr;
       const rec = { type: 'rec', name: f.name.trim(), a, cat: f.cat, kind: f.kind, payer: f.payer, for: f.kind === 'Έσοδο' ? f.for || '' : f.for, unit, every, start: f.start || cur?.start || null, end: f.end || null, oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null, biz: cur?.biz || null, salary: cur?.salary || null, ofc: f.kind === 'Έξοδο' && f.for === PB && f.ofc && f.ofc !== 'false' ? 1 : null };
+      if (cur?.biz) Object.assign(rec, { inv: f.inv ? 1 : null, ivat: f.inv ? parseAmount(String(f.ivat ?? '')) : null, part: cur.part || null, how: cur.how || null, note: cur.note || null, asrc: cur.asrc || null });
       { const n = parseInt(f.endN, 10);
         if (f.endMode === 'n') { if (!(n > 0)) { ui.toast('Γράψε πόσες φορές'); return; } rec.end = endOf(cur, { ...f, fq: f.fq, cn: f.fqn, cu: f.fqu, start: rec.start }, n); rec.endN = n; }
         else { rec.endN = null; if (f.endMode !== 'd') rec.end = null; } }
@@ -191,7 +196,7 @@ const formView = {
       const personal = personalSpace();
       const target = personal && f.payer === store.state.user && (rec.for === store.state.user || (f.kind === 'Έσοδο' && !rec.for)) ? personal.id : 'shared';
       if (!cur) { await store.put(target, null, rec); f = null; ui.toast('Προστέθηκε ✓'); ui.go('#/rec'); return; }
-      const money = ['a', 'payer', 'for', 'shf', 'unit', 'every', 'kind', 'ofc', 'ooff', 'tax'].some((k) => String(cur[k] ?? '') !== String(rec[k] ?? '')) || JSON.stringify(cur.oth || null) !== JSON.stringify(rec.oth || null);
+      const money = ['a', 'payer', 'for', 'shf', 'unit', 'every', 'kind', 'ofc', 'ooff', 'tax', ...(cur.biz ? ['inv', 'ivat'] : [])].some((k) => String(cur[k] ?? '') !== String(rec[k] ?? '')) || JSON.stringify(cur.oth || null) !== JSON.stringify(rec.oth || null);
       const freqCh = unit !== (cur.unit || 'm') || Number(every) !== Number(cur.every || 1);
       const nx = nextDate(cur, today());
       // άλλαξε η ημέρα του μήνα: από την επόμενη φορά και μετά, οι προηγούμενες μένουν (όλες οι άλλες αλλαγές μαζί)
@@ -212,7 +217,7 @@ const formView = {
         await store.put(target, null, { ...rec, start: nx, dom: unit === 'm' && dayOfRec(cur) > Number(nx.slice(8)) ? dayOfRec(cur) : null, end: rec.end && rec.end >= nx ? rec.end : null });
       } else {                                            // all (also the past), or nothing happened yet
         if (target !== sp) await store.move(sp, target, { ...cur, ...rec }); else await store.put(sp, cur.id, rec);
-        if (ans === 'all') for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { a: rec.a, payer: rec.payer, for: rec.for, oth: rec.oth, ofc: rec.ofc, ooff: rec.ooff, tax: rec.tax, shf: rec.shf, bof: rec.bof, unit, every });
+        if (ans === 'all') for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { a: rec.a, payer: rec.payer, for: rec.for, oth: rec.oth, ofc: rec.ofc, ooff: rec.ooff, tax: rec.tax, shf: rec.shf, bof: rec.bof, unit, every, ...(cur.biz ? { inv: rec.inv, ivat: rec.ivat } : {}) });
       }
       // name / category are labels: give them to the earlier and later parts of the same item too (parts made by «from a date» changes)
       if (cur.cat !== rec.cat || cur.name !== rec.name || (cur.pay || null) !== rec.pay) {

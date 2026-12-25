@@ -47,3 +47,42 @@ test('πάγιο που έρχεται η μέρα του: ο υπολογισμ
   const s = await start('2027-03-09T22:00:00'); await s.put(SP, 'r1', { type: 'rec', biz: 1, name: 'Δοκιμή', kind: 'Έξοδο', cat: 'Πάγια έξοδα', a: 40, payer: B, for: B, start: '2027-03-10', pay: 'manual' });
   const has = () => O.expenses(true).some((r) => r.d === '2027-03-10'); O.expenses(true); goTo('2027-03-10T08:00:00'); assert.equal(has(), false, 'περιμένει ✓'); assert.equal(O.recDue().length, 1);
 });
+
+test('ταμείο: την ίδια μέρα μετράει μόνο ό,τι γράφτηκε μετά το μέτρημα', async () => {
+  const s = await start('2026-05-20T10:00:00'); await inn(s, 'i1', { d: '2026-05-20', a: 40, pay: 'POS' });
+  goTo('2026-05-20T12:00:00'); await s.put(SP, 'office', { type: 'opref', open: 500, asOf: '2026-05-20', asAt: Date.now(), pfh: [{ from: '2026-01-01', rates: { POS: { p: 0.01 } } }] });
+  goTo('2026-05-20T17:00:00'); await inn(s, 'i2', { d: '2026-05-20', a: 100, pay: 'POS' }); eq(O.balance(), 599);
+  goTo('2026-05-22T10:00:00'); eq(O.balance(), 599); await inn(s, 'i3', { d: '2026-05-19', a: 7 }); eq(O.balance(), 599);
+});
+test('ταμείο: έξοδο γραφείου με προσωπικά χρήματα δεν το αλλάζει, μένει όμως στα έξοδα', async () => {
+  const s = await start(); await inn(s, 'i1'); await tx(s, { a: 60, payer: A, for: B, ofc: 1 }); await tx(s, { a: 10, payer: B, for: B, ofc: 1 });
+  eq(O.balance(), 100); eq(O.monthTotals('2026-05').exp, 70);
+});
+test('νέο ποσοστό συνεργάτη: οι παλιές πληρωμές κρατάνε την αμοιβή που είχαν', async () => {
+  const s = await start(); await s.put(SP, 'w1', { type: 'opart', name: 'Χώρος', pct: 0 }); await inn(s, 'i1', { part: 'w1', fee: null });
+  await O.freezeFees('w1'); await s.put(SP, 'w1', { type: 'opart', pct: 0.2 }); eq(O.partnerStatus('w1').owed, 0);
+  await inn(s, 'i2', { part: 'w1', fee: null }); await O.freezeFees('w1'); await s.put(SP, 'w1', { type: 'opart', pct: 0.5 }); eq(O.partnerStatus('w1').owed, 20);
+});
+test('παλιά πληρωμή: αλλαγή σημείωσης δεν αλλάζει ποσό, αμοιβή, ΦΠΑ', async () => {
+  const s = await start(); await s.put(SP, 'w1', { type: 'opart', name: 'Χώρος', pct: 0.2, disc: 0.15 }); await s.put(SP, 'office', { type: 'opref', vat: 0.13 });
+  const was = { a: 68, list: 80, disc: 12, fee: 10, part: 'w1', rcpt: true, vr: 0.24 }, c = (x) => O.payCalc({ typed: 80, part: 'w1', dsc: true, svc: '', rcpt: true, was, ...x });
+  assert.deepEqual(c(), { a: 68, list: 80, disc: 12, fee: 10, vr: 0.24 });
+  assert.deepEqual(c({ was: undefined }), { a: 70, list: 80, disc: 10, fee: 14, vr: 0.13 });
+  assert.deepEqual(c({ dsc: false }), { a: 80, list: null, disc: null, fee: 11.76, vr: 0.24 });
+  await s.put(SP, 'w1', { type: 'opart', disc: null }); eq(c({ dsc: undefined }).a, 68, 'ο συνεργάτης δεν έχει πια έκπτωση');
+});
+test('επαναλαμβανόμενο με τιμολόγιο: ΦΠΑ και συνεργάτης μετράνε κάθε φορά', async () => {
+  const s = await start(); await s.put(SP, 'w1', { type: 'opart', name: 'Χώρος', pct: 0.2 });
+  await s.put(SP, 'r1', { type: 'rec', biz: 1, name: 'Ενοίκιο', kind: 'Έξοδο', cat: 'Πάγια έξοδα', a: 124, payer: B, for: B, start: '2026-04-05', pay: 'auto', inv: 1, part: 'w1' });
+  const m = O.monthTotals('2026-05'); eq(m.inv, 124); eq(m.ivat, 24); eq(O.partnerStatus('w1').paid, 248);
+  await s.put(SP, 'r1', { type: 'rec', ivat: 10 }); await s.put(SP, 'r1@2026-05-05', { type: 'recx', a: 62 }); eq(O.monthTotals('2026-05').ivat, 5); eq(O.monthTotals('2026-04').ivat, 10);
+});
+test('πελάτης: ανάποδο όνομα = ίδιος, μετονομασία και ένωση', async () => {
+  const s = await start(); await inn(s, 'i1', { cl: 'Ρέα Δοκιμή', svc: 'Μεμονωμένη' }); await inn(s, 'i2', { cl: 'Δοκιμή Ρέα', d: '2026-05-11' }); await s.put(SP, 'c1', { type: 'ocl', name: 'Ρέα Δοκιμή', phone: '1' });
+  await s.put(SP, 'c2', { type: 'ocl', name: 'Άλλος', src: 'Σύσταση από πελάτη', srcWho: 'Ρέα Δοκιμή' }); await s.put(SP, 'office', { type: 'opref', ...O.cpUpdate('Ρέα Δοκιμή', 'Μεμονωμένη', 33) });
+  assert.equal(O.clients().filter((c) => c.n).length, 1); assert.equal(O.clientPays('Ρέα Δοκιμή').length, 2); eq(O.clientPrice('Δοκιμή Ρέα', 'Μεμονωμένη'), 33);
+  await O.renameClient('Ρέα Δοκιμή', 'Ρέα Δοκιμάκη'); assert.equal(O.clientPays('Ρέα Δοκιμή').length, 0); assert.equal(O.clientPays('Ρέα Δοκιμάκη').length, 2);
+  assert.equal(O.clientCard('Ρέα Δοκιμάκη').phone, '1'); eq(O.clientPrice('Ρέα Δοκιμάκη', 'Μεμονωμένη'), 33); assert.equal(O.clientCard('Άλλος').srcWho, 'Ρέα Δοκιμάκη');
+  await s.put(SP, 'c3', { type: 'ocl', name: 'Ρέα Νέα', email: 'x' }); await inn(s, 'i3', { cl: 'Ρέα Νέα' }); await O.renameClient('Ρέα Δοκιμάκη', 'Ρέα Νέα');
+  const c = O.clientCard('Ρέα Νέα'); assert.deepEqual([c.id, c.phone, c.email, O.clientPays('Ρέα Νέα').length], ['c3', '1', 'x', 3]); assert.equal(O.clientCard('Ρέα Δοκιμάκη'), null);
+});

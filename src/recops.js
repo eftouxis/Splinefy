@@ -17,6 +17,7 @@ const later = (def, d) => chain(def).filter((p) => p.id !== def.id && p.start > 
 
 /** from the time on day d (and the later parts): new fields; the earlier times stay as they were. Returns the id of the part that now holds that time */
 export async function fromHere(def, d, set) {
+  if (set.a != null && def.a && def.ivat != null && set.ivat === undefined) set = { ...set, ivat: Math.round((def.ivat * set.a * 100) / def.a) / 100 };      // ο ΦΠΑ του τιμολογίου ακολουθεί το νέο ποσό
   for (const p of later(def, d)) { const { start: _s, ...s2 } = set; await store.put(p._sp, p.id, s2); }
   if (!def.start || d <= def.start) return store.put(def._sp, def.id, set);
   const dom = def.unit !== 'd' && (!set.start || set.start === d) && domOf(def) > Number(d.slice(8)) ? domOf(def) : null;      // «κάθε 31»: από Φεβρουάριο και πέρα μένει 31
