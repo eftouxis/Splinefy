@@ -100,7 +100,7 @@ const svcOf = (f) => f.kind === 'Έξοδο' && (f.cat === 'Αυτοκίνητο
 const svcMain = (f) => svcOf(f) && (f.km || f.note);           // km / «τι έκαναν» στο κουτί του οχήματος
 const svcMore = (f) => svcOf(f) && !(f.km || f.note);          // κενά → στα «Περισσότερα»
 const svcFields = (f) => `<label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>
-  <label class="f" style="margin:0 0 10px"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2" placeholder="π.χ. λάδια, φίλτρα, τακάκια">${esc(f.note || '')}</textarea></label>`;
+  <label class="f" style="margin:0 0 10px"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`;
 /** «Κατανάλωση» μόνο σε λογαριασμούς που μετράνε κάτι (ρεύμα, νερό, θέρμανση, αέριο, κοινόχρηστα) ή αν γράφτηκε ήδη */
 const hasCons = (f) => f.cons || /ρευμ|νερ|θερμ|αεριο|κοινοχρ|δεη|ευδαπ/.test(norm(f.bill || billType(f.desc)));
 const vehCat = (f) => f.cat === 'Αυτοκίνητο' || (f.cat === 'Δίτροχα' && K.cars().some(K.twoWheel));
@@ -188,7 +188,7 @@ function hvHtml(f) {
   return `<div class="note" style="margin:-2px 0 12px">
     <div class="row" style="margin-bottom:6px"><b class="grow">🩺 Σημειώσεις γιατρού</b>${f.hv ? `<a class="small" href="#/health" data-hvgo style="color:var(--brand)">στο βιβλιάριο ›</a>` : ''}</div>
     ${ps.length > 1 ? `<div style="margin-bottom:8px">${seg('hvC', ps.map((p) => [p.id, H.firstName(p) || 'Βιβλιάριο']), c)}</div>` : ''}
-    <textarea name="hvT" rows="4" placeholder="Τι είπε ο γιατρός — οδηγίες, φάρμακα (π.χ. «συνεχίζει την ίδια δόση», «… πρωί Δευτέρα και Πέμπτη», «… 2 φορές την ημέρα για 10 ημέρες»)">${esc(f.hvT || '')}</textarea>
+    <textarea name="hvT" rows="4">${esc(f.hvT || '')}</textarea>
     <div class="small muted" data-hvrx style="margin-top:6px">${hvHint(n, nm)}</div></div>`;
 }
 const hvHint = (n, nm) => `Μπαίνουν στο βιβλιάριο${nm ? ` ${esc(nm.endsWith('ς') ? 'του ' + nm.slice(0, -1) : nm.endsWith('α') || nm.endsWith('η') ? 'της ' + nm + 'ς' : nm)}` : ''} (Ημερολόγιο → 🩺 Γιατρός), μαζί με το ποσό.${n ? ` <b>💊 Βρέθηκαν ${n} φάρμακα</b> — μετά την αποθήκευση τα βλέπεις και διαλέγεις ποια μπαίνουν στα Φάρμακα.` : ''}`;
@@ -293,29 +293,29 @@ export default {
     ${!f.id && k === 'Έξοδο' ? `<div class="grid2" style="margin-top:8px"><label class="btn" style="display:block;text-align:center" data-scanlbl>📷 Φωτογραφία απόδειξης<input type="file" accept="image/*" capture="environment" data-scan hidden></label><label class="btn" style="display:block;text-align:center">📄 PDF απόδειξης<input type="file" accept="application/pdf,.pdf" data-scan hidden></label></div>
       ${f.scanned ? `<div class="note small" style="margin-top:6px">📷 Από την απόδειξη: ${esc(f.scanned)} — έλεγξε ποσό, ημερομηνία και περιγραφή πριν την καταχώριση. <a href="#" data-scaninfo>Τι διάβασε ›</a>${f.scanInfo?.qr && f.scanInfo.via !== 'qr' ? `<br>Δεν βγήκε σωστά; <a href="${esc(f.scanInfo.qr)}" target="_blank" rel="noopener">🔗 Άνοιξε τη σελίδα της απόδειξης</a> → Αποθήκευση → PDF, και μετά πάτα «📄 PDF απόδειξης».` : ''}</div>` : ''}` : ''}
     <div class="card" style="margin-top:10px">
-      <input class="amount" name="a" inputmode="decimal" placeholder="0,00 €" value="${esc(f.a)}" autocomplete="off">
+      <input class="amount" name="a" inputmode="decimal" placeholder="€" value="${esc(f.a)}" autocomplete="off">
       ${calcHtml()}
       <div class="grid2" style="margin-top:10px">
         <label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(f.d)}"></label>
         ${k === 'Μεταφορά' ? '<div></div>' : `<label class="f"><span>Κατηγορία</span><select name="cat"><option value="" disabled hidden ${f.cat ? '' : 'selected'}>Διάλεξε…</option>${cats.map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`}
       </div>
-      ${k === 'Έσοδο' && f.cat === 'Ιδιαίτερα' && LS.hasLessons() && LS.students().length ? `<label class="f"><span>Μαθητής (για να ξεχρεώνει στην καρτέλα του)</span>
+      ${k === 'Έσοδο' && f.cat === 'Ιδιαίτερα' && LS.hasLessons() && LS.students().length ? `<label class="f"><span>Μαθητής</span>
         <div class="chips" data-stu>${LS.students().filter((s) => (f.id && f.stu && !f.chStu ? s.id === f.stu : f.allStu || LS.isActive(s) || s.id === f.stu)).map((s) => `<button type="button" class="chip ${s.id === f.stu ? 'on' : ''}" data-id="${esc(s.id)}">${esc(stuLabel(s))}</button>`).join('')}
         ${f.id && f.stu && !f.chStu ? '<button type="button" class="chip" data-chstu>Άλλος μαθητής…</button>' : f.allStu ? '' : '<button type="button" class="chip" data-allstu title="μαθητές που σταμάτησαν — για παλιά χρέη">+ ανενεργοί</button>'}</div></label>` : ''}
       ${k === 'Έσοδο' && (f.cat === 'Μισθός' || f.cat === 'Ιδιαίτερα') ? (() => {
         const base = f.d || today(); const auto = monthFromText(`${f.desc} ${f.note || ''}`, base); const sel = f.mm || auto || base.slice(0, 7);
         const opts = [-3, -2, -1, 0, 1].map((n) => addMonths(`${base.slice(0, 7)}-01`, n).slice(0, 7));
         if (!opts.includes(sel)) opts.unshift(sel);
-        return `<label class="f"><span>Αφορά μήνα (μετράει σε αυτόν, όποια μέρα κι αν πληρώθηκες${f.cat === 'Ιδιαίτερα' ? ' — π.χ. εξόφληση Οκτωβρίου' : ''})</span><select name="mm">${opts.map((m) => `<option value="${m}" ${m === sel ? 'selected' : ''}>${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select></label>
+        return `<label class="f"><span>Αφορά μήνα</span><select name="mm">${opts.map((m) => `<option value="${m}" ${m === sel ? 'selected' : ''}>${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select></label>
           ${f.cat === 'Μισθός' ? `<label class="row small" style="margin:-2px 2px 10px"><input type="checkbox" name="extra" style="width:auto" ${f.extra ? 'checked' : ''}> Έκτακτο (αναδρομικά, δώρο κ.λπ.) — μετράει επιπλέον του μισθού</label>` : ''}`;
       })() : ''}
-      ${lesPay && f.stu ? '' : `<label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off" placeholder="${k === 'Μεταφορά' ? 'π.χ. revolut' : 'π.χ. Σκλαβενίτης'}"><span class="ac-list" data-ac hidden></span></span></label>`}
+      ${lesPay && f.stu ? '' : `<label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off"><span class="ac-list" data-ac hidden></span></span></label>`}
       ${k === 'Μεταφορά' ? `
         <label class="f"><span>Έδωσε</span>${seg('payer', [...people, KID].map((p) => [p, p]), f.payer)}</label>
         <label class="f"><span>Πήρε</span>${seg('for', [...people, KID].map((p) => [p, p]), f.for)}</label>
         <div class="note small">${KID} = ο λογαριασμός του (κατάθεση ή ανάληψη).<br>Με άλλους (μαμά, αδερφή, φίλοι): <a href="#/debts">Οφειλές</a> → το άτομο → «Μου έδωσε» / «Της έδωσα».</div>`
-      : lesPay ? (f.stu ? `<label class="f"><span>📌 Για την επόμενη φορά (στην αρχική από την προηγούμενη μέρα)</span><input name="nimp" value="${esc(f.nimp || '')}" placeholder="π.χ. γράφει διαγώνισμα την Παρασκευή"></label>
-        <label class="f"><span>📝 Σημείωση (στην καρτέλα του μαθητή)</span><input name="nnote" value="${esc(f.nnote || '')}" placeholder="π.χ. πλήρωσε και τον Οκτώβριο"></label>` : '')
+      : lesPay ? (f.stu ? `<label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp" value="${esc(f.nimp || '')}"></label>
+        <label class="f"><span>📝 Σημείωση</span><input name="nnote" value="${esc(f.nnote || '')}"></label>` : '')
       : `${k === 'Έσοδο' && (!f.id || f.payer === me) ? '' : `<label class="f"><span>${k === 'Έσοδο' ? 'Πήρε' : 'Πλήρωσε'}</span>${seg('payer', (k === 'Έξοδο' ? [...people, 'Και οι 2'] : people).map((p) => [p, p]), f.payer)}</label>`}
         ${(() => { if (k !== 'Έξοδο' || f.occ) return ''; if (!f.cred && !norm(`${f.desc || ''} ${f.cat || ''}`).includes('κοινοχρηστ')) return ''; const cl = P.credits(f.id, f.cred); if (!cl.length) return '';
           return `<label class="f"><span>💳 Πληρωμή από πιστωτικό</span>${seg('cred', [['', 'Όχι'], ...cl.map((c) => [c.id, `${c.name} · ${eur(c.avail)}`])], f.cred || '')}</label>`; })()}
@@ -357,7 +357,7 @@ export default {
           const ms = [-3, -2, -1, 0, 1].map((k) => monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, k).slice(0, 7)));
           const cur = f.period || ms[2];
           return `<label class="f"><span>Για τον μήνα</span><select name="period">${[...new Set([...ms, cur])].map((m) => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`;
-        })() : `<label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}" placeholder="π.χ. 8/8–2/10"></label>`}
+        })() : `<label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}"></label>`}
         ${hasCons(f) ? `<label class="f"><span>${({ 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'Μονάδες', 'Κοινόχρηστα': 'Μονάδες θέρμ.' })[f.bill || billType(f.desc)] || 'Κατανάλωση'}</span><input name="cons" inputmode="decimal" value="${esc(f.cons ?? '')}"></label>` : ''}</div>
         ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? `<div class="grid2"><label class="f"><span>🔥 Κατανάλωση θέρμανσης €</span><input name="heat" inputmode="decimal" value="${esc(String(f.heat ?? '').replace('.', ','))}"></label><label class="f"><span>Πάγιο θέρμανσης €</span><input name="fix" inputmode="decimal" value="${esc(String(f.fix ?? '').replace('.', ','))}"></label></div>` : ''}</div>` : ''}
       ${!f.id && k !== 'Μεταφορά' && !lesPay ? (() => {
@@ -376,14 +376,14 @@ export default {
       ${f.id && f.inst && f.inst.n ? `<div class="note" style="margin-bottom:10px">💳 Δόση ${f.inst.i}/${f.inst.n} · σύνολο ${eur(f.inst.total)}
         <button type="button" class="btn sm ghost red" data-instdel style="margin-left:6px">Διαγραφή όλων των δόσεων</button></div>` : ''}
       ${lesPay ? '' : `<details class="more" ${f.trip || f.share || (f.oth && f.oth.length) || f.moreOpen || (f.note && !svcMain(f)) ? 'open' : ''}><summary>Περισσότερα ▾</summary>
-        ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό, όχι μισό-μισό: πόσα είναι ${me === PA ? tou(PA) : tou(PB)};</span><input name="share" inputmode="decimal" value="${esc(f.share)}" placeholder="άδειο = μισά-μισά">
+        ${k === 'Έξοδο' && (f.for === 'Κοινό' || parseAmount(f.share) != null) ? `<label class="f"><span>Κοινό, όχι μισό-μισό: πόσα είναι ${me === PA ? tou(PA) : tou(PB)};</span><input name="share" inputmode="decimal" value="${esc(f.share)}">
             <div class="small muted" style="margin:4px 2px 0">Π.χ. έξοδο 50 €, τα 10 € είναι ${me === PA ? tou(PA) : tou(PB)}: γράψε 10. Τα άλλα 40 € είναι ${me === PA ? tou(PB) : tou(PA)}.</div></label>` : ''}
         ${k === 'Έξοδο' && svcMore(f) ? svcFields(f) : k === 'Έξοδο' && svcMain(f) ? '' : `<label class="f"><span>Σημείωση</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`}
         ${k === 'Έξοδο' ? chorePick(f) : ''}
         ${k === 'Έξοδο' && !(f.trip || T.tripOn(f.d || today()) || f.showTrip) ? '<button type="button" class="btn sm ghost" data-showtrip style="margin-bottom:8px">✈️ Σε ταξίδι…</button>' : ''}
-        ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι (για να μετράει στα έξοδα του ταξιδιού)</span>
+        ${k === 'Έξοδο' && (f.trip || T.tripOn(f.d || today()) || f.showTrip) ? `<label class="f"><span>✈️ Ταξίδι</span>
           ${tripPicks.length ? `<div class="chips" data-trips style="margin-bottom:6px">${tripPicks.map((t) => `<button type="button" class="chip ${t === f.trip ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}${f.trip ? '<button type="button" class="chip" data-t="">Κανένα</button>' : ''}</div>` : ''}
-          <div class="row"><input name="trip" list="trips" value="${esc(f.trip)}" autocomplete="off" placeholder="διάλεξε ή γράψε όνομα" class="grow"><button type="button" class="btn sm" data-newtrip>+ Νέο</button></div></label>
+          <div class="row"><input name="trip" list="trips" value="${esc(f.trip)}" autocomplete="off" class="grow"><button type="button" class="btn sm" data-newtrip>+ Νέο</button></div></label>
           <datalist id="trips">${trips.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>` : ''}
         ${!f.id && target !== 'shared' ? `<label class="row small"><input type="checkbox" name="toShared" style="width:auto" ${f.toShared ? 'checked' : ''}> Να μπει στο Κοινό (να το βλέπει και ${oN(PB)})</label>` : ''}
       </details>

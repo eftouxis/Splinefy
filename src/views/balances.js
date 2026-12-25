@@ -36,7 +36,7 @@ export function balancesMount(root, ui) {
     const pr = balPref();
     sheet(`<div class="mid">⚖️ Ισολογισμός</div><div class="small muted">Όλα σου τα έσοδα μείον όλα σου τα έξοδα (το μερίδιό σου) από μια ημερομηνία.</div>
       <div class="grid2" style="margin-top:10px"><label class="f"><span>Από</span><input type="date" name="start" value="${esc(pr.start)}"></label>
-      <label class="f"><span>Αρχικό ποσό (€)</span><input name="open" inputmode="decimal" value="${esc(pr.open ? String(pr.open).replace('.', ',') : '')}" placeholder="0"></label></div>
+      <label class="f"><span>Αρχικό ποσό (€)</span><input name="open" inputmode="decimal" value="${esc(pr.open ? String(pr.open).replace('.', ',') : '')}"></label></div>
       <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
       el.querySelector('[data-no]').onclick = close;
       el.querySelector('[data-ok]').onclick = async () => { await store.put(PL.goalSpace(), 'bal', { type: 'pref', start: el.querySelector('[name=start]').value || `${new Date().getFullYear()}-01-01`, open: parseAmount(el.querySelector('[name=open]').value) || 0 }); close(); };

@@ -15,12 +15,12 @@ export default {
     <h2>Έξοδα</h2><div class="list">${block('Έξοδο')}</div>
     <h2>Έσοδα</h2><div class="list">${block('Έσοδο')}</div>
     <div class="card" style="margin-top:12px"><div class="mid" style="margin-bottom:8px">Νέα κατηγορία</div>
-      <div class="grid2"><input name="nc" placeholder="π.χ. Γυμναστήριο"><select name="nk"><option>Έξοδο</option><option>Έσοδο</option></select></div>
+      <div class="grid2"><input name="nc" placeholder="Όνομα"><select name="nk"><option>Έξοδο</option><option>Έσοδο</option></select></div>
       <button class="btn primary" style="width:100%;margin-top:8px" data-add>Προσθήκη</button>
       <div class="small muted" style="margin-top:6px">«Απόκρυψη» = δεν βγαίνει στις επιλογές· οι παλιές κινήσεις της μένουν.</div></div>
     <h2>«Είδος» λογαριασμών (από λέξη στην περιγραφή)</h2>
     <div class="list">${kw.map(([k, v], i) => `<div class="item"><div class="grow"><div class="t">«${esc(k)}» → ${esc(v)}</div></div><button class="btn sm" data-delkw="${i}">✕</button></div>`).join('')}</div>
-    <div class="card" style="margin-top:10px"><div class="grid2"><input name="kk" placeholder="λέξη, π.χ. δεη"><input name="kv" list="kinds" placeholder="είδος, π.χ. Ρεύμα"></div>
+    <div class="card" style="margin-top:10px"><div class="grid2"><input name="kk" placeholder="Λέξη"><input name="kv" list="kinds" placeholder="Είδος"></div>
       <datalist id="kinds">${[...new Set(kw.map((x) => x[1]))].map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <button class="btn primary" style="width:100%;margin-top:8px" data-addkw>Προσθήκη</button></div>`;
   },

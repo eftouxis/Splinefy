@@ -12,11 +12,11 @@ const cap = (s) => { const v = s.trim().normalize('NFC'); return v.charAt(0).toU
 export default {
   html() {
     const v = W.ready ? { a: W.PA, b: W.PB, k: W.KID === 'Παιδί' ? '' : W.KID, user: store.state.user } : known;
-    const f = (n, l, x, h) => `<label class="f" style="text-align:left"><span>${l}</span><input name="${n}" value="${esc(x || '')}" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="${h}"></label>`;
+    const f = (n, l, x) => `<label class="f" style="text-align:left"><span>${l}</span><input name="${n}" value="${esc(x || '')}" maxlength="20" autocomplete="off" autocapitalize="words"></label>`;
     return `<div style="max-width:420px;margin:32px auto;text-align:center">
       <div style="font-size:54px">💶</div><h1 style="font-size:26px">Splinefy</h1>
       <p class="muted">Γράψε τα ονόματα, με τόνους και ακριβώς όπως στις άλλες συσκευές. Μένουν μόνο εδώ και στα δικά σου δεδομένα.</p>
-      <div class="card">${f('a', 'Όποιος έχει τα Μαθήματα', v.a, 'μικρό όνομα')}${f('b', 'Όποιος έχει το Γραφείο', v.b, 'μικρό όνομα')}${f('k', 'Παιδί (προαιρετικά)', v.k, 'μικρό όνομα')}
+      <div class="card">${f('a', 'Όποιος έχει τα Μαθήματα', v.a)}${f('b', 'Όποιος έχει το Γραφείο', v.b)}${f('k', 'Παιδί (προαιρετικά)', v.k)}
         <div class="small muted" data-folder style="text-align:left"></div></div>
       <p class="muted">Ποιος χρησιμοποιεί αυτή τη συσκευή;</p>
       <div class="grid2"><button class="btn primary" data-u="a" style="padding:18px"></button><button class="btn primary" data-u="b" style="padding:18px"></button></div>

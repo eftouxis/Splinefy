@@ -32,12 +32,12 @@ function goalSheet(ui, g) {
   const cur = today().slice(0, 7); const v = (x) => (x ? String(x).replace('.', ',') : '');
   sheet(`<div class="mid">${g ? 'Στόχος' : 'Νέος στόχος αποταμίευσης'}</div>
     <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(g?.name || 'Μαξιλάρι ασφαλείας')}"></label>
-    <div class="grid2"><label class="f"><span>Μήνες κάλυψης</span><input name="mo" inputmode="numeric" placeholder="π.χ. 12"></label>
-      <label class="f"><span>Έξοδα μήνα (€)</span><input name="pm" inputmode="decimal" placeholder="π.χ. 2000"></label></div>
+    <div class="grid2"><label class="f"><span>Μήνες κάλυψης</span><input name="mo" inputmode="numeric"></label>
+      <label class="f"><span>Έξοδα μήνα (€)</span><input name="pm" inputmode="decimal"></label></div>
     <label class="f"><span>Στόχος (€)</span><input name="target" inputmode="decimal" value="${v(g?.target)}"></label>
     <div class="grid2"><label class="f"><span>Βάζω κάθε μήνα (€)</span><input name="m" inputmode="decimal" value="${v(g?.m)}"></label>
       <label class="f"><span>Ξεκινάω από</span><input type="month" name="from" value="${esc(g?.from || cur)}"></label></div>
-    <label class="f"><span>Έχω ήδη στην άκρη (€)</span><input name="start" inputmode="decimal" value="${v(g?.start)}" placeholder="0"></label>
+    <label class="f"><span>Έχω ήδη στην άκρη (€)</span><input name="start" inputmode="decimal" value="${v(g?.start)}"></label>
     <div class="note small" data-prev style="margin-bottom:10px"></div>
     <button class="btn primary" data-ok>Αποθήκευση</button>${g ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const q = (n) => el.querySelector(`[name=${n}]`); const prev = el.querySelector('[data-prev]');

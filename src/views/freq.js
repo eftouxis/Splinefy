@@ -20,6 +20,6 @@ export const label = (unit, every) => { const s = fromRec(unit, every); if (s.fq
 /** select (+ number and unit when «Άλλο…»); names: <p>, <p>n, <p>u */
 export function freqHtml(p, s, style = '') {
   return `<select name="${p}" data-freq style="${style}">${PRESETS.map(([k, l]) => `<option value="${k}" ${k === s.fq ? 'selected' : ''}>${l}</option>`).join('')}<option value="c" ${s.fq === 'c' ? 'selected' : ''}>άλλο διάστημα…</option></select>
-    ${s.fq === 'c' ? `<span class="row" style="gap:6px;margin-top:6px"><span class="small">κάθε</span><input name="${p}n" inputmode="numeric" value="${esc(s.cn ?? '')}" style="width:70px;padding:6px 8px" placeholder="π.χ. 10">
+    ${s.fq === 'c' ? `<span class="row" style="gap:6px;margin-top:6px"><span class="small">κάθε</span><input name="${p}n" inputmode="numeric" value="${esc(s.cn ?? '')}" style="width:70px;padding:6px 8px">
       <select name="${p}u" style="width:auto;padding:6px 8px">${UNITS.map(([k, l]) => `<option value="${k}" ${k === (s.cu || 'd') ? 'selected' : ''}>${l}</option>`).join('')}</select></span>` : ''}`;
 }

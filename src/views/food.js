@@ -90,7 +90,7 @@ export default {
     root.querySelectorAll('[data-eat]').forEach((c) => c.addEventListener('change', async () => { await F.toggleMeal(today(), c.dataset.eat); }));
     root.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', async () => {
       const [k, v] = b.dataset.rate.split('|'); const was = F.prefs()[k]; await F.rate(k, Number(v));
-      if (v === '-1' && was !== -1) sheet(`<div class="mid">👎 Τι δεν σου αρέσει;</div><input name="why" placeholder="π.χ. δεν τρώω μύδια · πολύ φαγητό · θέλει πολύ μαγείρεμα" style="margin-top:8px"><button class="btn primary" data-ok style="width:100%;margin-top:8px">OK</button><button class="btn ghost" data-no style="width:100%">Χωρίς σχόλιο</button>`, (el, close) => {
+      if (v === '-1' && was !== -1) sheet(`<div class="mid">👎 Τι δεν σου αρέσει;</div><input name="why" style="margin-top:8px"><button class="btn primary" data-ok style="width:100%;margin-top:8px">OK</button><button class="btn ghost" data-no style="width:100%">Χωρίς σχόλιο</button>`, (el, close) => {
         el.querySelector('[data-no]').onclick = close; el.querySelector('[name=why]').focus();
         el.querySelector('[data-ok]').onclick = async () => { const w = el.querySelector('[name=why]').value.trim(); if (w) await F.note(k, w); close(); };
       });

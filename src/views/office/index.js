@@ -40,7 +40,7 @@ function pfeeSheet() {
     <label class="f" style="margin-top:10px"><span>Ισχύει για πληρωμές από</span><input type="date" name="from" value="${today()}"></label>
     <div class="small muted" style="margin:-4px 2px 4px">Οι πληρωμές πριν από αυτή την ημερομηνία κρατάνε τις χρεώσεις που ίσχυαν τότε.</div>
     <table class="t" style="margin:10px 0"><tr><th></th><th>% στο ποσό</th><th>+ € ανά πληρωμή</th></tr>
-    ${O.FEE_PAYS.map((k) => `<tr><td>${esc(k)}</td><td><input data-p="${esc(k)}" inputmode="decimal" value="${pctS(F[k]?.p)}" placeholder="${k === 'POS' ? '1,2' : k === 'IRIS' ? '0,5' : '—'}" style="width:80px;padding:6px 8px"></td><td><input data-f="${esc(k)}" inputmode="decimal" value="${F[k]?.f ? String(F[k].f).replace('.', ',') : ''}" placeholder="0" style="width:70px;padding:6px 8px"></td></tr>`).join('')}</table>
+    ${O.FEE_PAYS.map((k) => `<tr><td>${esc(k)}</td><td><input data-p="${esc(k)}" inputmode="decimal" value="${pctS(F[k]?.p)}" style="width:80px;padding:6px 8px"></td><td><input data-f="${esc(k)}" inputmode="decimal" value="${F[k]?.f ? String(F[k].f).replace('.', ',') : ''}" style="width:70px;padding:6px 8px"></td></tr>`).join('')}</table>
     ${H.length ? `<div class="small" style="margin:0 2px 12px"><b>Ιστορικό</b>${H.slice().reverse().map((x, i) => `<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span style="flex:1">${x.from <= '2000-01-01' ? 'από την αρχή' : 'από ' + dFull(x.from)}: ${desc(x.rates)}</span><button class="btn sm ghost" data-delh="${esc(x.from)}" style="color:var(--red);width:auto;flex:none;margin:0">✕</button></div>`).join('')}</div>` : ''}
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -73,7 +73,7 @@ const home = {
     const pend = O.pendingReceipts();
     const odebts = O.officeDebts().filter((x) => x.owed > 0.004);
     return `${syncBadge()}
-    <span class="ac down" style="margin-bottom:10px"><input type="search" name="find" placeholder="🔍 Πελάτης (όνομα)" autocomplete="off"><span class="ac-list" data-ac hidden></span></span>
+    <span class="ac down" style="margin-bottom:10px"><input type="search" name="find" placeholder="🔍" autocomplete="off"><span class="ac-list" data-ac hidden></span></span>
     <div class="grid2 quick" style="margin-bottom:12px"><a class="btn green" href="#/office/in/new">+ Έσοδο γραφείου</a><a class="btn red" href="#/office/ex/new">− Έξοδο γραφείου</a></div>
     <div class="card">
       <div class="row"><button class="btn sm ghost" data-m="-1">◀</button><div class="grow center mid">${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}${monthOff === 0 ? ' <span class="small muted">ως σήμερα</span>' : ''}</div>
@@ -137,7 +137,7 @@ function salarySheet(ui) {
   const s = O.salaryDef();
   if (s) { ui.go(`#/rec/${s._sp}/${s.id}`); return; }
   sheet(`<div class="mid">👩‍⚕️ Μισθός ${genN(PB)}</div><div class="small muted">Κάθε μήνα βγαίνει από το γραφείο (έξοδο) και μπαίνει στα προσωπικά σου (έσοδο «Μισθός»). Αλλαγές ποσού αργότερα: πατάς ξανά εδώ.</div>
-    <div class="grid2" style="margin-top:10px"><label class="f"><span>Ποσό τον μήνα (€)</span><input name="a" inputmode="decimal" placeholder="π.χ. 2000"></label>
+    <div class="grid2" style="margin-top:10px"><label class="f"><span>Ποσό τον μήνα (€)</span><input name="a" inputmode="decimal"></label>
     <label class="f"><span>Πρώτη φορά</span><input type="date" name="start" value="${today()}"></label></div>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -151,9 +151,9 @@ function salarySheet(ui) {
 function goalSheet(ui) {
   const pr = O.pref(); const v = (x) => (x ? String(x).replace('.', ',') : '');
   sheet(`<div class="mid">🏢 Υπόλοιπο γραφείου</div><div class="small muted">Γράψε πόσα έχει πραγματικά το γραφείο (λογαριασμός + μετρητά) μια μέρα. Από εκεί και πέρα προσθέτει τα έσοδα και αφαιρεί τα έξοδα και τον μισθό σου.</div>
-    <div class="grid2" style="margin-top:10px"><label class="f"><span>Πραγματικό υπόλοιπο (€)</span><input name="open" inputmode="decimal" value="${v(pr.open)}" placeholder="π.χ. 1500"></label>
+    <div class="grid2" style="margin-top:10px"><label class="f"><span>Πραγματικό υπόλοιπο (€)</span><input name="open" inputmode="decimal" value="${v(pr.open)}"></label>
     <label class="f"><span>Στις</span><input type="date" name="asOf" value="${esc(pr.asOf || today())}"></label></div>
-    <label class="f"><span>Στόχος μαξιλαριού γραφείου (€)</span><input name="goal" inputmode="decimal" value="${v(pr.goal)}" placeholder="π.χ. 3 × πάγια μήνα"></label>
+    <label class="f"><span>Στόχος μαξιλαριού γραφείου (€)</span><input name="goal" inputmode="decimal" value="${v(pr.goal)}"></label>
     <div class="small muted" style="margin-bottom:10px">Πάγια γραφείου τον μήνα: ${eur(O.fixed().reduce((s, x) => s + (x.m || 0), 0))} — συνήθως μαξιλάρι = 3–6 μήνες πάγια.</div>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -176,7 +176,7 @@ const list = {
     for (const { r, k } of all.slice(0, 400)) { if (r.d !== last) { html += `<div class="day">${dShort(r.d)}${n ? ' ' + r.d.slice(0, 4) : ''}</div>`; last = r.d; } html += k === 'in' ? payRow(r) : expRow(r); }
     const [y, mo] = m.split('-').map(Number); const nav = (d) => (isY ? String(y + d) : addMonths(`${m}-01`, d).slice(0, 7)) + (flt ? '/' + flt : '');
     return `<div class="top">${back('#/office')}<span class="grow"></span></div>
-    <input type="search" name="q" placeholder="🔍 Πελάτης, υπηρεσία, έξοδο…" value="${esc(listQ)}" style="margin-bottom:10px">
+    <input type="search" name="q" placeholder="🔍" value="${esc(listQ)}" style="margin-bottom:10px">
     ${n ? '' : `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-mm="${esc(nav(-1))}">◀</button><div class="grow center mid">${isY ? y : `${MONTHS[mo - 1]} ${y}`}</div><button class="btn sm ghost" data-mm="${esc(nav(1))}">▶</button></div>`}
     ${flt && !n ? `<div class="note row" style="margin-bottom:8px"><span class="grow">${esc(O.FILTER_LABEL(flt))}</span><button class="btn sm ghost" data-mm="${esc(m)}">✕</button></div>` : ''}
     <div class="card grid3 center" style="padding:10px 6px;margin-bottom:8px"><div ${n ? '' : `class="click" data-mm="${esc(m)}/in"`}><div class="small muted">Έσοδα</div><b class="pos">${eur(si)}</b></div><div ${n ? '' : `class="click" data-mm="${esc(m)}/ex"`}><div class="small muted">Έξοδα</div><b class="neg">${eur(se)}</b></div><div ${n ? '' : `class="click" data-mm="${esc(m)}"`}><div class="small muted">Διαφορά</div><b class="${si - se < 0 ? 'neg' : 'pos'}">${eur(si - se)}</b></div></div>
@@ -197,7 +197,7 @@ const clientsView = {
     const all = O.clients(); const cs = all.filter((c) => !n || rank(c.name, n) >= 0 || (c.card?.phone || '').includes(n)).sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : a.name.localeCompare(b.name, 'el')));
     const act = cs.filter((c) => c.last && c.last >= addMonths(t, -2)); const noPay = all.filter((c) => !c.n).length;
     return `<div class="top">${back('#/office')}<span class="grow"></span><button class="btn sm primary" data-newcl>+ Πελάτης</button></div>
-    <input type="search" name="q" placeholder="🔍 Όνομα ή τηλέφωνο" value="${esc(clQ)}" style="margin-bottom:8px">
+    <input type="search" name="q" placeholder="🔍" value="${esc(clQ)}" style="margin-bottom:8px">
     <div class="small muted" style="margin:0 4px 8px">${cs.length} πελάτες · ${act.length} με επίσκεψη τους τελευταίους 2 μήνες${noPay && !n ? ` · ${noPay} χωρίς πληρωμές (από τη λίστα πελατών)` : ''}</div>
     <div class="list">${cs.slice(0, 300).map((c) => `<div class="item" data-go="#/office/c/${encodeURIComponent(c.name)}"><div class="dot">${esc(c.name.slice(0, 1))}</div>
       <div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.n ? `${c.n} ${c.n === 1 ? 'πληρωμή' : 'πληρωμές'} · τελευταία ${dFull(c.last)}${c.lastSvc ? ' · ' + esc(c.lastSvc) : ''}` : `ανενεργός${c.card?.phone ? ' · ' + esc(c.card.phone) : ''}`}</div></div>
@@ -268,9 +268,9 @@ const partnersView = {
 const fmtPct = (x) => { const p = (x || 0) * 100; return Math.abs(p - 100 / 3) < 0.01 ? '⅓ (33,3%)' : `${String(Math.round(p * 10) / 10).replace('.', ',')}%`; };
 function partnerSheet(ui, p) {
   sheet(`<div class="mid">${p ? 'Συνεργάτης' : 'Νέος συνεργάτης'}</div>
-    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(p?.name || '')}" placeholder="π.χ. Μαρία"></label>
-    <label class="f"><span>Αμοιβή συνεργασίας (ποσοστό)</span><input name="pct" value="${p ? (Math.abs((p.pct || 0) - 1 / 3) < 1e-6 ? '1/3' : String(Math.round((p.pct || 0) * 1000) / 10).replace('.', ',') + '%') : '0%'}" placeholder="0% = χωρίς αμοιβή · π.χ. 20% ή 1/3"></label>
-    <label class="f"><span>Έκπτωση στον πελάτη που έρχεται από εκεί (%)</span><input name="disc" inputmode="decimal" value="${p ? (p.disc ? String(Math.round(p.disc * 1000) / 10).replace('.', ',') : '') : '15'}" placeholder="π.χ. 15 — άδειο = καμία"></label>
+    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(p?.name || '')}"></label>
+    <label class="f"><span>Αμοιβή συνεργασίας (ποσοστό)</span><input name="pct" value="${p ? (Math.abs((p.pct || 0) - 1 / 3) < 1e-6 ? '1/3' : String(Math.round((p.pct || 0) * 1000) / 10).replace('.', ',') + '%') : '0%'}"></label>
+    <label class="f"><span>Έκπτωση στον πελάτη που έρχεται από εκεί (%)</span><input name="disc" inputmode="decimal" value="${p ? (p.disc ? String(Math.round(p.disc * 1000) / 10).replace('.', ',') : '') : '15'}"></label>
     <label class="row small" style="margin:0 2px 12px"><input type="checkbox" name="active" style="width:auto" ${p?.active === false ? '' : 'checked'}> Ενεργός (εμφανίζεται στις πληρωμές)</label>
     <button class="btn primary" data-ok>Αποθήκευση</button>${p ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -428,8 +428,8 @@ const fixedView = {
   mount(root, p, ui) {
     bindCommon(root, ui);
     const ed = (x) => sheet(`<div class="mid">${x ? 'Πάγιο' : 'Νέο πάγιο'}</div>
-      <label class="f" style="margin-top:10px"><span>Τι</span><input name="name" value="${esc(x?.name || '')}" placeholder="π.χ. Ενοίκιο"></label>
-      <div class="grid2"><label class="f"><span>Ποσό τον μήνα (€)</span><input name="m" inputmode="decimal" value="${esc(x?.m != null ? String(Math.round(x.m * 100) / 100).replace('.', ',') : '')}" placeholder="π.χ. 500 ή 185,88/12"></label>
+      <label class="f" style="margin-top:10px"><span>Τι</span><input name="name" value="${esc(x?.name || '')}"></label>
+      <div class="grid2"><label class="f"><span>Ποσό τον μήνα (€)</span><input name="m" inputmode="decimal" value="${esc(x?.m != null ? String(Math.round(x.m * 100) / 100).replace('.', ',') : '')}"></label>
       <label class="f"><span>Σημείωση</span><input name="note" value="${esc(x?.note || '')}"></label></div>
       <button class="btn primary" data-ok>Αποθήκευση</button>${x ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
       el.querySelector('[data-no]').onclick = close;

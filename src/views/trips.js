@@ -51,7 +51,7 @@ export function tripSheet(ui, x, after) {
   const isNew = !x;
   x = x || { name: '', auto: true };
   sheet(`<div class="mid">${isNew ? 'Νέο ταξίδι' : 'Ταξίδι'}</div>
-    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(x.name)}" placeholder="π.χ. Ρώμη Πάσχα"></label>
+    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(x.name)}"></label>
     <div class="grid2"><label class="f"><span>Από</span><input type="date" name="start" value="${esc(x.start || '')}"></label>
       <label class="f"><span>Έως</span><input type="date" name="end" value="${esc(x.end || '')}"></label></div>
     <label class="f"><span>Ποιοι πάνε</span><div class="seg" data-seg="who">${[['both', `${PB} & ${PA}`], ['me', 'Μόνο εγώ']].map(([v, l]) => `<button type="button" data-val="${v}" class="${v === (x._sp && x._sp !== T.SP ? 'me' : 'both') ? 'on' : ''}">${l}</button>`).join('')}</div></label>

@@ -20,7 +20,7 @@ export const srcOptions = (cur) => O.SRCS.map((x) => `<option value="${esc(x)}" 
 export function partPickHtml(nm, cur) {
   const ps = O.partners().filter((p) => p.active !== false || p.id === cur);
   return `<select name="${nm}"><option value=""></option>${ps.map((p) => `<option value="${esc(p.id)}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__new">＋ Νέος χώρος / επιχείρηση…</option></select>
-    <div data-newpart="${nm}" class="row" style="display:none;gap:6px;margin-top:6px"><input name="${nm}N" placeholder="Όνομα (π.χ. γυμναστήριο, φαρμακείο)" style="flex:1;min-width:0"><button type="button" class="btn sm" data-addpart="${nm}" style="width:auto;flex:none">Προσθήκη</button></div>
+    <div data-newpart="${nm}" class="row" style="display:none;gap:6px;margin-top:6px"><input name="${nm}N" placeholder="Όνομα" style="flex:1;min-width:0"><button type="button" class="btn sm" data-addpart="${nm}" style="width:auto;flex:none">Προσθήκη</button></div>
     <div class="small muted" data-newparth="${nm}" style="display:none;margin-top:4px">Μπαίνει στους Συνεργάτες χωρίς αμοιβή και με έκπτωση πελάτη ${Math.round(O.NEW_PART_DISC * 100)}% (αλλάζει από εκεί).</div>`;
 }
 /** «＋ Νέος…» chosen but «Προσθήκη» not pressed: create it on save from the typed name */
@@ -47,7 +47,7 @@ export function bindPartPick(el, nm, onPick) {
 const whoLabel = (s) => { const t = O.SRC_WHO[s] || 'ποιος / ποιο'; return `${t[0].toUpperCase()}${t.slice(1)};`; };
 export function srcWhoHtml(src, who, nm = 'srcWho') {
   const on = src && src !== 'Συνεργαζόμενος χώρος';
-  return `<label class="f" data-srcwho style="${on ? '' : 'display:none'}"><span data-srcwhol>${esc(whoLabel(src))}</span><input name="${nm}" list="dl-${nm}" value="${esc(who || '')}" autocomplete="off" placeholder="γράψε (προαιρετικό)"><datalist id="dl-${nm}">${(on ? O.srcWhos(src) : []).slice(0, 40).map((v) => `<option value="${esc(v)}">`).join('')}</datalist></label>`;
+  return `<label class="f" data-srcwho style="${on ? '' : 'display:none'}"><span data-srcwhol>${esc(whoLabel(src))}</span><input name="${nm}" list="dl-${nm}" value="${esc(who || '')}" autocomplete="off"><datalist id="dl-${nm}">${(on ? O.srcWhos(src) : []).slice(0, 40).map((v) => `<option value="${esc(v)}">`).join('')}</datalist></label>`;
 }
 export function bindSrcWho(el, selName, nm = 'srcWho', extra) {
   const sel = el.querySelector(`[name=${selName}]`); if (!sel) return;
@@ -86,20 +86,20 @@ export function entryView(k) {
       }
       const parts = O.partners().filter((p) => p.active !== false || p.id === f.part);
       const top = `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${f.id ? 'Επεξεργασία' : k === 'in' ? 'Έσοδο γραφείου' : 'Έξοδο γραφείου'}</h1></div>`;
-      const amount = `<input class="amount" name="a" inputmode="decimal" placeholder="0,00 €" value="${esc(f.a)}" autocomplete="off">${calcHtml()}`;
+      const amount = `<input class="amount" name="a" inputmode="decimal" placeholder="€" value="${esc(f.a)}" autocomplete="off">${calcHtml()}`;
       if (k === 'in') {
         const svcs = [...new Map([...O.priceList().map((x) => [O.svcGroup(x.name), { name: x.name }]), ...O.services().map((x) => [x.name, x])]).values()].slice(0, 9);
         const pf = O.priceFor(f.cl, f.svc), amt0 = parseAmount(f.a);
         const prevDue = f.cl ? (O.clientPays(f.cl).find((r) => r.id !== f.id && (!f.id || r.d <= f.d))?.due || 0) : 0;
         return `${top}<div class="card">
-          <label class="f"><span>Πελάτης</span><span class="ac"><input name="cl" value="${esc(f.cl)}" autocomplete="off" placeholder="Όνομα πελάτη"><span class="ac-list" data-ac hidden></span></span></label>
+          <label class="f"><span>Πελάτης</span><span class="ac"><input name="cl" value="${esc(f.cl)}" autocomplete="off"><span class="ac-list" data-ac hidden></span></span></label>
           ${f.id ? '' : `<div class="note" data-newcl style="margin:-4px 0 12px;${!f.cl || O.clientCard(f.cl) || O.clientPays(f.cl).length ? 'display:none' : ''}"><div class="small" style="font-weight:700;margin-bottom:6px">🆕 Νέος πελάτης — στοιχεία (προαιρετικά)</div>
             <label class="f" style="margin:0 0 8px"><span>Από πού σε έμαθε</span><select name="clSrc"><option value=""></option>${srcOptions(f.clSrc)}</select></label>
             <label class="f" data-clpart style="margin:0 0 8px;${f.clSrc === 'Συνεργαζόμενος χώρος' ? '' : 'display:none'}"><span>Ποιος χώρος / επιχείρηση σε σύστησε</span>${partPickHtml('clSrcPart', f.clSrcPart || f.part)}</label>
             ${srcWhoHtml(f.clSrc, f.clSrcWho, 'clSrcWho')}
             <div class="grid2"><label class="f" style="margin:0"><span>Κινητό</span><input name="clPhone" inputmode="tel" value="${esc(f.clPhone || '')}"></label><label class="f" style="margin:0"><span>E-mail</span><input name="clEmail" inputmode="email" value="${esc(f.clEmail || '')}"></label></div></div>`}
           <label class="f"><span class="row"><span class="grow">Υπηρεσία</span><button type="button" class="btn sm ghost" data-prices style="padding:2px 8px;width:auto">💶 Τιμές</button></span>${chips('svc', svcs.map((s) => [s.name, s.name]), svcs.some((x) => x.name === f.svc) ? f.svc : '')}
-            <input name="svc" value="${esc(f.svc)}" placeholder="ή γράψε (π.χ. πακέτο 4 φορές)" style="margin-top:6px"></label>
+            <input name="svc" value="${esc(f.svc)}" style="margin-top:6px"></label>
           ${amount}
           ${f.svc && pf ? `<div class="small muted" style="margin:4px 2px 0">${pf.src === 'client' ? `📌 Ειδική τιμή για ${esc(f.cl.trim())}: ${eur(pf.price)}${pf.list != null ? ` · τιμοκατάλογος ${eur(pf.list)}` : ''}` : pf.src === 'list' ? `Τιμή από τον τιμοκατάλογο: ${eur(pf.price)}` : `Συνηθισμένη τιμή: ${eur(pf.price)}`}</div>` : ''}
           ${f.svc && f.cl.trim() && amt0 && (pf?.src === 'client' || (pf && Math.abs(amt0 - pf.price) > 0.004)) ? `<label class="row small" style="margin:6px 2px 0;gap:8px"><input type="checkbox" data-cpk style="width:auto" ${(f.cpk ?? pf?.src === 'client') ? 'checked' : ''}> 📌 Ειδική τιμή ${eur(amt0)} για ${esc(f.cl.trim())} σε «${esc(O.svcGroup(f.svc))}» (να προτείνεται κάθε φορά)</label>` : ''}
@@ -113,9 +113,9 @@ export function entryView(k) {
             ${f.part && O.partner(f.part)?.disc ? `<div class="note small" style="margin:-4px 0 12px"><label class="row" style="margin:0;gap:8px"><input type="checkbox" name="dsc" style="width:auto" ${f.dsc !== false ? 'checked' : ''}> <b>🏷 Έκπτωση −${String(Math.round(O.partner(f.part).disc * 1000) / 10).replace('.', ',')}%</b> <span class="muted">(πελάτης από ${esc(O.partner(f.part).name)})</span></label>
               <div data-discv style="margin-top:4px"></div></div>` : ''}` : ''}
           <label class="f"><span>Μετά από αυτή την πληρωμή</span>${chips('dueK', [['', 'Εντάξει'], ['owes', 'Μου χρωστάει'], ['iowe', 'Του/της χρωστάω']], f.dueK)}
-            ${f.dueK ? `<input name="dueA" inputmode="decimal" value="${esc(f.dueA || '')}" placeholder="πόσα €" style="margin-top:6px">` : ''}
+            ${f.dueK ? `<input name="dueA" inputmode="decimal" value="${esc(f.dueA || '')}" placeholder="€" style="margin-top:6px">` : ''}
             ${prevDue ? `<div class="small ${prevDue > 0 ? 'pos' : 'neg'}" style="margin-top:4px">Από την προηγούμενη φορά: ${prevDue > 0 ? 'σου χρωστούσε' : 'του/της χρωστούσες'} ${eur(Math.abs(prevDue))}</div>` : ''}</label>
-          <label class="f"><span>Σημείωση</span><input name="note" value="${esc(f.note || '')}" placeholder="π.χ. 2η από τις 4 του πακέτου"></label>
+          <label class="f"><span>Σημείωση</span><input name="note" value="${esc(f.note || '')}"></label>
         </div>
         <button class="btn primary" style="width:100%" data-save>${f.id ? 'Αποθήκευση' : 'Καταχώριση'}</button>
         ${f.id ? '<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>' : '<button class="btn" style="width:100%;margin-top:8px" data-saveadd>Καταχώριση και νέα</button>'}
@@ -124,13 +124,13 @@ export function entryView(k) {
       return `${top}<div class="card">
         ${amount}
         <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(f.d)}"></label>
-          <label class="f"><span>Τρόπος πληρωμής</span><input name="pay" value="${esc(f.pay || '')}" placeholder="π.χ. Εθνική"></label></div>
-        <label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off" placeholder="π.χ. ρεύμα, φιλοξενία ιστοσελίδας Νοέμβριος"><span class="ac-list" data-ac hidden></span></span></label>
+          <label class="f"><span>Τρόπος πληρωμής</span><input name="pay" value="${esc(f.pay || '')}"></label></div>
+        <label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off"><span class="ac-list" data-ac hidden></span></span></label>
         <label class="f"><span class="row"><span class="grow">Κατηγορία</span><button type="button" class="btn sm ghost" data-ecats style="padding:2px 8px">✎ Κατηγορίες</button></span>${chips('cat', [...new Set([...O.ecats(), ...(f.cat ? [f.cat] : [])])].map((c) => [c, c]), f.cat)}</label>
         ${/marketing|διαφήμ|προώθ/i.test(f.cat || '') || f.asrc ? `<label class="f"><span>Διαφήμιση για <span class="small muted">(για να βγαίνει πόσο κόστισε κάθε νέος πελάτης)</span></span>${chips('asrc', [['', 'Γενικά'], ...O.SRCS.filter((x) => x !== 'Συνεργαζόμενος χώρος' && x !== 'Σύσταση από πελάτη' && x !== 'Φίλοι / γνωστοί').map((x) => [x, x])], f.asrc || '')}</label>` : ''}
         ${f.cat === 'Αμοιβή συνεργασίας' ? `<label class="f"><span>Σε ποιον συνεργάτη</span>${chips('part', parts.map((p) => [p.id, p.name]), f.part)}</label>` : ''}
         <label class="row small" style="margin:0 2px 10px"><input type="checkbox" name="inv" style="width:auto" ${f.inv ? 'checked' : ''}> 📑 Με τιμολόγιο (στο ΑΦΜ του γραφείου)</label>
-        ${f.inv ? `<label class="f" style="margin-top:-4px"><span>Ο ΦΠΑ που γράφει το τιμολόγιο, σε €</span><input name="ivat" inputmode="decimal" value="${esc(f.ivat ?? '')}" placeholder="π.χ. ${cm(Math.round(((parseAmount(f.a) || 0) - (parseAmount(f.a) || 0) / (1 + O.vatRate())) * 100) / 100) || '58,06'}"></label>
+        ${f.inv ? `<label class="f" style="margin-top:-4px"><span>Ο ΦΠΑ που γράφει το τιμολόγιο, σε €</span><input name="ivat" inputmode="decimal" value="${esc(f.ivat ?? '')}"></label>
           <div class="small muted" style="margin:-6px 2px 10px">Αν το αφήσεις κενό, μετράει ΦΠΑ ${Math.round(O.vatRate() * 100)}% μέσα στο ποσό${parseAmount(f.a) ? ` (= ${cm(Math.round(((parseAmount(f.a) || 0) - (parseAmount(f.a) || 0) / (1 + O.vatRate())) * 100) / 100)} € για ${cm(parseAmount(f.a))} €)` : ''}. Γράψε ποσό μόνο αν το τιμολόγιο έχει άλλο ΦΠΑ (π.χ. 6% ή 13%).</div>` : ''}
         <label class="f"><span>Σημείωση</span><input name="note" value="${esc(f.note || '')}"></label>
         ${f.id ? '' : `<label class="row small" style="margin:0 2px 4px;flex-wrap:wrap"><input type="checkbox" name="rep" style="width:auto" ${f.rep ? 'checked' : ''}> ↻ Επαναλαμβάνεται ${FQ.freqHtml('repf', { fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }, 'width:auto;padding:6px 8px;font-size:14px;margin-left:6px')}</label>

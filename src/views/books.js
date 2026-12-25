@@ -51,7 +51,7 @@ function listHtml() {
       ${l.length ? `<div class="list">${l.map((b) => item(b)).join('')}</div>` : `<div class="card muted">${tab === 'now' ? 'Τίποτα αυτή τη στιγμή — πάτα «+ Βιβλίο»' : 'Κανένα βιβλίο'}</div>`}`;
   }
   return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" data-add>+ Βιβλίο</button></div>
-    <input name="bq" value="${esc(q)}" placeholder="🔍 Τίτλος, συγγραφέας, σημειώσεις…" style="margin-bottom:10px" autocomplete="off">
+    <input name="bq" value="${esc(q)}" placeholder="🔍" style="margin-bottom:10px" autocomplete="off">
     ${q.trim() ? '' : `<div class="tabs">${[['now', `Τώρα${n('now') ? ' ' + n('now') : ''}`], ['want', `Θέλω${n('want') ? ' ' + n('want') : ''}`], ['done', 'Τελείωσα'], ['all', 'Όλα'], ['star', '⭐']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`}
     ${body}`;
 }
@@ -67,8 +67,8 @@ function bookHtml(b) {
   </div></div>
   <div class="chips" style="margin-top:10px">${B.ST.map(([k, l]) => `<button class="chip ${b.st === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
   ${b.st === 'want' ? `<div class="chips" style="margin-top:6px">${B.WANT.map(([k, l]) => `<button class="chip ${(b.want || []).includes(k) ? 'on' : ''}" data-want="${k}">${l}</button>`).join('')}</div>` : ''}
-  ${b.st === 'now' ? `<div class="row" style="gap:8px;margin-top:10px"><label class="f grow" style="margin:0"><span>${B.isAudio(b) ? 'Πού έφτασα (ώ:λλ)' : 'Σελίδα'}</span><input name="at" value="${esc(b.at || '')}" inputmode="${B.isAudio(b) ? 'text' : 'numeric'}" placeholder="${B.isAudio(b) ? 'π.χ. 3:20' : ''}"></label>
-    <label class="f grow" style="margin:0"><span>από</span><input name="len" value="${esc(b.len || '')}" placeholder="${B.isAudio(b) ? 'π.χ. 9:45' : 'σελίδες'}"></label></div>
+  ${b.st === 'now' ? `<div class="row" style="gap:8px;margin-top:10px"><label class="f grow" style="margin:0"><span>${B.isAudio(b) ? 'Πού έφτασα (ώ:λλ)' : 'Σελίδα'}</span><input name="at" value="${esc(b.at || '')}" inputmode="${B.isAudio(b) ? 'text' : 'numeric'}"></label>
+    <label class="f grow" style="margin:0"><span>από</span><input name="len" value="${esc(b.len || '')}"></label></div>
     ${p != null ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.round(p * 100)}%"></i></div>` : ''}` : ''}
   ${b.st === 'want' && (b.want || []).includes('buy') ? `<div class="row" style="gap:8px;margin-top:10px"><label class="f grow" style="margin:0"><span>Τιμή €</span><input name="price" inputmode="decimal" value="${esc(String(b.price ?? '').replace('.', ','))}"></label><label class="f grow" style="margin:0"><span>Πού</span><input name="shop" value="${esc(b.shop || '')}"></label></div>
     <button class="btn" data-bought style="width:100%;margin-top:8px">🛒 Το αγόρασα</button>` : ''}
@@ -76,7 +76,7 @@ function bookHtml(b) {
   </div>
 
   <h2>📝 Σύνοψη</h2>
-  <div class="card"><textarea name="summary" rows="${Math.max(3, Math.min(14, String(b.summary || '').split('\n').length + 2))}" placeholder="Τι λέει το βιβλίο, με δικά σου λόγια">${esc(b.summary || '')}</textarea></div>
+  <div class="card"><textarea name="summary" rows="${Math.max(3, Math.min(14, String(b.summary || '').split('\n').length + 2))}">${esc(b.summary || '')}</textarea></div>
 
   <h2>🔑 Κύρια σημεία</h2>
   <div class="card">${(b.points || []).map((x, i) => `<div class="row" style="gap:6px;padding:4px 0;border-bottom:1px solid var(--line)"><span class="grow">• ${esc(x)}</span><button class="btn sm ghost" data-pup="${i}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm ghost" data-pdel="${i}">✕</button></div>`).join('')}
@@ -86,8 +86,8 @@ function bookHtml(b) {
   <div class="card">${(b.notes || []).map((n) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:6px;align-items:flex-start"><span class="grow" style="white-space:pre-wrap">${esc(n.t)}</span>
       <button class="btn sm ghost" data-nstar="${n.id}" title="Αγαπημένη">${n.star ? '⭐' : '☆'}</button><button class="btn sm ghost" data-ndel="${n.id}">✕</button></div>
       <div class="small muted">${[n.loc ? (B.isAudio(b) ? '⏱ ' : 'σ. ') + esc(n.loc) : '', n.todo ? '📌 να το κρατήσω' : '', n.d ? dFull(n.d) : ''].filter(Boolean).join(' · ')}</div></div>`).join('')}
-    <textarea name="nt" rows="3" placeholder="Μια σκέψη, μια φράση, κάτι να θυμάμαι…" style="margin-top:8px"></textarea>
-    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><input name="nloc" placeholder="${B.isAudio(b) ? 'λεπτό π.χ. 2:15:30' : 'σελίδα'}" style="width:130px"><label class="row small" style="gap:4px"><input type="checkbox" name="nstar" style="width:auto"> ⭐</label><label class="row small" style="gap:4px"><input type="checkbox" name="ntodo" style="width:auto"> 📌 να το κρατήσω</label><span class="grow"></span><button class="btn sm primary" data-nadd>Προσθήκη</button></div></div>
+    <textarea name="nt" rows="3" style="margin-top:8px"></textarea>
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><input name="nloc" placeholder="${B.isAudio(b) ? 'Λεπτό' : 'Σελίδα'}" style="width:130px"><label class="row small" style="gap:4px"><input type="checkbox" name="nstar" style="width:auto"> ⭐</label><label class="row small" style="gap:4px"><input type="checkbox" name="ntodo" style="width:auto"> 📌 να το κρατήσω</label><span class="grow"></span><button class="btn sm primary" data-nadd>Προσθήκη</button></div></div>
 
   <h2>🤝 Δανεικό</h2>
   <div class="card">${b.lent?.to ? `<div class="row"><span class="grow">Το έχει ${esc(b.lent.to)}${b.lent.d ? ' από ' + dFull(b.lent.d) : ''}</span><button class="btn sm" data-back-lent>Επέστρεψε ✓</button></div>`
@@ -101,7 +101,7 @@ function bookHtml(b) {
 function editSheet(ui, b0 = null) {
   let f = b0 ? { ...b0 } : { st: tab === 'want' || tab === 'star' || tab === 'all' ? 'want' : tab === 'done' ? 'done' : 'now', fmt: 'paper', want: wantF ? [wantF] : [] };
   const html = () => `<div class="mid">${b0 ? 'Στοιχεία βιβλίου' : 'Νέο βιβλίο'}</div>
-    ${b0 ? '' : `<div style="display:flex;gap:6px;align-items:center;margin:8px 0 4px"><input name="fq" placeholder="🔎 Βρες το: τίτλος ή συγγραφέας" style="flex:1;min-width:0" enterkeyhint="search"><button type="button" class="btn sm primary" data-fq style="flex:none;width:auto;margin:0">🔎</button></div><div data-fres></div>
+    ${b0 ? '' : `<div style="display:flex;gap:6px;align-items:center;margin:8px 0 4px"><input name="fq" placeholder="🔎" style="flex:1;min-width:0" enterkeyhint="search"><button type="button" class="btn sm primary" data-fq style="flex:none;width:auto;margin:0">🔎</button></div><div data-fres></div>
       <label class="btn" style="text-align:center;margin:4px 0 8px">📷 Από το barcode (ISBN) — φωτογραφία<input type="file" accept="image/*" data-isbn hidden></label>`}
     ${b0 ? '' : photoBtn.replace('margin-top:6px', 'margin:0 0 8px')}
     ${f.cover ? `<div class="center"><img src="${esc(f.cover)}" style="height:90px;border-radius:6px"></div>` : ''}
@@ -110,10 +110,10 @@ function editSheet(ui, b0 = null) {
     <div class="chips" style="margin-bottom:8px">${B.FMT.map(([k, i, l]) => `<button type="button" class="chip ${f.fmt === k ? 'on' : ''}" data-fmt="${k}">${i} ${l}</button>`).join('')}</div>
     <div class="chips" style="margin-bottom:8px">${B.ST.map(([k, l]) => `<button type="button" class="chip ${f.st === k ? 'on' : ''}" data-fst="${k}">${l}</button>`).join('')}</div>
     ${f.st === 'want' ? `<div class="chips" style="margin-bottom:8px">${B.WANT.map(([k, l]) => `<button type="button" class="chip ${(f.want || []).includes(k) ? 'on' : ''}" data-fw="${k}">${l}</button>`).join('')}</div>` : ''}
-    <div class="grid2"><label class="f"><span>${f.fmt === 'audio' ? 'Διάρκεια (ώ:λλ)' : 'Σελίδες'}</span><input name="len" value="${esc(f.len || '')}"></label><label class="f"><span>Πού το έχω</span><input name="where" value="${esc(f.where || '')}" placeholder="${f.fmt === 'audio' ? 'Storytel, Audible…' : 'δικό μου, βιβλιοθήκη…'}" list="bk-where"></label></div>
+    <div class="grid2"><label class="f"><span>${f.fmt === 'audio' ? 'Διάρκεια (ώ:λλ)' : 'Σελίδες'}</span><input name="len" value="${esc(f.len || '')}"></label><label class="f"><span>Πού το έχω</span><input name="where" value="${esc(f.where || '')}" list="bk-where"></label></div>
     <datalist id="bk-where">${[...new Set(['Δικό μου', 'Δανεικό', 'Βιβλιοθήκη', 'Storytel', 'Audible', 'Kindle', ...B.all().map((x) => x.where).filter(Boolean)])].map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
     ${f.st !== 'want' ? `<div class="grid2"><label class="f"><span>Ξεκίνησε</span><input type="date" name="start" value="${esc(f.start || '')}"></label>${f.st === 'done' || f.st === 'drop' ? `<label class="f"><span>Τελείωσε</span><input type="date" name="end" value="${esc(f.end || today())}"></label>` : ''}</div>` : ''}
-    <label class="f"><span>Ετικέτες (με κόμμα)</span><input name="tags" value="${esc((f.tags || []).join(', '))}" placeholder="π.χ. ψυχολογία, οικονομικά" list="bk-tags"></label><datalist id="bk-tags">${B.tags().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    <label class="f"><span>Ετικέτες (με κόμμα)</span><input name="tags" value="${esc((f.tags || []).join(', '))}" list="bk-tags"></label><datalist id="bk-tags">${B.tags().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     <button class="btn primary" data-ok style="width:100%">${b0 ? 'Αποθήκευση' : 'Προσθήκη'}</button><button class="btn ghost" data-no style="width:100%">Άκυρο</button>`;
   sheet(html(), (el, close) => {
     const read = () => { for (const n of ['title', 'author', 'len', 'where', 'start', 'end']) { const i = el.querySelector(`[name=${n}]`); if (i) f[n] = i.value.trim(); } const t = el.querySelector('[name=tags]'); if (t) f.tags = t.value.split(',').map((x) => x.trim()).filter(Boolean); };
@@ -161,7 +161,7 @@ function editSheet(ui, b0 = null) {
 function pickEdition(ui, b) {
   let q = [b.title, b.author].filter(Boolean).join(' ');
   sheet(`<div class="mid">🔎 Εξώφυλλο και στοιχεία</div><div class="small muted" style="margin:4px 0 8px">Γράψε τίτλο ή συγγραφέα — ψάχνει ελληνικές και ξένες εκδόσεις</div>
-    <div style="display:flex;gap:6px;align-items:center"><input name="q" value="${esc(q)}" placeholder="π.χ. Ο λύκος της στέπας" style="flex:1;min-width:0" enterkeyhint="search"><button class="btn sm primary" data-go style="flex:none;width:auto;margin:0">🔎</button></div>
+    <div style="display:flex;gap:6px;align-items:center"><input name="q" value="${esc(q)}" style="flex:1;min-width:0" enterkeyhint="search"><button class="btn sm primary" data-go style="flex:none;width:auto;margin:0">🔎</button></div>
     ${photoBtn}<div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
     <button class="btn ghost" data-no style="width:100%">Κλείσιμο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;

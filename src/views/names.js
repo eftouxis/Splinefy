@@ -35,7 +35,7 @@ export default {
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span></div>
     <div class="note small" style="margin-bottom:12px">Για να γράφεται κάθε έξοδο πάντα με τον ίδιο τρόπο. Αλλάζει μόνο το όνομα (περιγραφή) — ποσά, ημερομηνίες και κατηγορίες μένουν ίδια. Από εδώ και πέρα, όσο γράφεις, η εφαρμογή σού προτείνει τα ονόματα που ήδη υπάρχουν.</div>
     <h2>Μετονομασία</h2>
-    <input type="search" name="q" placeholder="🔍 Βρες ένα όνομα (π.χ. cosmote)" value="${esc(q)}" style="margin-bottom:8px">
+    <input type="search" name="q" placeholder="🔍" value="${esc(q)}" style="margin-bottom:8px">
     ${n ? `<div class="list">${found.map(([s, c]) => `<div class="item" data-ren="${esc(s)}"><div class="grow"><div class="t">${esc(s)}</div><div class="s">${c} ${c === 1 ? 'φορά' : 'φορές'}</div></div><div class="small" style="color:var(--teal)">Αλλαγή ›</div></div>`).join('') || '<div class="item muted">Τίποτα</div>'}</div>
       ${found.length > 1 ? `<button class="btn" style="width:100%;margin-top:8px" data-renall>Όλα τα παραπάνω (${found.length}) → ένα όνομα</button>` : ''}` : ''}
     <h2>Προτάσεις (${gs.length}) <span class="small muted">· ίδιες λέξεις, άλλη γραφή</span></h2>

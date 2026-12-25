@@ -115,7 +115,7 @@ const formView = {
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${cur ? esc(cur.name) : 'Νέο επαναλαμβανόμενο'}</h1></div>
     ${cur ? '' : seg('kind', [['Έξοδο', 'Έξοδο'], ['Έσοδο', 'Έσοδο']], f.kind)}
     <div class="card" style="margin-top:${cur ? 0 : 10}px">
-      <label class="f"><span>Όνομα</span><input name="name" value="${esc(f.name)}" placeholder="π.χ. Netflix, Ενοίκιο"></label>
+      <label class="f"><span>Όνομα</span><input name="name" value="${esc(f.name)}"></label>
       <div class="grid2"><label class="f"><span>Ποσό</span><input name="a" inputmode="decimal" value="${esc(f.a)}"></label>
       <label class="f"><span>Κατηγορία</span><select name="cat">${categories(f.kind).map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
       ${(() => { const mon = cur && (FQ.toRec({ fq: f.fq, cn: f.cn ?? f.fqn, cu: f.cu ?? f.fqu }) || {}).unit === 'm'; const nx = cur ? nextDate(cur) : null;
@@ -125,7 +125,7 @@ const formView = {
           <label class="f"><span>Ημέρα του μήνα</span><select name="dom">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === dom ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
           ${dom !== Number(nx.slice(8)) ? `<div class="small muted" style="margin:-6px 2px 10px">Από την επόμενη φορά: <b>${dFull(domStart(nx, dom, cur.every || 1))}</b> και μετά κάθε ${dom} του μήνα (οι προηγούμενες μένουν ίδιες).</div>` : ''}`; })()}
       <label class="f"><span>Τελειώνει</span>${seg('endMode', [['never', 'Ποτέ'], ['n', 'Μετά από … φορές'], ['d', 'Σε ημερομηνία']], f.endMode || 'never', 'fit')}</label>
-      ${f.endMode === 'n' ? `<div class="row" style="gap:8px;margin:-4px 0 10px"><input name="endN" inputmode="numeric" value="${esc(f.endN || '')}" placeholder="π.χ. 12" style="width:90px"><span class="small muted grow">${(() => { const n = parseInt(f.endN, 10); const e = n > 0 ? endOf(cur, f, n) : null; return e ? `φορές συνολικά (από ${dFull(firstOf(cur, f))}) · τελευταία <b>${dFull(e)}</b>${e < t ? ' — έχει ήδη τελειώσει' : ''}` : 'φορές συνολικά, μαζί με όσες έγιναν'; })()}</span></div>`
+      ${f.endMode === 'n' ? `<div class="row" style="gap:8px;margin:-4px 0 10px"><input name="endN" inputmode="numeric" value="${esc(f.endN || '')}" style="width:90px"><span class="small muted grow">${(() => { const n = parseInt(f.endN, 10); const e = n > 0 ? endOf(cur, f, n) : null; return e ? `φορές συνολικά (από ${dFull(firstOf(cur, f))}) · τελευταία <b>${dFull(e)}</b>${e < t ? ' — έχει ήδη τελειώσει' : ''}` : 'φορές συνολικά, μαζί με όσες έγιναν'; })()}</span></div>`
         : f.endMode === 'd' ? `<label class="f" style="margin-top:-4px"><span>Τελευταία φορά έως</span><input type="date" name="end" value="${esc(f.end || '')}"></label>` : ''}
       <label class="f"><span>${f.kind === 'Έσοδο' ? 'Τα παίρνει' : 'Πληρώνει'}</span>${seg('payer', [[PA, PA], [PB, PB]], f.payer)}</label>
       ${f.kind === 'Έξοδο' ? forHtml(f, seg)
@@ -134,7 +134,7 @@ const formView = {
         <div class="small muted" style="margin:-6px 2px 10px">${(f.pay || (f.biz ? 'manual' : 'auto')) === 'manual' ? 'Περιμένει ✓ στην αρχική και μετράει την ημέρα που πλήρωσες.' : 'Χρεώνεται μόνο του και μετράει την ημέρα του.'}</div>` : ''}
       ${f.kind === 'Έξοδο' && f.for === PB && !f.withOth ? `<label class="row small" style="margin:-4px 2px 10px"><input type="checkbox" name="ofc" style="width:auto" ${f.ofc && f.ofc !== 'false' ? 'checked' : ''}> 🏢 Έξοδο του γραφείου ${tou(PB)}</label>
         ${f.payer && f.payer !== PB && f.payer !== 'Και οι 2' ? `<label class="row small" style="margin:-6px 2px 10px 26px"><input type="checkbox" name="ooff" style="width:auto" ${f.ooff && f.ooff !== 'false' ? 'checked' : ''}> …και το χρωστάει το γραφείο (όχι ${oN(PB)})</label>` : ''}` : ''}
-      ${f.kind === 'Έσοδο' ? `<label class="f"><span>Φόρος στην εκκαθάριση (%) — π.χ. ενοίκιο</span><input name="taxS" inputmode="decimal" value="${esc(f.taxS ?? (f.tax ? String(Math.round(f.tax * 10000) / 100).replace('.', ',') : ''))}" placeholder="άδειο = κανένας"></label>
+      ${f.kind === 'Έσοδο' ? `<label class="f"><span>Φόρος στην εκκαθάριση (%)</span><input name="taxS" inputmode="decimal" value="${esc(f.taxS ?? (f.tax ? String(Math.round(f.tax * 10000) / 100).replace('.', ',') : ''))}"></label>
         <div class="small muted" style="margin:-6px 2px 10px">Με φόρο: στα έσοδα μπαίνει μόνο το καθαρό· ο φόρος μαζεύεται στις Οφειλές → «Εφορία» μέχρι να πληρωθεί στην εκκαθάριση.</div>` : ''}
       ${cur ? '' : `<label class="f"><span>Ημερομηνία (πρώτη φορά)</span><input type="date" name="start" value="${esc(f.start || '')}"></label>`}
 

@@ -112,13 +112,13 @@ export function lessonSheet(stu, d, ui) {
   sheet(`<div class="row"><div class="grow"><div class="mid">${esc(L.label(st))}</div><div class="small muted">${dShort(d)} ${d.slice(0, 4)}${hol ? ' · ' + esc(hol.name) : ''}</div></div>
       <div class="small muted right">${sched ? 'Πρόγραμμα: ' + hoursTxt(sched) : 'Εκτός προγράμματος'}<br>${(() => { const b = L.balance(stu); return Math.abs(b) < 0.005 ? 'εξοφλημένος' : b > 0 ? `<b class="neg">χρωστάει ${eur(b)}</b>` : `<span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(stu); return pp?.n ? ` · ${pp.n} μαθ. ως ${dShort(pp.until || d)}` : ''; })()}</span>`; })()}</div></div>
     <label class="f" style="margin-top:12px"><span>Ώρες</span>${segBtns('h', opts.map((x) => [x, x ? fmtH(x) : 'Δεν έγινε']), h)}</label>
-    <div class="grid2"><label class="f"><span>Άλλη διάρκεια (π.χ. 1:20)</span><input name="hx" inputmode="decimal" placeholder="${fmtH(h)}"></label>
+    <div class="grid2"><label class="f"><span>Άλλη διάρκεια</span><input name="hx" inputmode="decimal" placeholder="${fmtH(h)}"></label>
       <label class="f"><span>Ώρα έναρξης</span><input type="time" name="t0" value="${esc(startHM(time))}"></label></div>
     <div class="small muted" data-valtxt></div>
     <label class="row small" style="gap:8px;margin:10px 2px"><input type="checkbox" name="onl" style="width:auto" ${L.online(stu, d) ? 'checked' : ''}> 💻 Διαδικτυακό</label>
     ${(() => { const on = L.notes(stu).filter((n) => n.d === d || (n.imp && !n.done && n.d < d)); return on.length ? `<div class="note small" style="margin:8px 0">${on.map((n) => `<div class="row" style="margin:3px 0"><span class="grow">${n.imp ? (n.done ? '✓ ' : '📌 ') : '📝 '}${esc(n.text)}${n.d !== d ? ` <span class="muted">(${dShort(n.d)})</span>` : ''}</span>${n.imp && !n.done ? `<button type="button" class="btn sm" data-ndone="${esc(n.id)}" style="width:auto">✓</button>` : ''}</div>`).join('')}</div>` : ''; })()}
-    <label class="f"><span>📌 Για την επόμενη φορά (στην αρχική από την προηγούμενη μέρα)</span><input name="nimp" placeholder="π.χ. γράφει διαγώνισμα την Παρασκευή"></label>
-    <label class="f"><span>📝 Σημείωση μαθήματος</span><input name="nnote" placeholder="π.χ. πήρε 18 στο τεστ, κάναμε εξισώσεις"></label>
+    <label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp"></label>
+    <label class="f"><span>📝 Σημείωση μαθήματος</span><input name="nnote"></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>
     ${l?.ov && sched ? '<button class="btn" data-reset>Όπως το πρόγραμμα</button>' : ''}
     ${l?.h > 0 && sched ? '<button class="btn" data-move>↔ Μεταφορά σε άλλη μέρα (μόνο αυτό)</button>' : ''}
@@ -226,9 +226,9 @@ export function paySheet(ui, stu0 = null, tx = null) {
     <div class="small muted center" data-bal style="margin:6px 0 10px"></div>
     <div class="grid2"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${tx ? tx.d : today()}"></label>
     <label class="f"><span>Σημείωση</span><input name="note" value="${esc(tx?.note || '')}"></label></div>
-    <label class="f"><span>Αφορά μήνα (π.χ. εξόφληση Οκτωβρίου)</span><select name="mm"></select></label>
-    <label class="f"><span>📌 Για την επόμενη φορά (στην αρχική από την προηγούμενη μέρα)</span><input name="nimp" placeholder="π.χ. γράφει διαγώνισμα την Παρασκευή"></label>
-    <label class="f"><span>📝 Σημείωση μαθητή (στην καρτέλα του)</span><input name="nnote" placeholder="π.χ. θέλει επανάληψη στις εξισώσεις"></label>
+    <label class="f"><span>Αφορά μήνα</span><select name="mm"></select></label>
+    <label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp"></label>
+    <label class="f"><span>📝 Σημείωση μαθητή</span><input name="nnote"></label>
     <button class="btn primary" data-ok>${tx ? 'Αποθήκευση' : 'Καταχώριση'}</button>
     ${tx ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const inp = el.querySelector('[name=a]');
@@ -363,7 +363,7 @@ export function bindNotes(root, ui) {
 /** add / edit a note on the student's card */
 export function noteSheet(ui, stu, n = null) {
   sheet(`<div class="mid">${n ? 'Σημείωση' : 'Νέα σημείωση'} · ${esc(L.label(L.student(stu)))}</div>
-    <label class="f" style="margin-top:10px"><span>Κείμενο</span><input name="text" value="${esc(n?.text || '')}" placeholder="π.χ. διαγώνισμα Παρασκευή, βαθμός 17"></label>
+    <label class="f" style="margin-top:10px"><span>Κείμενο</span><input name="text" value="${esc(n?.text || '')}"></label>
     <div class="grid2"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(n?.d || today())}"></label>
     <label class="row small" style="margin-top:22px"><input type="checkbox" name="imp" style="width:auto" ${n?.imp || !n ? 'checked' : ''}> <span>📌 Θύμισέ το την επόμενη φορά</span></label></div>
     <label class="f" data-showf><span>Να εμφανιστεί στην αρχική από</span><input type="date" name="show" value="${esc(n?.show || '')}"></label>
@@ -595,7 +595,7 @@ export function msgSheet(ui, stu, kind0 = 'remind', opt = {}) {
   sheet(`<div class="mid">💬 Μήνυμα · ${esc(L.label(st))}</div>
     <div class="chips" data-mk style="margin:10px 0">${MSG_KINDS.map(([v, l]) => `<button type="button" class="chip ${v === kind ? 'on' : ''}" data-val="${v}">${l}</button>`).join('')}</div>
     <label class="f"><span>Σε ποιον</span><div class="seg" data-mto>${ph.map(([v, l, n]) => `<button type="button" data-val="${v}" class="${v === to ? 'on' : ''}">${l}<div class="small" style="font-weight:400;opacity:.7">${esc(n)}</div></button>`).join('')}</div></label>
-    <label class="f"><span>Κείμενο (το αλλάζεις αν θες)</span><textarea name="txt" rows="4"></textarea></label>
+    <label class="f"><span>Κείμενο</span><textarea name="txt" rows="4"></textarea></label>
     <a class="btn primary" data-send style="display:block;text-align:center">📨 Άνοιγμα στα μηνύματα</a>
     <button class="btn" data-copy>📋 Αντιγραφή κειμένου</button><button class="btn ghost" data-no>Κλείσιμο</button>`, (el, close) => {
     const ta = el.querySelector('[name=txt]'); const send = el.querySelector('[data-send]');

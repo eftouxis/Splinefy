@@ -16,23 +16,23 @@ export const editView = {
     const t = today(); const pr = st ? L.priceAt(st) : {};
     return `<div class="top">${back(st ? `#/lessons/s/${st.id}` : '#/lessons')}<h1>${st ? 'Επεξεργασία μαθητή' : 'Νέος μαθητής'}</h1></div>
     <div class="card">
-      <label class="f"><span>Ονοματεπώνυμο</span><input name="full" value="${esc(st?.full || st?.name || '')}" placeholder="π.χ. Γιάννης Παπαδόπουλος"></label>
+      <label class="f"><span>Ονοματεπώνυμο</span><input name="full" value="${esc(st?.full || st?.name || '')}"></label>
       <div class="small muted" style="margin:-4px 2px 10px">Φαίνεται με το μικρό όνομα· με το επώνυμο μόνο αν δύο ενεργοί μαθητές έχουν το ίδιο όνομα.</div>
       <div class="grid2"><label class="f"><span>Τιμή μαθήματος (€)</span><input name="price" inputmode="decimal" value="${esc(String(pr.price ?? '').replace('.', ','))}"></label>
-      <label class="f"><span>Διάρκεια (ώρες:λεπτά, π.χ. 1:20)</span><input name="dur" inputmode="decimal" value="${pr.dur ? fmtH(pr.dur) : '1:00'}"></label></div>
+      <label class="f"><span>Διάρκεια (ώρες:λεπτά)</span><input name="dur" inputmode="decimal" value="${pr.dur ? fmtH(pr.dur) : '1:00'}"></label></div>
       <div class="small muted" data-rate style="margin:-4px 2px 10px"></div>
       <div class="grid2"><label class="f"><span>Ξεκίνησε</span><input type="date" name="start" value="${esc(st?.start || t)}"></label>
       <label class="f"><span>Τελευταίο μάθημα (κενό = ως το τέλος της χρονιάς)</span><input type="date" name="end" value="${esc(st?.end || '')}"></label></div>
-      <label class="f"><span>📅 Όνομα στο ημερολόγιο (αν διαφέρει)</span><input name="cal" value="${esc(st?.cal || '')}" placeholder="όπως το γράφεις στο Google Calendar"></label>
-      <label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}" placeholder="π.χ. Οδός 12 — όπως στην Τοποθεσία του ημερολογίου"></label>
-      <label class="f"><span>Σημειώσεις</span><input name="note" value="${esc(st?.note || '')}" placeholder="π.χ. Γ΄ Λυκείου · γονιός: …"></label>
-      <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}" placeholder="μαθητής, γονιός, φίλος…"></label>
+      <label class="f"><span>📅 Όνομα στο ημερολόγιο (αν διαφέρει)</span><input name="cal" value="${esc(st?.cal || '')}"></label>
+      <label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}"></label>
+      <label class="f"><span>Σημειώσεις</span><input name="note" value="${esc(st?.note || '')}"></label>
+      <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}"></label>
       <datalist id="refList">${[...new Set([...L.students().filter((x) => x.id !== st?.id).map((x) => x.full || x.name), ...L.students().map((x) => x.ref)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
-      <div class="grid2"><label class="f"><span>📱 Κινητό μαθητή</span><input name="ph" type="tel" inputmode="tel" value="${esc(st?.ph || '')}" placeholder="69…"></label>
-      <label class="f"><span>📱 Κινητό γονιού</span><input name="php" type="tel" inputmode="tel" value="${esc(st?.php || '')}" placeholder="69…"></label></div>
+      <div class="grid2"><label class="f"><span>📱 Κινητό μαθητή</span><input name="ph" type="tel" inputmode="tel" value="${esc(st?.ph || '')}"></label>
+      <label class="f"><span>📱 Κινητό γονιού</span><input name="php" type="tel" inputmode="tel" value="${esc(st?.php || '')}"></label></div>
       <details class="more" ${st?.php2 || st?.voc ? 'open' : ''} style="margin:-4px 0 10px"><summary class="small">Δεύτερος γονιός · πώς τον λέω στα μηνύματα ▾</summary>
         <div class="grid2"><label class="f"><span>📱 Κινητό 2ου γονιού</span><input name="php2" type="tel" inputmode="tel" value="${esc(st?.php2 || '')}"></label>
-        <label class="f"><span>Στα μηνύματα: «Καλημέρα …!»</span><input name="voc" value="${esc(st?.voc || '')}" placeholder="αυτόματα από το όνομα"></label></div></details>
+        <label class="f"><span>Στα μηνύματα: «Καλημέρα …!»</span><input name="voc" value="${esc(st?.voc || '')}"></label></div></details>
       <label class="f"><span>💶 Πώς πληρώνει</span><div class="seg" data-paym>${L.PAYMODES.map(([v, l]) => `<button type="button" data-val="${v}" class="${(st?.pay || 'none') === v ? 'on' : ''}">${l}</button>`).join('')}</div></label>
 
       <details class="more" ${st?.open ? 'open' : ''}><summary>Περισσότερα ▾</summary>
@@ -47,7 +47,7 @@ export const editView = {
     bindBack(root, ui);
     const st = id === 'new' ? null : L.student(id);
     const g = (n) => root.querySelector(`[name=${n}]`).value.trim();
-    const rate = () => { const p = parseAmount(g('price')), d = hrs(g('dur')); root.querySelector('[data-rate]').textContent = p && d ? `Διάρκεια ${hoursTxt(d)} · ${eur(p)} το μάθημα = ${eur(p / d)} την ώρα` : 'Διάρκεια: π.χ. 1:20 = 1 ώρα και 20 λεπτά, 1,5 = μιάμιση ώρα'; };
+    const rate = () => { const p = parseAmount(g('price')), d = hrs(g('dur')); root.querySelector('[data-rate]').textContent = p && d ? `Διάρκεια ${hoursTxt(d)} · ${eur(p)} το μάθημα = ${eur(p / d)} την ώρα` : ''; };
     let paym = st?.pay || 'none';
     root.querySelectorAll('[data-paym] button').forEach((b) => b.addEventListener('click', () => { paym = b.dataset.val; root.querySelectorAll('[data-paym] button').forEach((x) => x.classList.toggle('on', x === b)); }));
     rate(); root.querySelector('[name=price]').addEventListener('input', rate); root.querySelector('[name=dur]').addEventListener('input', rate);
@@ -176,7 +176,7 @@ function salAddSheet(ui, Y) {
   const cur = t.slice(0, 7); const def = months.includes(cur) ? cur : months[0];
   const opt = (sel) => months.map((m) => `<option value="${m}" ${m === sel ? 'selected' : ''}>${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('');
   sheet(`<div class="mid">Αναμενόμενος μισθός</div>
-    <label class="f" style="margin-top:10px"><span>Από πού (π.χ. Σχολείο, ΔΥΠΑ)</span><input name="src" list="srcs" value="${esc(srcs[srcs.length - 1] || '')}"><datalist id="srcs">${srcs.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></label>
+    <label class="f" style="margin-top:10px"><span>Από πού</span><input name="src" list="srcs" value="${esc(srcs[srcs.length - 1] || '')}"><datalist id="srcs">${srcs.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></label>
     <label class="f"><span>Ποσό κάθε μήνα</span><input name="a" inputmode="decimal"></label>
     <div class="grid2"><label class="f"><span>Από μήνα</span><select name="m1">${opt(def)}</select></label><label class="f"><span>Έως μήνα</span><select name="m2">${opt(months[11])}</select></label></div>
     <button class="btn primary" data-ok>Προσθήκη</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
@@ -272,7 +272,7 @@ export const holView = {
 function holSheet(ui, h) {
   let kind = h?.kind || 'αργία';
   sheet(`<div class="mid">${h ? 'Αργία' : 'Νέα αργία'}</div>
-    <label class="f" style="margin-top:10px"><span>Περιγραφή</span><input name="name" value="${esc(h?.name || '')}" placeholder="π.χ. Διακοπές μας"></label>
+    <label class="f" style="margin-top:10px"><span>Περιγραφή</span><input name="name" value="${esc(h?.name || '')}"></label>
     <div class="grid2"><label class="f"><span>Από</span><input type="date" name="from" value="${esc(h?.from || today())}"></label>
     <label class="f"><span>Έως (κενό = μία μέρα)</span><input type="date" name="to" value="${esc(h && h.to !== h.from ? h.to : '')}"></label></div>
     <label class="f"><span>Τύπος</span><div class="seg" data-seg="kind">${[['αργία', 'Αργία (χωρίς μαθήματα)'], ['γιορτή', 'Γιορτή'], ['ειδική', 'Ειδική']].map(([v, l]) => `<button type="button" data-val="${v}" class="${v === kind ? 'on' : ''}">${l}</button>`).join('')}</div></label>

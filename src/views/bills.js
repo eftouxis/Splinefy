@@ -105,7 +105,7 @@ function kind(k) {
   ${mTable}
   ${yTable}
   <h2>Λογαριασμοί</h2>
-  <input type="search" name="bq" placeholder="🔍 ποσό, μήνας, περίοδος…" value="${esc(bq)}" style="margin-bottom:8px">
+  <input type="search" name="bq" placeholder="🔍" value="${esc(bq)}" style="margin-bottom:8px">
   <div class="list">${lq.map((b) => `<div class="item click" data-edit="${esc(b.sp)}/${esc(b.id)}"><div class="grow"><div class="t">${dFull(b.d)}${b.period ? ` <span class="small muted">· ${esc(b.period)}</span>` : ''}</div>
     <div class="s">${esc(b.desc)}${b.cons ? ` · ${num(b.cons, 2).replace(/,00$/, '')} ${u || ''}${u && b.a ? ` · ${num(b.a / b.cons, 3)} €/${u}` : ''}` : ''}${b.heat || b.fix ? ` · 🔥 ${eur((b.heat || 0) + (b.fix || 0))}` : ''}</div></div><div class="amt">${eur(b.a)}</div></div>`).join('') || `<div class="item muted">${bq ? 'Κανένας με αυτό' : 'Κανένας σε αυτό το διάστημα'}</div>`}</div>`;
 }

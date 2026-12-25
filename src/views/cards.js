@@ -47,8 +47,8 @@ function editSheet(c = null) {
   const people = K.people(); const mine = K.mySpace();
   let fmt = c?.fmt || 'QR_CODE', who = c ? c.who || '' : me(), pin = c ? K.pinOf(c) || 0 : 0, icon = c?.icon || null, emo = c?.emo || null;
   sheet(`<div class="mid">${c ? 'Κάρτα' : 'Νέα κάρτα'}</div>
-    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(c?.name || '')}" placeholder="π.χ. Γυμναστήριο, Βρεφικός, ΑΒ"></label>
-    <label class="f"><span>Κωδικός (αυτό που κρύβει το QR / ο αριθμός κάτω από το barcode)</span><textarea name="code" rows="2">${esc(c?.code || '')}</textarea></label>
+    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(c?.name || '')}"></label>
+    <label class="f"><span>Κωδικός</span><textarea name="code" rows="2">${esc(c?.code || '')}</textarea></label>
     <div class="grid2" style="margin:-4px 0 12px">${navigator.mediaDevices?.getUserMedia ? '<button type="button" class="btn" data-scan>📷 Κάμερα</button>' : ''}
       <label class="btn" style="text-align:center">🖼 Από φωτογραφία<input type="file" accept="image/*" data-photo hidden></label></div>
     <div class="grid2"><label class="f"><span>Τύπος</span><select name="fmt">${B.TYPES.map(([v, l]) => `<option value="${v}" ${v === fmt ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -58,11 +58,11 @@ function editSheet(c = null) {
     <div class="small muted" data-whotxt style="margin:-6px 2px 12px"></div>
     <label class="f"><span>Εικονίδιο</span><div class="row" style="gap:8px;flex-wrap:wrap"><div data-iconprev></div>
       <label class="btn sm" style="width:auto">🖼 Εικόνα<input type="file" accept="image/*" data-iconfile hidden></label>
-      <input data-emo value="${esc(emo || '')}" placeholder="ή emoji 🏋️" maxlength="4" style="width:110px">
+      <input data-emo value="${esc(emo || '')}" placeholder="emoji" maxlength="4" style="width:110px">
       <button type="button" class="btn sm ghost" data-iconx style="width:auto">✕ Χωρίς</button></div></label>
     <label class="f"><span>📌 Συντόμευση στο κινητό</span><div class="seg" data-pin>${[0, 1, 2, 3].map((n) => `<button type="button" data-val="${n}" class="${n === pin ? 'on' : ''}">${n ? `📌 ${n}` : '—'}</button>`).join('')}</div></label>
     <div class="small muted" style="margin:-6px 2px 12px">Πατάς παρατεταμένα το εικονίδιο του Splinefy → «Κάρτα ${pin || 'N'}» → σύρ' την στην οθόνη. Ανοίγει κατευθείαν αυτή η κάρτα. Κάθε άτομο έχει τις δικές του.</div>
-    <label class="f"><span>Σημείωση</span><input name="note" value="${esc(c?.note || '')}" placeholder="π.χ. PIN, ισχύει ως…"></label>
+    <label class="f"><span>Σημείωση</span><input name="note" value="${esc(c?.note || '')}"></label>
     <div class="row small" style="gap:14px;margin:0 2px 12px"><label class="row" style="gap:6px"><input type="checkbox" name="star" style="width:auto" ${c?.star ? 'checked' : ''}> ⭐ Πάνω πάνω</label>
       <label class="row" style="gap:6px"><input type="checkbox" name="arch" style="width:auto" ${c?.arch ? 'checked' : ''}> 🗄 Στο αρχείο</label></div>
     <button class="btn primary" data-ok>Αποθήκευση</button>
@@ -178,7 +178,7 @@ export default {
     const sorts = all.length > 1 ? `<div class="row small" style="gap:6px;margin:-2px 0 10px;flex-wrap:wrap"><span class="muted">Σειρά:</span>${K.SORTS.map(([v, t]) => `<button class="chip ${sm === v ? 'on' : ''}" data-sort="${v}" style="margin:0">${t}</button>`).join('')}</div>` : '';
     const grid = (x) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${x.map(tile).join('')}</div>`;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span>${all.length ? '<button class="btn sm" data-wid style="width:auto">📲 Widget</button>' : ''}<button class="btn sm primary" data-new style="width:auto">+ Κάρτα</button></div>
-      ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση κάρτας…" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}${sorts}
+      ${all.length > 6 ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="🔍" autocomplete="off">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}${chips}${sorts}
       ${all.length ? (act.length ? grid(act) : `<div class="card muted center">Καμία κάρτα εδώ.</div>`) : `<div class="card"><b>QR και barcodes σε ένα σημείο</b><div class="small muted" style="margin:6px 0 10px">Κάρτες πόντων, γυμναστήριο, σταθμός, εισιτήρια — δικές σου, ${tou(PB)} ή κοινές. Πρόσθεσε μία με «+ Κάρτα» ή φέρε όλες από το Catima.</div></div>`}
       ${arch.length ? `<button class="btn ghost" data-arch style="margin-top:10px">🗄 Αρχείο (${arch.length}) ${showArch ? '▴' : '▾'}</button>${showArch ? grid(arch) : ''}` : ''}
       <label class="btn" style="width:100%;margin-top:14px">📥 Εισαγωγή από Catima (.zip ή .csv)<input type="file" accept=".zip,.csv,application/zip,text/csv" data-imp hidden></label>`;

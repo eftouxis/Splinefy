@@ -2,7 +2,7 @@ import { PA, PB, KID, tou } from '../who.js';
 import { esc, today } from '../util.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
-import { CONFIG } from '../config.js';
+import { CONFIG, VERSION, VDATE } from '../config.js';
 import * as EX from '../export.js';
 import { startBal, mySpace } from './list.js';
 import { eur, dFull } from '../util.js';
@@ -31,7 +31,7 @@ function exportSheet(ui) {
   sheet(`<div class="mid">⬇ Εξαγωγή σε Excel</div>
     <div class="list" style="margin:8px 0">${parts.map(([k, n]) => `<label class="item"><input type="checkbox" data-part="${k}" checked style="width:auto"><div class="grow t">${n}</div></label>`).join('')}</div>
     <div class="grid2"><label class="small muted">Από<input type="date" data-from></label><label class="small muted">Έως<input type="date" data-to></label></div>
-    <input data-q placeholder="Μόνο όσα περιέχουν… (π.χ. βενζίνη)" autocomplete="off" style="margin:8px 0">
+    <input data-q placeholder="🔍" autocomplete="off" style="margin:8px 0">
     <button class="btn primary" data-go style="width:100%">⬇ Excel</button>`, (el, close) => {
     el.querySelector('[data-go]').addEventListener('click', async (e) => {
       const sel = new Set([...el.querySelectorAll('[data-part]:checked')].map((x) => x.dataset.part));
@@ -103,7 +103,7 @@ export default {
     ${hasLessons() ? (() => { const g = GC.pref(); return `<h2>Google Calendar (μαθήματα)</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Διαβάζει (μόνο διαβάζει) τα ιδιαίτερα από το ημερολόγιό σου. Αλλαγές ώρας, ημέρας και διάρκειας περνάνε μόνες τους· για νέο μάθημα ή μάθημα που λείπει σε ρωτάει στα Μαθήματα.</div>
       <div class="row small" style="margin-bottom:10px"><span class="grow">${GC.viaScript() ? '✓ Αυτόματα σε κάθε άνοιγμα, μέσω του script' : GC.scriptIsOld() ? '⚠ Το script απαντά με την παλιά έκδοση — ξανά «Νέα έκδοση» στην ανάπτυξη· ως τότε με σύνδεση Google' : !RM.pref().url ? 'Με σύνδεση Google (λήγει σε ~1 ώρα) — βάλε τη διεύθυνση του script στις «Υπενθυμίσεις με email» παρακάτω για αυτόματο έλεγχο' : '⚠ Λείπει το «Κλειδί» στις «Υπενθυμίσεις με email» παρακάτω (στο script: εκτέλεση «showKey», έρχεται με email) — ως τότε με σύνδεση Google'}${GC.last.at ? `<br><span class="muted">τελευταίος έλεγχος ${new Date(GC.last.at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })} · ${GC.last.via === 'script' ? 'μέσω script' : 'μέσω Google'}</span>` : ''}</span><button class="btn sm" data-gcnow style="width:auto">🔄 Έλεγχος τώρα</button></div>
-      ${GC.viaScript() ? '<details class="small" style="margin-bottom:8px"><summary class="muted" style="cursor:pointer">Σύνδεση Google (δεν χρειάζεται με το script) ▾</summary>' : ''}<label class="f"><span>Client ID (από το Google Cloud)</span><input name="gcid" value="${esc(g.client || '')}" placeholder="…apps.googleusercontent.com"></label>${GC.viaScript() ? '</details>' : ''}
+      ${GC.viaScript() ? '<details class="small" style="margin-bottom:8px"><summary class="muted" style="cursor:pointer">Σύνδεση Google (δεν χρειάζεται με το script) ▾</summary>' : ''}<label class="f"><span>Client ID</span><input name="gcid" value="${esc(g.client || '')}"></label>${GC.viaScript() ? '</details>' : ''}
       <label class="f"><span>Ημερολόγιο</span><input name="gcal" value="${esc(g.cal || 'Εργασία')}"></label>
       <label class="f"><span>Να κοιτάει από</span><input type="date" name="gfrom" value="${esc(g.from || today())}"></label>
       <button class="btn sm primary" data-gconnect>${g.client && g.from ? 'Αποθήκευση & δοκιμή' : 'Σύνδεση'}</button>${g.client && g.from ? ' <span class="small pos">✓ ενεργό</span>' : ''}</div>`; })() : ''}
@@ -112,15 +112,15 @@ export default {
       <div class="muted" style="margin-top:6px">Πατώντας την ειδοποίηση ανοίγει το σωστό σημείο. Ποιο φάρμακο / ποια εργασία: στο καθένα, «Ειδοποίηση» → «🔔 Κινητό».</div></div>`; })() : ''}
     ${RM.available() ? (() => { const r = RM.pref(); return `<h2>Υπενθυμίσεις με email</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Οι ✅ Εργασίες (το πρωί που λήγουν), τα 💊 Φάρμακα (στην ώρα κάθε δόσης)${hasLessons() ? ' και οι σημειώσεις 📌 των μαθητών' : ''} σου έρχονται με email — ή, όπου διάλεξες «🔔 Στο κινητό», σαν ειδοποίηση από το Google Ημερολόγιο «Splinefy». Μέσα από το δικό σου Google (Apps Script) — φεύγουν μόνο το κείμενο και η μέρα, τίποτα οικονομικό.</div>
-      <label class="f"><span>Διεύθυνση του script (…/exec)</span><input name="rmurl" value="${esc(r.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-      <label class="f"><span>Κλειδί (σου ήρθε με email όταν έτρεξες το «setup»)</span><input name="rmkey" value="${esc(r.key || '')}" autocomplete="off" placeholder="π.χ. 3f9a…"></label>
-      <label class="f"><span>Email ${store.state.user === PA ? tou(PB) : tou(PA)} (για τα 💊 Φάρμακα που τσεκάρετε «και οι δύο»)</span><input name="rmcc" type="email" value="${esc(r.cc || '')}" placeholder="προαιρετικά"></label>
+      <label class="f"><span>Διεύθυνση του script</span><input name="rmurl" value="${esc(r.url || '')}"></label>
+      <label class="f"><span>Κλειδί</span><input name="rmkey" value="${esc(r.key || '')}" autocomplete="off"></label>
+      <label class="f"><span>Email ${store.state.user === PA ? tou(PB) : tou(PA)}</span><input name="rmcc" type="email" value="${esc(r.cc || '')}"></label>
       <button class="btn sm primary" data-rmsave>Αποθήκευση & δοκιμή</button>${r.url ? ' <span class="small pos">✓ ενεργό</span> <button class="btn sm" data-rmoff>Σταμάτημα</button>' : ''}
       <button type="button" class="btn sm" data-rmcopy style="width:auto;margin-left:6px">📋 Κώδικας script</button></div>`; })() : ''}
     <h2>Σάρωση αποδείξεων (QR)</h2>
     <div class="card">${(() => { const q = store.records('pref').find((x) => x.id === 'qr') || {}; return `<div class="small muted" style="margin-bottom:8px">Με τον δικό σου Cloudflare Worker η σάρωση παίρνει τα στοιχεία από τη σελίδα της απόδειξης (QR). Χωρίς αυτόν διαβάζει τη φωτογραφία.</div>
-      <label class="f"><span>Διεύθυνση Worker</span><input name="qrw" value="${esc(q.worker || '')}" placeholder="https://splinefy-qr.….workers.dev"></label>
-      <label class="f"><span>Κλειδί</span><input name="qrk" value="${esc(q.key || '')}" placeholder="το KEY που έβαλες στο Cloudflare"></label>
+      <label class="f"><span>Διεύθυνση Worker</span><input name="qrw" value="${esc(q.worker || '')}"></label>
+      <label class="f"><span>Κλειδί</span><input name="qrk" value="${esc(q.key || '')}"></label>
       <button class="btn sm" data-qrsave>Αποθήκευση</button>${q.worker ? ' <span class="small pos">✓ ενεργό</span>' : ''}`; })()}</div>
     <h2>Εισαγωγή</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Αρχεία που φτιάχτηκαν από τα Excel (οικονομικά ή μαθήματα). Μετά ανεβαίνουν μόνα τους στο OneDrive.</div>
@@ -129,10 +129,9 @@ export default {
     <div class="card"><div class="chips">${[['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([v, l]) => `<button class="chip ${theme === v ? 'on' : ''}" data-theme="${v}">${l}</button>`).join('')}</div></div>
     <details class="small muted center" style="margin:16px 0 4px"><summary style="cursor:pointer">Σε αυτή τη συσκευή: ${esc(S.user || '—')} (αλλαγή)</summary>
       <div class="chips" style="justify-content:center;margin-top:6px">${[PA, PB].map((u) => `<button class="chip ${S.user === u ? 'on' : ''}" data-user="${u}">${u}</button>`).join('')}</div><a href="#/who" style="display:inline-block;margin-top:8px">✎ Ονόματα: ${PA} · ${PB}${KID === 'Παιδί' ? '' : ' · ' + KID}</a></details>
-    <div class="small muted center" style="margin:4px 0 16px">Συσκευή ${esc(S.device)} · <a href="#/changelog">έκδοση <span data-ver>…</span> · Τι άλλαξε ›</a></div>`;
+    <div class="small muted center" style="margin:4px 0 16px">Συσκευή ${esc(S.device)} · έκδοση ${VERSION} (${VDATE})</div>`;
   },
   mount(root, p, ui) {
-    import('./changelog.js').then(({ VERSION, LOG }) => { const v = root.querySelector('[data-ver]'); if (v) v.textContent = `${VERSION} (${LOG[0][1].slice(0, 5)})`; }).catch(() => {});
     if (signed === null) sync.signedIn().then((s) => { signed = s; if (location.hash.startsWith('#/settings')) ui.render(); });
     if (!bkInfo || Date.now() - (bkInfo._at || 0) > 60000) Promise.all(store.visibleSpaces().map(async (sp) => [sp.id, await BK.lastBackup(sp.id)])).then((l) => { const n = { ...Object.fromEntries(l), _at: Date.now() }; const ch = JSON.stringify({ ...n, _at: 0 }) !== JSON.stringify({ ...(bkInfo || {}), _at: 0 }); bkInfo = n; if (ch && location.hash.startsWith('#/settings')) ui.render(); });
     root.querySelector('[data-restore]')?.addEventListener('click', () => restoreSheet(ui));

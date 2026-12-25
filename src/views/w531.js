@@ -45,14 +45,14 @@ export function body() {
   ${step(3, 'Βοηθητικές (πλάτη, κοιλιακοί)')}
   <div class="card">${W.ACC[day].map(([n, d, how], i) => `<div style="margin:6px 0 10px"><b>${esc(n)}</b> <span class="small muted">· ${esc(d)}</span>
     <div class="small muted" style="margin:2px 0 4px">${esc(how)}</div>
-    <input data-acc="${i}" value="${esc(res.acc[i] ?? '')}" placeholder="τι έκανες (π.χ. 5, 5, 4, 4, 3)" style="padding:6px"></div>`).join('')}</div>
+    <input data-acc="${i}" value="${esc(res.acc[i] ?? '')}" style="padding:6px"></div>`).join('')}</div>
 
   ${step(4, 'Αποθεραπεία')}
   <div class="card small">${esc(W.COOL)}</div>
 
   <div class="card" style="margin-top:14px">
     <label class="f"><span>Ημερομηνία</span><input type="date" data-d value="${esc(res.d || today())}"></label>
-    <label class="f"><span>Σημείωση (προαιρετικά)</span><input data-note value="${esc(res.note || '')}" placeholder="π.χ. ο αστράγαλος οκ, κουρασμένος"></label>
+    <label class="f"><span>Σημείωση (προαιρετικά)</span><input data-note value="${esc(res.note || '')}"></label>
     <button class="btn primary" data-finish style="width:100%">✓ Έκανα την προπόνηση</button>
     <button class="btn ghost" data-skip style="width:100%;margin-top:6px">Παράλειψη αυτής</button></div>
 

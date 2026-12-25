@@ -23,7 +23,7 @@ function planSheet(ui, p) {
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Πόσα τον μήνα (€)</span><input name="m" inputmode="decimal" value="${esc(pl.m ? String(pl.m).replace('.', ',') : '')}"></label>
       <label class="f"><span>Να τελειώσω (μήνας)</span><input type="month" name="end" value=""></label></div>
     <label class="f"><span>Ξεκινάω από</span><input type="month" name="from" value="${esc(pl.from || cur)}"></label>
-    <label class="f"><span>Να μένουν πάντα για απρόβλεπτα (€, προαιρετικά)</span><input name="buf" inputmode="decimal" value="${esc(pl.buffer ? String(pl.buffer).replace('.', ',') : '')}" placeholder="π.χ. 200"></label>
+    <label class="f"><span>Να μένουν πάντα για απρόβλεπτα (€, προαιρετικά)</span><input name="buf" inputmode="decimal" value="${esc(pl.buffer ? String(pl.buffer).replace('.', ',') : '')}"></label>
     <div class="note small" data-prev style="margin-bottom:10px"></div>
     <button class="btn primary" data-ok>Αποθήκευση</button>${p.plan ? '<button class="btn" data-del style="color:var(--red)">Χωρίς πλάνο</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const M = el.querySelector('[name=m]'), E = el.querySelector('[name=end]'), F = el.querySelector('[name=from]'), prev = el.querySelector('[data-prev]');
@@ -100,9 +100,9 @@ function movSheet(ui, pid, k, m) {
   const sugg = ps && ps.due > 0.004 ? String(Math.round(ps.due * 100) / 100).replace('.', ',') : !m && ((k === 'got' && b > 0.005) || (k === 'gave' && b < -0.005)) ? String(Math.round(Math.abs(b) * 100) / 100).replace('.', ',') : '';
   sheet(`<div class="mid">${esc(K.label.replace('Του/της', p.name.endsWith('ς') ? 'Του' : 'Της'))} · ${esc(p.name)}</div><div class="small muted">${esc(K.hint)}</div>
     ${k === 'set' ? `<div class="seg" data-sgn style="margin-top:10px"><button type="button" data-val="1" class="${(m?.sign || 1) > 0 ? 'on' : ''}">Μας χρωστάει</button><button type="button" data-val="-1" class="${(m?.sign || 1) < 0 ? 'on' : ''}">Του χρωστάμε</button></div>` : ''}
-    <input class="amount" name="a" inputmode="decimal" style="margin-top:10px" value="${esc(m ? String(m.a).replace('.', ',') : sugg)}" placeholder="0,00 €">
+    <input class="amount" name="a" inputmode="decimal" style="margin-top:10px" value="${esc(m ? String(m.a).replace('.', ',') : sugg)}" placeholder="€">
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(m?.d || today())}"></label>
-    <label class="f"><span>Τι (προαιρετικά)</span><input name="note" value="${esc(m?.note || '')}" placeholder="π.χ. 1ο τρίμηνο 2026"></label></div>
+    <label class="f"><span>Τι (προαιρετικά)</span><input name="note" value="${esc(m?.note || '')}"></label></div>
     <button class="btn primary" data-ok>Αποθήκευση</button>${m ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
     let sign = m?.sign || 1;
@@ -118,11 +118,11 @@ function movSheet(ui, pid, k, m) {
 }
 export function personSheet(ui, p) {
   sheet(`<div class="mid">${p ? 'Επεξεργασία' : 'Νέο άτομο'}</div>
-    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(p?.name || '')}" placeholder="π.χ. Μαμά, Αδερφή, Νονά"></label>
+    <label class="f" style="margin-top:10px"><span>Όνομα</span><input name="name" value="${esc(p?.name || '')}"></label>
     <label class="f"><span>Σημείωση</span><input name="note" value="${esc(p?.note || '')}"></label>
     <label class="row small" style="margin:0 2px 8px"><input type="checkbox" name="sh" style="width:auto" ${p?._sp === 'shared' ? 'checked' : ''}> <span>👫 Κοινό — το βλέπει και ${store.state.user === PB ? oN(PA) : oN(PB)}</span></label>
-    <label class="row small" style="margin:0 2px 12px"><input type="checkbox" name="bill" style="width:auto" ${p?.bill ? 'checked' : ''}> <span>🧾 Υπόλοιπο από λογαριασμό (π.χ. κοινόχρηστα: γράφεις κάθε φορά το υπόλοιπο που λέει ο λογαριασμός)</span></label>
-    <label class="row small" style="margin:-4px 2px 12px"><input type="checkbox" name="card" style="width:auto" ${p?.card ? 'checked' : ''}> <span>💳 Πληρώνω και με κάρτα του/της (π.χ. πρόσθετο μέλος): οι αγορές γίνονται οφειλή</span></label>
+    <label class="row small" style="margin:0 2px 12px"><input type="checkbox" name="bill" style="width:auto" ${p?.bill ? 'checked' : ''}> <span>🧾 Υπόλοιπο από λογαριασμό</span></label>
+    <label class="row small" style="margin:-4px 2px 12px"><input type="checkbox" name="card" style="width:auto" ${p?.card ? 'checked' : ''}> <span>💳 Πληρώνω και με κάρτα του/της</span></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>${p ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => {

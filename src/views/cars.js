@@ -15,7 +15,7 @@ const addD = (d, n) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDat
 const daysB = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5) + 1;
 function cmpCard(id, t, hasP, hasG) {
   const D = cmpGet(id); const head = `<h2>Πριν και μετά από μια ημερομηνία</h2>`;
-  const pick = `<label class="f" style="margin:0"><span>Από πότε άλλαξε κάτι (π.χ. νέα δουλειά, νέα διαδρομή)</span><input type="date" data-cmpd value="${esc(D)}" max="${t}"></label>`;
+  const pick = `<label class="f" style="margin:0"><span>Από πότε άλλαξε κάτι</span><input type="date" data-cmpd value="${esc(D)}" max="${t}"></label>`;
   if (!D || D > t) return `${head}<div class="card">${pick}<div class="small muted" style="margin-top:6px">Διάλεξε ημερομηνία και θα δεις καύσιμα, χιλιόμετρα και κόστος <b>μετά</b> από αυτήν, δίπλα στο ίδιο μήκος διάστημα <b>πριν</b>.</div></div>`;
   const n = daysB(D, t); const A = [addD(D, -n), addD(D, -1)], Bp = [D, t];
   const col = ([a, b]) => { const m = K.money(id, a, b); const k = K.kmIn(id, a, b); const f = K.fills(id).filter((x) => x.d >= a && x.d <= b);
@@ -186,7 +186,7 @@ function remSheet(ui, r) {
     ${r && !K.isPeriod(r) && r.km ? `<button class="btn" data-remodo>+ Χιλιόμετρα (κοντέρ)${full?.kmLeft != null ? ` · ${full.kmLeft > 0 ? `μένουν ${km(full.kmLeft)} km` : `πέρασαν ${km(-full.kmLeft)} km`}` : ''}</button>` : ''}
     ${full?.snoozed ? `<button class="btn ghost" data-unsnz>Κρυμμένη έως ${dFull(full.snooze)} · εμφάνιση ξανά</button>` : ''}
     <label class="f" style="margin-top:10px"><span>Όχημα</span><select name="car">${list.map((c) => `<option value="${esc(c.id)}" ${r?.car === c.id ? 'selected' : ''}>${K.icon(c)} ${esc(c.name)}</option>`).join('')}</select></label>
-    <label class="f"><span>Τι</span><input name="what" value="${esc(r?.what || '')}" placeholder="π.χ. ΚΤΕΟ, Ασφάλεια, Σέρβις, Αλυσίδα, Λάστιχα"></label>
+    <label class="f"><span>Τι</span><input name="what" value="${esc(r?.what || '')}"></label>
     <label class="f"><span>Είδος</span><div class="seg" data-seg="kind"><button type="button" data-val="every">Κάθε τόσο (σέρβις)</button><button type="button" data-val="period">Ισχύει έως (ασφάλεια)</button></div></label>
     <div class="grid2"><label class="f"><span data-l="last"></span><input type="date" name="last" value="${esc(r?.last || '')}"></label><label class="f" data-every><span>km τότε</span><input name="lastKm" inputmode="numeric" value="${esc(r?.lastKm ?? '')}"></label><label class="f" data-period><span>Ισχύει έως</span><input type="date" name="until2" value="${esc(r?.until || '')}"></label></div>
     <div class="grid3"><label class="f"><span data-l="months"></span><input name="months" inputmode="numeric" value="${esc(r?.months ?? '')}"></label><label class="f" data-every><span>Κάθε (km)</span><input name="km" inputmode="numeric" value="${esc(r?.km ?? '')}"></label>

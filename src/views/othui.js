@@ -17,7 +17,7 @@ export function othHtml(f, amt) {
   const free = INS.filter((n) => !ins.includes(n));
   const sel = (o) => `<select name="othp" class="grow"><option value="" disabled ${o.p ? '' : 'selected'}>Ποιος;</option>${free.map((n) => `<option value="in:${n}">${n}</option>`).join('')}${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === o.p ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
   const ext = list.map((o, i) => `<div class="row" data-othrow="${i}" style="margin-bottom:6px;gap:6px">${sel(o)}
-      <input name="otha" inputmode="decimal" value="${esc(shareTxt(o))}" placeholder="½ / 30% / €" style="width:124px">
+      <input name="otha" inputmode="decimal" value="${esc(shareTxt(o))}" style="width:124px">
       <button type="button" class="btn sm ghost" data-othdel="${i}" title="αφαίρεση">✕</button></div>`).join('');
   const mine = ins.map((n) => `<div class="row" data-inrow="${n}" style="margin-bottom:6px;gap:6px">
       <select class="grow" data-insel="${n}">${INS.filter((x) => x === n || !ins.includes(x)).map((x) => `<option ${x === n ? 'selected' : ''}>${x}</option>`).join('')}</select>

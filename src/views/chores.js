@@ -64,7 +64,7 @@ export function choreSheet(ui, c = null, office = false) {
   let unit = c?.unit || 'm'; let mode = c?.mode || 'after';
   let spSel = c ? c._sp : (showF === 'mine' && C.mySpace()) || 'shared';
   sheet(`<div class="mid">${c ? 'Εργασία' : 'Νέα εργασία'}</div>
-    <label class="f" style="margin-top:10px"><span>Τι</span><input name="name" value="${esc(c?.name || '')}" placeholder="π.χ. Καθαρισμός ψυγείου"></label>
+    <label class="f" style="margin-top:10px"><span>Τι</span><input name="name" value="${esc(c?.name || '')}"></label>
     <div class="grid2"><label class="f"><span>Κάθε</span><input name="every" inputmode="numeric" value="${esc(c?.every || 1)}"></label>
     <label class="f"><span>&nbsp;</span><select name="unit">${C.UNITS.map(([v, l]) => `<option value="${v}" ${v === unit ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <label class="f"><span>Πώς μετράει η επόμενη</span><div class="seg" data-mode><button type="button" data-val="after" class="${mode === 'after' ? 'on' : ''}">Μετά την ολοκλήρωση</button><button type="button" data-val="fixed" class="${mode === 'fixed' ? 'on' : ''}">Σταθερές ημερομηνίες</button></div></label>
@@ -73,8 +73,8 @@ export function choreSheet(ui, c = null, office = false) {
     <div class="grid2"><label class="f"><span>Τελευταία φορά</span><input type="date" name="last" value="${esc(c?.last || '')}"></label>
     <label class="f" data-nextf><span>Επόμενη (κενό = αυτόματα)</span><input type="date" name="next" value="${esc(c?.next || '')}"></label></div>
     <div class="small muted" style="margin:-6px 2px 10px" data-duehint></div>
-    <label class="f"><span>Ομάδα (προαιρετικά)</span><input name="grp" list="chgrps" value="${esc(c?.grp || '')}" placeholder="π.χ. Σπίτι, Κατοικίδιο, Αυτοκίνητο"><datalist id="chgrps">${grps.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></label>
-    <label class="f"><span>Σημειώσεις (προαιρετικά)</span><textarea name="notes" rows="3" placeholder="π.χ. ποιο φάρμακο, τηλέφωνο τεχνικού, link">${esc(c?.notes || '')}</textarea></label>
+    <label class="f"><span>Ομάδα (προαιρετικά)</span><input name="grp" list="chgrps" value="${esc(c?.grp || '')}"><datalist id="chgrps">${grps.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></label>
+    <label class="f"><span>Σημειώσεις (προαιρετικά)</span><textarea name="notes" rows="3">${esc(c?.notes || '')}</textarea></label>
     ${c?.notes && /https?:\/\//.test(c.notes) ? `<div class="small" style="margin:-6px 2px 10px">${[...c.notes.matchAll(/https?:\/\/\S+/g)].map((m) => `<a href="${esc(m[0])}" target="_blank" rel="noopener" style="color:var(--brand)">🔗 Άνοιγμα συνδέσμου</a>`).join(' · ')}</div>` : ''}
     <label class="row small" style="margin:0 2px 12px;gap:6px"><input type="checkbox" name="home" style="width:auto" ${c?.home === false ? '' : 'checked'}> <span>🏠 Στην Αρχική όταν λήγει, μέχρι να πατήσεις ✓ Έγινε</span></label>
     <label class="f"><span>Ειδοποίηση όταν λήγει (σε μένα)</span><select name="mail">${[['none', 'Καμία'], ['mail', '📧 Email'], ['cal', rpref().app ? '🔔 Ειδοποίηση στο κινητό' : '🔔 Στο κινητό (Google Ημερολόγιο)']].map(([v, l]) => `<option value="${v}" ${v === (!c ? 'mail' : !(c.mailTo || []).includes(store.state.user) ? 'none' : c.ch === 'cal' ? 'cal' : 'mail') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -86,7 +86,7 @@ export function choreSheet(ui, c = null, office = false) {
     <button class="btn primary" data-ok>Αποθήκευση</button>
     ${c ? `<div class="card" style="background:var(--chip);box-shadow:none;padding:10px;margin:10px 0"><b class="small">✓ Έγινε</b>
       <div class="grid2" style="margin-top:6px"><label class="f" style="margin:0"><span>Πότε</span><input type="date" name="dd" value="${t}" max="${t}"></label>
-      <label class="f" style="margin:0"><span>Σημείωση (προαιρετικά)</span><input name="dn" placeholder="π.χ. πλήρωσα 2 μήνες"></label></div>
+      <label class="f" style="margin:0"><span>Σημείωση (προαιρετικά)</span><input name="dn"></label></div>
       <button class="btn" data-doneon style="margin-top:8px">✓ Έγινε</button></div>
       <button class="btn" data-del style="color:var(--red)">Διαγραφή</button>` : ''}
     <button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
@@ -162,7 +162,7 @@ const view = (office) => ({
     const top = `<div class="top">${office ? '' : '<button class="btn sm ghost" data-back>‹</button>'}<span class="grow"></span><button class="btn sm primary" data-new>+ Εργασία</button></div>${tabs}`;
     if (tab === 'hist' && all.length) {
       const one = hOne && all.find((c) => c.id === hOne); if (!one) hOne = null;
-      return `${top}<div class="h-search" style="margin-bottom:8px"><input data-hq value="${esc(hq)}" placeholder="Αναζήτηση: εργασία, ομάδα, σημείωση, μήνας…" autocomplete="off" enterkeyhint="search" style="width:100%"></div>
+      return `${top}<div class="h-search" style="margin-bottom:8px"><input data-hq value="${esc(hq)}" placeholder="🔍" autocomplete="off" enterkeyhint="search" style="width:100%"></div>
         ${one ? `<div class="chips" style="margin-bottom:6px"><button class="chip on" data-hone>✕ ${esc(one.name)}</button></div>` : chipRow}<div data-hb>${histBody(office)}</div>`;
     }
     return `${top}

@@ -46,23 +46,23 @@ function wSheet(w = null, copy = null) {
   const prs = w ? G.prs().filter((p) => p.w === w.id) : [];
   sheet(`<div class="mid">${w ? 'Προπόνηση' : 'Νέα προπόνηση'}</div>
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Πότε</span><input type="date" name="d" value="${esc(w?.d || t)}"></label>
-    <label class="f"><span>Όνομα (προαιρετικά)</span><input name="title" value="${esc(src.title || '')}" placeholder="π.χ. Murph, Hero WOD"></label></div>
-    <label class="f"><span>💪 Strength</span><textarea name="str" rows="3" placeholder="π.χ. 4 sets: 6 weighted pull-ups + 16 gorilla rows, 2' rest">${esc(src.str || '')}</textarea></label>
-    <label class="f"><span>Πώς πήγε το strength</span><input name="strRes" value="${esc(R?.strRes || '')}" placeholder="π.χ. +12 kg σε όλα τα σετ, 24 kg KB στα rows"></label>
+    <label class="f"><span>Όνομα (προαιρετικά)</span><input name="title" value="${esc(src.title || '')}"></label></div>
+    <label class="f"><span>💪 Strength</span><textarea name="str" rows="3">${esc(src.str || '')}</textarea></label>
+    <label class="f"><span>Πώς πήγε το strength</span><input name="strRes" value="${esc(R?.strRes || '')}"></label>
     <div class="card" style="background:var(--chip);box-shadow:none;padding:10px;margin:0 0 12px"><b class="small">🏆 Ρεκόρ από σήμερα (προαιρετικά)</b>
-      <div class="grid2" style="margin-top:6px"><label class="f" style="margin:0"><span>Άσκηση</span><input name="pn" list="gymnames" value="${esc(prs[0]?.name || '')}" placeholder="π.χ. Weighted pull-up"></label>
+      <div class="grid2" style="margin-top:6px"><label class="f" style="margin:0"><span>Άσκηση</span><input name="pn" list="gymnames" value="${esc(prs[0]?.name || '')}"></label>
       <div class="grid2" style="gap:6px"><label class="f" style="margin:0"><span>Κιλά</span><input name="pv" inputmode="decimal" value="${esc(prs[0]?.v != null ? String(prs[0].v).replace('.', ',') : '')}"></label>
-      <label class="f" style="margin:0"><span>Επαν.</span><input name="pr" inputmode="numeric" value="${esc(prs[0]?.reps || '')}" placeholder="1"></label></div></div>
+      <label class="f" style="margin:0"><span>Επαν.</span><input name="pr" inputmode="numeric" value="${esc(prs[0]?.reps || '')}"></label></div></div>
       <div class="small muted" style="margin-top:4px">Μπαίνει και στα Ρεκόρ. Για χρόνους/benchmark χρησιμοποίησε το «+ Ρεκόρ».</div></div>
-    <label class="f"><span>⏱ WOD</span><textarea name="wod" rows="5" placeholder="π.χ. 500 m run · 8 heavy KB swings · 16 toes to ring · 24 cal bike">${esc(src.wod || '')}</textarea></label>
+    <label class="f"><span>⏱ WOD</span><textarea name="wod" rows="5">${esc(src.wod || '')}</textarea></label>
     <div class="grid2"><label class="f"><span>Μορφή</span><select name="fmt">${G.FMT.map(([v, l]) => `<option value="${v}" ${v === fmt ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="f"><span>Λεπτά (cap)</span><input name="cap" inputmode="numeric" value="${esc(src.cap || '')}" placeholder="π.χ. 17"></label></div>
+    <label class="f"><span>Λεπτά (cap)</span><input name="cap" inputmode="numeric" value="${esc(src.cap || '')}"></label></div>
     <div data-r-amrap class="grid2"><label class="f"><span>Γύροι</span><input name="rr" inputmode="numeric" value="${esc(R?.rr ?? '')}"></label><label class="f"><span>+ επαναλήψεις</span><input name="rp" inputmode="numeric" value="${esc(R?.rp ?? '')}"></label></div>
-    <div data-r-time class="grid2"><label class="f"><span>Χρόνος (λλ:δδ)</span><input name="tm" inputmode="decimal" value="${esc(R?.tm != null ? G.mmss(R.tm) : '')}" placeholder="π.χ. 12:34"></label>
+    <div data-r-time class="grid2"><label class="f"><span>Χρόνος (λλ:δδ)</span><input name="tm" inputmode="decimal" value="${esc(R?.tm != null ? G.mmss(R.tm) : '')}"></label>
       <label class="row small" style="gap:6px;align-self:end;margin-bottom:14px"><input type="checkbox" name="capped" style="width:auto" ${R?.capped ? 'checked' : ''}> <span>Δεν τελείωσε (cap)</span></label></div>
-    <label class="f" data-r-other><span>Αποτέλεσμα</span><input name="rt" value="${esc(R?.rt || '')}" placeholder="π.χ. όλοι οι γύροι, 150 cal συνολικά"></label>
+    <label class="f" data-r-other><span>Αποτέλεσμα</span><input name="rt" value="${esc(R?.rt || '')}"></label>
     <label class="f"><span>&nbsp;</span><div class="seg" data-rx><button type="button" data-val="rx" class="${rx === 'rx' ? 'on' : ''}">Rx</button><button type="button" data-val="sc" class="${rx === 'sc' ? 'on' : ''}">Scaled</button></div></label>
-    <label class="f"><span>Σημειώσεις</span><textarea name="notes" rows="2" placeholder="π.χ. 24 kg στα swings, 6 MU αντί για toes to ring, κουρασμένος">${esc(R?.notes || '')}</textarea></label>
+    <label class="f"><span>Σημειώσεις</span><textarea name="notes" rows="2">${esc(R?.notes || '')}</textarea></label>
     <div class="small" style="margin:-4px 2px 10px" data-prev></div>
     <datalist id="gymnames">${G.names().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="btn primary" data-ok>Αποθήκευση</button>
@@ -109,13 +109,13 @@ function wSheet(w = null, copy = null) {
 function pSheet(p = null, base = null) {
   const src = p || base || {}; const t = today(); let kind = src.kind || 'kg';
   sheet(`<div class="mid">${p ? 'Ρεκόρ' : 'Νέο ρεκόρ'}</div>
-    <label class="f" style="margin-top:10px"><span>Άσκηση ή benchmark</span><input name="name" list="gymnames2" value="${esc(src.name || '')}" placeholder="π.χ. Back squat, Fran, 2 km row"></label>
+    <label class="f" style="margin-top:10px"><span>Άσκηση ή benchmark</span><input name="name" list="gymnames2" value="${esc(src.name || '')}"></label>
     <datalist id="gymnames2">${G.names().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <label class="f"><span>Τι μετράει</span><div class="seg" data-kind>${G.KINDS.map(([v, l]) => `<button type="button" data-val="${v}" class="${v === kind ? 'on' : ''}">${l}</button>`).join('')}</div></label>
     <div class="grid2"><label class="f"><span data-vl></span><input name="v" inputmode="decimal" value="${esc(p ? (p.kind === 'time' ? G.mmss(p.v) : String(p.v).replace('.', ',')) : '')}"></label>
     <label class="f" data-repsf><span>Επαναλήψεις (1 = 1RM)</span><input name="reps" inputmode="numeric" value="${esc(src.reps || 1)}"></label></div>
     <label class="f"><span>Πότε</span><input type="date" name="d" value="${esc(p?.d || t)}"></label>
-    <label class="f"><span>Σημείωση</span><input name="n" value="${esc(p?.n || '')}" placeholder="π.χ. Rx, με ζώνη, 20 kg vest"></label>
+    <label class="f"><span>Σημείωση</span><input name="n" value="${esc(p?.n || '')}"></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>
     ${p ? `${p.w ? '<button class="btn" data-openw>Άνοιγμα προπόνησης</button>' : ''}<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>` : ''}
     <button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
@@ -157,7 +157,7 @@ export default {
     if (tab === 'timer' && !q && T.phase !== 'setup') return `<div data-body>${timerBody()}</div>`;   // τρέχει: μόνο το χρονόμετρο, μεγάλο
     const nw = G.workouts().length;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span>${tab === 'str' || tab === 'run' ? '' : `<button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button>`}</div>
-      ${nw || G.prs().length ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση: άσκηση, WOD, ρεκόρ, μήνας…" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}
+      ${nw || G.prs().length ? `<div class="h-search"><input data-q value="${esc(q)}" placeholder="🔍" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>` : ''}
       <div class="tabs" data-tabs ${q ? 'style="opacity:.5"' : ''}>${TABS.map(([k, l]) => `<button class="${!q && k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div data-body>${q ? search() : tab === 'str' ? S531.body() : tab === 'run' ? RUN.body() : tab === 'pr' ? prBody() : tab === 'timer' ? timerBody() : logBody()}</div>`;
   },
@@ -254,7 +254,7 @@ function timerBody() {
       ${T.mode === 'time' ? `<div class="grid2">${n('cap', 'Time cap σε λεπτά (κενό = χωρίς)', T.cap)}</div><div class="small muted" style="margin:-4px 2px 10px">Μετράει προς τα πάνω· πατάς «Τέλος» όταν τελειώσεις.</div>` : ''}
       ${T.mode === 'emom' ? `<div class="grid2">${n('every', 'Κάθε (δευτερόλεπτα)', T.every)}${n('nr', 'Γύροι', T.nr)}</div>
         <div class="small muted" style="margin:-4px 2px 6px">Συνολικά ${G.mmss(T.every * T.nr)}. Γράψε τι κάνεις σε κάθε λεπτό — αν βάλεις 3, εναλλάσσονται 1-2-3-1-2-3…</div>
-        ${T.moves.map((m, i) => `<div class="row" style="gap:6px;margin-bottom:6px"><b class="small" style="min-width:52px">${i + 1}ο ${T.every === 60 ? 'λεπτό' : 'διάστ.'}</b><input data-tmove="${i}" value="${esc(m)}" placeholder="π.χ. 12 cal row"><button type="button" class="btn sm ghost" data-tmdel="${i}" style="width:auto">✕</button></div>`).join('')}
+        ${T.moves.map((m, i) => `<div class="row" style="gap:6px;margin-bottom:6px"><b class="small" style="min-width:52px">${i + 1}ο ${T.every === 60 ? 'λεπτό' : 'διάστ.'}</b><input data-tmove="${i}" value="${esc(m)}"><button type="button" class="btn sm ghost" data-tmdel="${i}" style="width:auto">✕</button></div>`).join('')}
         <button type="button" class="btn sm" data-tmadd style="margin-bottom:12px">+ Άσκηση για το επόμενο λεπτό</button>` : ''}
       ${T.mode === 'tabata' ? `<div class="grid2">${n('work', 'Δουλειά (δευτ.)', T.work)}${n('rest', 'Ξεκούραση (δευτ.)', T.rest)}${n('tr', 'Γύροι', T.tr)}</div><div class="small muted" style="margin:-4px 2px 10px">Tabata = 20 / 10 × 8. Συνολικά ${G.mmss(total() || 0)}.</div>` : ''}
       <div class="grid2">${n('pre', 'Αντίστροφη πριν το ξεκίνημα (δευτ.)', T.pre)}</div>

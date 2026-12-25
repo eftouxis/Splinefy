@@ -178,9 +178,9 @@ export function medSheet(ui, m = null, preset = {}) {
   const s = m ? M.status(m) : null;
   sheet(`<div class="mid">${m ? 'Φάρμακο' : 'Νέο φάρμακο'}</div>
     <div style="margin-top:10px">${whoPick(disp(v0.who))}</div>
-    <label class="f"><span>Φάρμακο / συμπλήρωμα</span><input name="name" value="${esc(v0.name || '')}" placeholder="π.χ. Depon σιρόπι, βιταμίνη D"></label>
-    <div class="grid2"><label class="f"><span>Δόση (προαιρετικά)</span><input name="dose" value="${esc(v0.dose || '')}" placeholder="π.χ. 1,5 ml, 2 εισπνοές"></label>
-    <label class="f"><span>Μορφή (προαιρετικά)</span><input name="form" value="${esc(v0.form || '')}" placeholder="π.χ. σιρόπι"></label></div>
+    <label class="f"><span>Φάρμακο / συμπλήρωμα</span><input name="name" value="${esc(v0.name || '')}"></label>
+    <div class="grid2"><label class="f"><span>Δόση (προαιρετικά)</span><input name="dose" value="${esc(v0.dose || '')}"></label>
+    <label class="f"><span>Μορφή (προαιρετικά)</span><input name="form" value="${esc(v0.form || '')}"></label></div>
     <label class="f"><span>Πώς</span><div class="seg" data-mode><button type="button" data-val="times" class="${mode === 'times' ? 'on' : ''}">Σε ώρες της ημέρας</button><button type="button" data-val="every" class="${mode === 'every' ? 'on' : ''}">Κάθε τόσες ώρες</button></div></label>
     <div data-m-times ${mode === 'times' ? '' : 'hidden'}>
       <div class="f"><span class="small muted" style="display:block;margin-bottom:6px">Ώρες <span data-qt>${[1, 2, 3, 4].map((n) => `<button type="button" class="chip" data-q="${n}" style="margin-left:4px">${n}×</button>`).join('')}</span></span>
@@ -199,11 +199,11 @@ export function medSheet(ui, m = null, preset = {}) {
         <button type="button" class="btn sm" data-padd style="width:auto">+ Μετά…</button></div>
       <div class="small muted" style="margin:-4px 2px 10px">Π.χ. «2 μέρες κάθε 4 ώρες» και «+ Μετά…» «2 μέρες κάθε 6 ώρες». Κάθε επόμενη δόση μετράει από τη στιγμή που πάτησες ✓ στην προηγούμενη.</div>
     </div>
-    <label class="f"><span>Οδηγίες / σημειώσεις</span><textarea name="notes" rows="2" placeholder="π.χ. με φαγητό · μετά στοπ">${esc(v0.notes || '')}</textarea></label>
+    <label class="f"><span>Οδηγίες / σημειώσεις</span><textarea name="notes" rows="2">${esc(v0.notes || '')}</textarea></label>
     <label class="row small" style="margin:0 2px 10px;gap:6px"><input type="checkbox" name="track" style="width:auto" ${v0.track !== false ? 'checked' : ''}> <span>🏠 Στην Αρχική για ✓ — κάθε δόση φαίνεται σαν εκκρεμότητα μέχρι να πατήσεις «Το πήρα / Δόθηκε» (για ό,τι δεν πρέπει να χαθεί· όχι για ένα χάπι που παίρνεις έτσι κι αλλιώς)</span></label>
     ${notifyPick(m || (preset.mailTo ? preset : null))}
     <div class="grid2"><label class="f"><span>Συνταγή (αρ.)</span><input name="rx" inputmode="numeric" value="${esc(v0.rx || '')}"></label>
-    <label class="f"><span>Σύνδεσμος</span><input name="rxUrl" value="${esc(v0.rxUrl || '')}" placeholder="https://…"></label></div>
+    <label class="f"><span>Σύνδεσμος</span><input name="rxUrl" value="${esc(v0.rxUrl || '')}"></label></div>
     ${spPick(m, v0.who)}
     <button class="btn primary" data-ok>Αποθήκευση</button>
     ${m && M.tracked(m) ? '<button class="btn" data-mhist>📋 Ιστορικό λήψεων</button>' : ''}

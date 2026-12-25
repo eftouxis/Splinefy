@@ -152,9 +152,9 @@ function evSheet(e = null, kind = null) {
   sheet(`<div class="mid">${e ? esc(e.title) : 'Νέα καταχώριση'}</div>
     <div class="grid2" style="margin-top:10px"><label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(e?.d || today())}"></label>
     <label class="f"><span>Είδος</span><select name="kind">${P.KINDS.map((x) => `<option ${x === k0 ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
-    <label class="f"><span>Τίτλος</span><input name="title" value="${esc(e?.title || '')}" placeholder="π.χ. Ετήσιο εμβόλιο, Διάρροια, Ζύγισμα"></label>
+    <label class="f"><span>Τίτλος</span><input name="title" value="${esc(e?.title || '')}"></label>
     <label class="f"><span>Σημειώσεις</span><textarea name="text" rows="4">${esc(e?.text || '')}</textarea></label>
-    <label class="f"><span>Εμβόλια (ένα σε κάθε γραμμή)</span><textarea name="vacc" rows="2" placeholder="π.χ. Ωτίτιδα">${esc((e?.vacc || []).join('\n'))}</textarea></label>
+    <label class="f"><span>Εμβόλια (ένα σε κάθε γραμμή)</span><textarea name="vacc" rows="2">${esc((e?.vacc || []).join('\n'))}</textarea></label>
     <label class="f"><span>Φάρμακα (ένα σε κάθε γραμμή)</span><textarea name="meds" rows="2">${esc((e?.meds || []).join('\n'))}</textarea></label>
     <div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" value="${dec(e?.w)}"></label><label class="f"><span>Κόστος €</span><input name="cost" inputmode="decimal" value="${dec(e?.cost)}"></label>
     <label class="f"><span>Κτηνίατρος</span><input name="vet" list="pvets" value="${esc(e?.vet || '')}"><datalist id="pvets">${vets.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></label></div>
@@ -176,7 +176,7 @@ function evSheet(e = null, kind = null) {
 }
 function docSheet(d = null) {
   sheet(`<div class="mid">${d ? 'Έγγραφο' : 'Νέο έγγραφο'}</div>
-    <label class="f" style="margin-top:10px"><span>Τίτλος</span><input name="title" value="${esc(d?.title || '')}" placeholder="π.χ. Εξετάσεις αίματος"></label>
+    <label class="f" style="margin-top:10px"><span>Τίτλος</span><input name="title" value="${esc(d?.title || '')}"></label>
     <label class="f"><span>Ημερομηνία</span><input type="date" name="d" value="${esc(d?.d || today())}"></label>
     <label class="f"><span>${d?.file ? `Αρχείο: ${esc(d.file)} — αντικατάσταση (προαιρετικά)` : 'Αρχείο (PDF ή φωτογραφία)'}</span><input type="file" name="file" accept="application/pdf,image/*"></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>${d ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
@@ -211,7 +211,7 @@ function schedSheet() {
   const s = P.profile().schedule || [];
   const txt = s.map((x) => [x.t, x.every || '', x.kind || '', x.kw || ''].join(' | ')).join('\n');
   sheet(`<div class="mid">Πρόγραμμα φροντίδας</div>
-    <div class="small muted" style="margin:6px 2px 8px">Μία γραμμή για καθένα: <b>Τίτλος | κάθε πόσους μήνες | είδος | λέξεις</b>. Το «είδος» και οι «λέξεις» (χωρισμένες με |) λένε ποια καταχώριση του ιστορικού μετράει ως «έγινε».<br>π.χ. <i>Εμβόλιο λεϊσμανίασης | 12 | Εμβόλιο | λεισμαν</i></div>
+    <div class="small muted" style="margin:6px 2px 8px">Μία γραμμή για καθένα: <b>Τίτλος | κάθε πόσους μήνες | είδος | λέξεις</b>. Το «είδος» και οι «λέξεις» (χωρισμένες με |) λένε ποια καταχώριση του ιστορικού μετράει ως «έγινε».</div>
     <label class="f"><textarea name="s" rows="8" style="font-size:13.5px">${esc(txt)}</textarea></label>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
@@ -255,7 +255,7 @@ export default {
     }
     const add = { docs: ['data-newd', '+ Έγγραφο'], weight: ['data-neww', '+ Ζύγισμα'], vac: ['data-newx', '+ Εμβόλιο'], inc: ['data-newi', '+ Περιστατικό'] }[tab] || ['data-newe', '+ Νέο'];
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><button class="btn sm primary" ${add[0]} style="width:auto">${add[1]}</button></div>
-      <div class="h-search"><input data-q value="${esc(q)}" placeholder="Αναζήτηση: ${esc([...P.quick(3), (P.events()[0]?.d || today()).slice(0, 4)].join(', '))}…" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>
+      <div class="h-search"><input data-q value="${esc(q)}" placeholder="🔍" autocomplete="off" enterkeyhint="search">${q ? '<button data-qx>✕</button>' : ''}</div>
       <div class="tabs" data-tabs ${q ? 'style="opacity:.5"' : ''}>${TABS.map(([k, l]) => `<button class="${!q && k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div data-body>${q ? search() : ((TOK = []), TAB[tab]())}</div>`;
   },
