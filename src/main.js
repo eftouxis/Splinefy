@@ -131,7 +131,7 @@ export function render(opts = {}) {
   let view = home, params = [], key = 'home';
   for (const [re, v, k] of ROUTES) { const m = h.match(re); if (m) { view = v; params = m.slice(1).filter((x) => x !== undefined).map(unhex); key = k; break; } }
   if (!store.state.user) { view = welcome; key = 'welcome'; }
-  decorate(view === home);
+  decorate(view === welcome ? '' : view === home ? 'home' : 'page');
   const v = store.state.version, page = view.html(params, ui), y = window.scrollY, bg = opts?.bg && drawn.h === h;
   if (bg && drawn.v === v && drawn.html === page) return;
   current = view; drawn = { h, v, html: page };

@@ -1,4 +1,4 @@
-// Εποχικός στολισμός της Αρχικής: μπαίνει και φεύγει μόνος του με την ημερομηνία.
+// Εποχικός στολισμός σε όλες τις σελίδες: μπαίνει και φεύγει μόνος του με την ημερομηνία.
 // Μια λωρίδα στην κορυφή (.ssn-top) και λίγα που πέφτουν στο πρώτο λεπτό (.ssn-fall). Δεν πιάνει πατήματα, δεν αγγίζει το #app.
 import { today, addDays } from './util.js';
 import { easter } from './lessons.js';
@@ -12,11 +12,14 @@ export function season(d) {
 }
 
 const FALL = { xmas: 14, easter: 9 };          // πόσα πέφτουν· το καλοκαίρι τίποτα
-let shown = '', home = false;
-/** σε κάθε σχεδίαση σελίδας: στολισμός μόνο στην Αρχική. Όσο δεν αλλάζει κάτι, δεν πειράζει τίποτα (η κίνηση δεν ξαναρχίζει) */
-export function decorate(isHome = home) {
-  home = isHome;
-  const s = home ? season(today()) : '';
+let shown = '', at = '';
+/** σε κάθε σχεδίαση σελίδας. page: 'home', 'page', '' = χωρίς στολισμό. Τα φύλλα (.sheet-bg, και το ανοιχτό barcode) είναι πάνω από ό,τι πέφτει.
+ *  Από σελίδα σε σελίδα ο στολισμός μένει ο ίδιος (η κίνηση δεν ξαναρχίζει) */
+export function decorate(page = at) {
+  at = page;
+  const s = at ? season(today()) : '';
+  const mark = () => { const f = document.querySelector('.ssn-fall'); if (f) f.dataset.at = at; };
+  mark();
   if (s === shown) return;
   shown = s;
   document.querySelectorAll('.ssn-top, .ssn-fall').forEach((e) => e.remove());
@@ -29,7 +32,7 @@ export function decorate(isHome = home) {
     const size = rnd(8, 15);
     x.style.cssText = `left:${((i + rnd(0.1, 0.9)) / FALL[s]) * 100}%;width:${size}px;height:${size}px;--dx:${rnd(-40, 40)}px;--r:${rnd(-200, 200)}deg;animation-duration:${rnd(11, 17)}s;animation-delay:${rnd(0, 9)}s`;
   });
-  document.body.append(f);
+  document.body.append(f); mark();
 }
 // άλλαξε η μέρα όσο ήταν στο παρασκήνιο
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') decorate(); });
