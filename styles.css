@@ -342,18 +342,39 @@ html[data-wx] .ssn-fall { display: none; }   /* βρέχει ή χιονίζει
 @media (prefers-reduced-motion: reduce) { .ssn-fall { display: none; } .ssn-top i { animation: none !important; } }
 @media print { .ssn-top, .ssn-fall { display: none; } }
 
-/* Καιρός στην Αρχική (views/weather.js). Η βροχή κινείται μόνο με transform, για να μη βαραίνει το κινητό */
+/* Καιρός (views/weather.js). Ό,τι κινείται, κινείται μόνο με transform, για να μη βαραίνει το κινητό */
 .wx { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 9px 14px; border: 0; border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow); font: 14px/1.3 system-ui; text-align: left; cursor: pointer; }
 .wx > span { position: relative; } .wx-i { font-size: 26px; line-height: 1; } .wx-m { white-space: nowrap; } .wx-m b { font-size: 24px; letter-spacing: -.3px; } .wx-s { text-align: right; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-.wx.rain, .wx.snow { color: #fff; padding-top: 16px; padding-bottom: 16px; } .wx.rain { background: linear-gradient(170deg, #34495a, #4d6b80); } .wx.snow { background: linear-gradient(170deg, #40566a, #5b7488); } .wx.rain .wx-s, .wx.snow .wx-s { color: #e6eef4; }
-.wx-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(#b9c9d5, var(--bg) 70%); }
-html[data-wx] body { background: transparent; }
-.wx-bg > i, .wx-fall { position: absolute; inset: -260px -80px -20px; pointer-events: none; will-change: transform; }
+.wx.pg { cursor: default; } .wx.pg .wx-i { font-size: 44px; } .wx-now { font-size: 36px; line-height: 1.1; } .wx.pg .wx-s { font-size: 13.5px; line-height: 1.5; }
+.wx:is(.rain, .snow, .sun, .part, .cloud, .fog, .night) { color: #fff; padding-top: 15px; padding-bottom: 15px; } .wx:is(.rain, .snow, .sun, .part, .cloud, .fog, .night) .wx-s { color: #eef4f8; }
+.wx.rain { background: linear-gradient(170deg, #34495a, #4d6b80); } .wx.snow { background: linear-gradient(170deg, #40566a, #5b7488); } .wx.sun { background: linear-gradient(170deg, #1f6aa8, #347db5); } .wx.part { background: linear-gradient(170deg, #2b638f, #44799f); }
+.wx.cloud { background: linear-gradient(170deg, #485866, #617385); } .wx.fog { background: linear-gradient(170deg, #58646e, #6b7781); } .wx.night { background: linear-gradient(170deg, #141d3a, #2b3763); }
+.wx-bg { --sky: #b9c9d5; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(var(--sky), var(--bg) 70%); }
+.wx-bg.sun { --sky: #c3e0f5; } .wx-bg.part { --sky: #c6dcec; } .wx-bg.cloud { --sky: #c3ccd4; } .wx-bg.fog { --sky: #d0d5d9; } .wx-bg.night { --sky: #aab4d4; }
+html[data-sky] body { background: transparent; }
+.wx-bg > i, .wx-fall { position: absolute; inset: -260px -80px -20px; pointer-events: none; will-change: transform; } .wx-fall { opacity: .6; }
 .rain > i { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='240'%3E%3Cg stroke='%23fff' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M12 20v16M66 6v12M98 52v18M38 84v14M82 118v16M18 150v13M108 172v15M54 196v17' opacity='.6'/%3E%3C/g%3E%3C/svg%3E"); rotate: 9deg; animation: wxfall .9s linear infinite; }
-.snow > i { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='240'%3E%3Cg fill='%23fff' opacity='.8'%3E%3Ccircle cx='14' cy='24' r='2'/%3E%3Ccircle cx='70' cy='58' r='1.5'/%3E%3Ccircle cx='102' cy='104' r='2.2'/%3E%3Ccircle cx='38' cy='138' r='1.6'/%3E%3Ccircle cx='84' cy='186' r='2'/%3E%3Ccircle cx='24' cy='214' r='1.4'/%3E%3C/g%3E%3C/svg%3E"); animation: wxfall 9s linear infinite; }
-.wx-fall { opacity: .6; }
+.rain.windy > i { inset: -300px -260px; rotate: 24deg; animation-duration: .7s; }
+.snow > i { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='240'%3E%3Cg fill='%23fff' opacity='.8'%3E%3Ccircle cx='14' cy='24' r='2'/%3E%3Ccircle cx='70' cy='58' r='1.5'/%3E%3Ccircle cx='102' cy='104' r='2.2'/%3E%3Ccircle cx='38' cy='138' r='1.6'/%3E%3Ccircle cx='84' cy='186' r='2'/%3E%3Ccircle cx='24' cy='214' r='1.4'/%3E%3C/g%3E%3C/svg%3E"); animation: wxfall 9s linear infinite; } .snow.windy > i { inset: -300px -260px; rotate: 24deg; animation-duration: 4s; }
 .wx-bg.rain > i { filter: brightness(.55); }
-@keyframes wxfall { to { transform: translateY(240px); } }
-:root[data-theme="dark"] .wx-bg { background: linear-gradient(#25333f, var(--bg) 70%); } :root[data-theme="dark"] .wx-bg > i { filter: none; opacity: .4; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wx-bg { background: linear-gradient(#25333f, var(--bg) 70%); } :root:not([data-theme="light"]) .wx-bg > i { filter: none; opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .wx-bg > i, .wx-fall { animation: none; } }
+/* σύννεφα και ομίχλη: περνάνε αργά, με αέρα γρήγορα */
+:is(.part, .cloud, .fog) > i { inset: 0 -640px 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='260'%3E%3Cg fill='%23fff' opacity='.5'%3E%3Cpath d='M60 74a22 22 0 0 1 8-43a34 34 0 0 1 64-6a26 26 0 0 1 34 49z'/%3E%3Cpath d='M390 60a16 16 0 0 1 4-31a26 26 0 0 1 49-5a20 20 0 0 1 28 36z' opacity='.8'/%3E%3Cpath d='M230 170a18 18 0 0 1 6-35a28 28 0 0 1 53-6a22 22 0 0 1 30 41z' opacity='.7'/%3E%3Cpath d='M520 214a18 18 0 0 1 6-35a28 28 0 0 1 53-6a22 22 0 0 1 30 41z' opacity='.6'/%3E%3C/g%3E%3C/svg%3E") repeat-x; animation: wxgo 90s linear infinite; }
+.cloud > i { background-size: 320px 130px; background-repeat: repeat; } .wx-bg:is(.part, .cloud) > i { opacity: .8; } .wx:is(.part, .cloud) > i { opacity: .32; background-size: 320px 130px; }
+.fog > i { background: repeating-linear-gradient(transparent 0 22px, rgba(255, 255, 255, .35) 30px 36px, transparent 46px 60px); animation: none; }
+.windy:is(.part, .cloud) > i { animation-duration: 22s; }
+.sun > i { inset: 0; background: radial-gradient(circle at 88% -4%, rgba(255, 214, 110, .45), rgba(255, 214, 110, 0) 34%); } .wx-bg.sun > i { background: radial-gradient(circle at 88% 2%, rgba(255, 205, 90, .6), rgba(255, 205, 90, 0) 300px); }
+.night > i { inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='150'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='16' cy='18' r='1.2'/%3E%3Ccircle cx='70' cy='44' r='.9'/%3E%3Ccircle cx='120' cy='14' r='1.4'/%3E%3Ccircle cx='160' cy='62' r='1'/%3E%3Ccircle cx='38' cy='88' r='1.3'/%3E%3Ccircle cx='98' cy='104' r='1'/%3E%3Ccircle cx='144' cy='130' r='1.3'/%3E%3Ccircle cx='10' cy='136' r='.9'/%3E%3C/g%3E%3C/svg%3E"); }
+/* αέρας από 6 μποφόρ με καθαρό ουρανό: γραμμές που περνάνε */
+.windy:is(.sun, .night, .part, .cloud)::before { content: ''; position: absolute; inset: 0 -240px 0 0; pointer-events: none; opacity: .6; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Cg stroke='%23fff' stroke-width='1.6' stroke-linecap='round' fill='none'%3E%3Cpath d='M10 24h54q9 0 9-7t-7-6'/%3E%3Cpath d='M130 58h72'/%3E%3Cpath d='M60 96h44q8 0 8 7t-7 5'/%3E%3C/g%3E%3C/svg%3E"); animation: wxwind 3.2s linear infinite; }
+.wx.windy::before { opacity: .28 !important; }
+@keyframes wxfall { to { transform: translateY(240px); } } @keyframes wxgo { from { transform: translateX(-640px); } } @keyframes wxwind { from { transform: translateX(-240px); } }
+:root[data-theme="dark"] .wx-bg { --sky: #25333f; } :root[data-theme="dark"] .wx-bg.sun { --sky: #1d3b54; } :root[data-theme="dark"] .wx-bg.night { --sky: #18213f; } :root[data-theme="dark"] .wx-bg > i { filter: none; opacity: .4; } :root[data-theme="dark"] .wx-bg:is(.part, .cloud, .fog) > i { opacity: .1; } :root[data-theme="dark"] .wx-bg.windy::before { opacity: .15; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wx-bg { --sky: #25333f; } :root:not([data-theme="light"]) .wx-bg.sun { --sky: #1d3b54; } :root:not([data-theme="light"]) .wx-bg.night { --sky: #18213f; } :root:not([data-theme="light"]) .wx-bg > i { filter: none; opacity: .4; } :root:not([data-theme="light"]) .wx-bg:is(.part, .cloud, .fog) > i { opacity: .1; } :root:not([data-theme="light"]) .wx-bg.windy::before { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .wx-bg > i, .wx-fall, .windy::before { animation: none !important; } }
+/* σελίδα: ώρα με την ώρα */
+.wx-h { overflow-x: auto; overscroll-behavior-x: contain; } .wx-h > div { position: relative; display: flex; } .wx-h > div > div { display: flex; flex-direction: column; align-items: center; }
+.wx-h svg { position: absolute; left: 0; top: 48px; } .wx-h polyline { fill: none; stroke: var(--amber); stroke-width: 2.5; stroke-linejoin: round; } .wx-h circle { fill: var(--amber); }
+.wx-h .small { height: 18px; } .wx-e { height: 30px; font-size: 21px; line-height: 30px; } .wx-t { position: relative; height: 66px; width: 100%; } .wx-t b { position: absolute; left: 0; right: 0; text-align: center; }
+.wx-r { height: 20px; font-size: 12.5px; font-weight: 600; color: var(--blue); } .wx-w { white-space: nowrap; font-weight: 700; } .wx-w i { display: inline-block; font-style: normal; margin-right: 3px; } .wx-hi { color: #b86e00; } :root[data-theme="dark"] .wx-hi { color: var(--amber); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wx-hi { color: var(--amber); } }
+.wx-d.on { background: var(--chip); } .wx-d .wx-n { width: 74px; font-weight: 600; } .wx-d .wx-r { width: 36px; }
