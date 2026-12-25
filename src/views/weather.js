@@ -6,7 +6,7 @@ import { sheet } from './lessons/ui.js';
 export function weatherTop() {
   const p = WX.place(); if (p?.off) return '';
   if (!p) return '<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">Καιρός: διάλεξε περιοχή</span><span class="muted">›</span></button>';
-  const w = WX.now(); if (!w) return '';
+  const w = WX.now(); if (!w) return `<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">${esc(p.name)}</span><span class="small muted">χωρίς πρόγνωση ακόμα</span></button>`;
   return `${w.wet ? `<div class="wx-bg ${w.wet}" aria-hidden="true"><i></i></div>` : ''}<button class="wx ${w.wet}" data-wxset>${w.wet ? '<i class="wx-fall" aria-hidden="true"></i>' : ''}
     <span class="wx-i">${w.icon}</span><span class="wx-m"><b>${w.max}°</b> μέγιστη</span><span class="grow wx-s">${[w.t != null ? `τώρα ${w.t}°` : '', w.pop >= 20 ? `${w.wet === 'snow' ? 'χιόνι' : 'βροχή'} ${Math.round(w.pop)}%` : ''].filter(Boolean).join(' · ')}<br>${esc(p.name)}</span></button>`;
 }
