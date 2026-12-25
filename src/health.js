@@ -373,6 +373,18 @@ export function guidesFor(text) {
 
 // ---- import of a history file (.json — never part of the app's code, so it stays private) ----
 const TYPES = ['hvisit', 'hlab', 'hvac', 'hdoc', 'hprofile', 'hlog', 'hguide', 'hfever', 'med'];   // med: medicines that came with the history (Φάρμακα)
+/** λέξεις ενός ονόματος εξέτασης, με τα λατινικά και ελληνικά γράμματα που μοιάζουν ίδια (T3 = Τ3) */
+const words = (k) => norm(aName(k)).replace(/[abehikmnoptxyz]/g, (c) => ({ a: 'α', b: 'β', e: 'ε', h: 'η', i: 'ι', k: 'κ', m: 'μ', n: 'ν', o: 'ο', p: 'ρ', t: 'τ', x: 'χ', y: 'υ', z: 'ζ' })[c]).split(/[^\p{L}\d]+/u).filter((w) => w.length > 1);
+/** ίδια εξέταση: ίδιο κλειδί, ή όνομα γραμμένο αλλιώς (δική του εξέταση) με κοινή λέξη, ίδια τιμή και μονάδα */
+const sameRow = (a, b) => a[0] === b[0] || ((/^c:/.test(a[0]) || /^c:/.test(b[0])) && !isNaN(num(a[1])) && num(a[1]) === num(b[1]) && norm(a[2]) === norm(b[2]) && words(a[0]).some((w) => words(b[0]).includes(w)));
+/** εγγραφή αρχείου χωρίς όσα υπάρχουν ήδη με άλλο id (ίδιο άτομο, ίδια μέρα)· null = δεν έμεινε τίποτα καινούριο */
+function onlyNew(r) {
+  if (r.type !== 'hlab' && r.type !== 'hvisit') return r;
+  const had = store.records(r.type, SPS()).filter((x) => x.id !== r.id && childOf(x) === childOf(r) && x.d === r.d); if (!had.length) return r;
+  if (r.type === 'hvisit') return had.some((x) => norm(x.title).trim() === norm(r.title).trim()) ? null : r;
+  const rows = (r.rows || []).filter((a) => !had.some((x) => (x.rows || []).some((b) => sameRow(a, b))));
+  return rows.length ? { ...r, rows } : null;
+}
 export async function importFile(file) {
   const j = JSON.parse(await file.text());
   const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type));
@@ -380,11 +392,12 @@ export async function importFile(file) {
   // ενήλικας που υπάρχει ήδη με το ίδιο όνομα (π.χ. φτιάχτηκε μόνος του): οι εγγραφές πάνε σε εκείνον
   const map = {};
   for (const r of recs) if (r.type === 'hprofile' && r.adult) { const ex = profiles().find((p) => p.adult && p.id !== r.id && firstName(p) === firstName(r)); if (ex) map[r.id] = ex.id; }
-  const out = recs.filter((r) => !(r.type === 'hprofile' && map[r.id])).map(({ priv: _p, ...r }) => (r.child && map[r.child] ? { ...r, child: map[r.child] } : r));
+  const all = recs.filter((r) => !(r.type === 'hprofile' && map[r.id])).map(({ priv: _p, ...r }) => (r.child && map[r.child] ? { ...r, child: map[r.child] } : r));
+  const out = all.map(onlyNew).filter(Boolean);                              // όσα υπάρχουν ήδη μένουν όπως είναι
   await store.putMany(SP, out.map(({ id, ...set }) => ({ id, set })));        // fixed ids: importing twice does not duplicate
-  const ad = out.find((r) => r.type === 'hprofile' && r.adult) || recs.find((r) => r.type === 'hprofile' && map[r.id]);
+  const ad = all.find((r) => r.type === 'hprofile' && r.adult) || recs.find((r) => r.type === 'hprofile' && map[r.id]);
   if (ad) setCur(map[ad.id] || ad.id);
-  return recs.length;
+  return out.length;
 }
 
 // ---- files on OneDrive ----
