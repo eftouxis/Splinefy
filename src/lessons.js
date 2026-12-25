@@ -409,3 +409,23 @@ export function toMessage() {
   }
   return out.sort((a, b) => (a.d < b.d ? -1 : 1));
 }
+
+/** έτοιμο εβδομαδιαίο πρόγραμμα (νέα χρονιά ή νέος μαθητής): για όποιον δεν έχει πρόγραμμα που τρέχει, η μέρα και η ώρα που επαναλαμβάνονται
+ *  στα μαθήματά του (ήρθαν από το ημερολόγιο): τουλάχιστον 3 φορές και σχεδόν κάθε εβδομάδα. Μόνο χειμερινά: 1/9 → 31/5. [{stu, wd, time, h, from, to, n}] */
+export function planFromLessons() {
+  const t = today(), hi = addDays(t, 31), Y = yearOf(hi), w0 = winter(Y); if (hi < w0 || t > `${Y + 1}-05-31`) return [];
+  const lo = [addDays(t, -31), w0].sort()[1], out = [];
+  for (const st of students()) {
+    if ((st.end && st.end < hi) || slots(st.id).some((s) => !s.to || s.to >= [t, w0].sort()[1])) continue;
+    const all = lessons({ stu: st.id, from: w0, to: hi }), by = new Map();
+    for (const l of all) if (l.d >= lo && startsOf(l.time).length === 1) { const k = `${wd(l.d)}|${startsOf(l.time)[0]}|${Math.round(l.h * 60)}`; (by.get(k) || by.set(k, []).get(k)).push(l); }
+    const days = new Set();
+    for (const [, ls] of [...by].sort((a, b) => b[1].length - a[1].length)) {
+      const w = wd(ls[0].d), weeks = Math.round((Date.parse(ls[ls.length - 1].d) - Date.parse(ls[0].d)) / 6048e5) + 1; if (days.has(w) || ls.length < 3 || ls.length / weeks <= 0.6) continue;
+      const l = ls[ls.length - 1], du = priceAt(st, l.d).dur; days.add(w);
+      const from = all.find((x) => wd(x.d) === w && startsOf(x.time)[0] === startsOf(l.time)[0]).d;       // από το πρώτο ίδιο μάθημα της χρονιάς
+      out.push({ stu: st.id, wd: w, time: l.time, h: du && Math.abs(du - l.h) < 1 / 60 + 1e-9 ? du : l.h, from, to: yEnd(Y), n: ls.length });
+    }
+  }
+  return out.sort((a, b) => a.wd - b.wd || (startsOf(a.time)[0] < startsOf(b.time)[0] ? -1 : 1));
+}

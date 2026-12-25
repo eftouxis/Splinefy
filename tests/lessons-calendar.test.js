@@ -85,3 +85,16 @@ test('μήνυμα αλλαγής: όχι αφού αρχίσει το μάθη�
   const s = await setup({ ph: '1' }, '2026-05-20T15:00:00'); await s.put(SP, 'lx:s1:2026-05-20', { type: 'lx', stu: 's1', d: '2026-05-20', h: 1, time: '16:00–17:00' });
   assert.ok(L.toMessage().some((x) => x.kind === 'change')); goTo('2026-05-20T16:01:00'); assert.ok(!L.toMessage().some((x) => x.kind === 'change'));
 });
+test('νέα χρονιά: το πρόγραμμα βγαίνει έτοιμο από τα μαθήματα του ημερολογίου', async () => {
+  const s = await setup({ price: 40, dur: 4 / 3 }, '2026-09-02T10:00:00'); EV = [];
+  for (const d of ['2026-09-01', '2026-09-08', '2026-09-22', '2026-09-29']) add(d, '17:00', '18:20');            // Τρίτες, λείπει η 15/9
+  for (const d of ['2026-09-03', '2026-09-17', '2026-10-01']) add(d, '19:00', '20:20');                             // κάθε δεύτερη Πέμπτη: όχι πρόγραμμα
+  await check(); const p = L.planFromLessons(); assert.equal(p.length, 1);
+  assert.deepEqual([p[0].wd, p[0].time, p[0].h, p[0].from, p[0].to], [2, '17:00–18:20', 4 / 3, '2026-09-01', '2027-06-15']);
+  const { n: _, ...x } = p[0]; await s.put(SP, 'k9', { type: 'sched', ...x }); assert.equal(L.planFromLessons().length, 0);
+  await check(); assert.equal(at('2026-09-15'), undefined); assert.equal(writes.length, 0); assert.ok(at('2026-09-22').sched); assert.ok(at('2026-11-24'));      // η εβδομάδα που λείπει ακυρώνεται, στο ημερολόγιο δεν γράφεται τίποτα
+});
+test('πρόγραμμα από το ημερολόγιο: όχι σε όποιον έχει ήδη, ούτε το καλοκαίρι', async () => {
+  await setup(); assert.equal(L.planFromLessons().length, 0);
+  await setup({}, '2026-07-01T10:00:00'); EV = []; for (const d of ['2026-07-01', '2026-07-08', '2026-07-15', '2026-07-22']) add(d, '17:00', '18:00'); await check(); assert.ok(at('2026-07-08')); assert.equal(L.planFromLessons().length, 0);
+});

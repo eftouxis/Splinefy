@@ -673,3 +673,27 @@ export function bindMessages(root, ui) {
   root.querySelectorAll('[data-medit]').forEach((b) => b.addEventListener('click', () => { const x = list[Number(b.dataset.medit)]; if (!x) return;
     msgSheet(ui, x.st.id, x.kind, { lesson: x.l, onSent: () => done(x) }); }));
 }
+
+// ---------- 🗓 πρόγραμμα από το ημερολόγιο (νέα χρονιά, νέος μαθητής) ----------
+const planOff = new Set();        // όσα ξετσεκάρισες (μέχρι να πατήσεις «Ναι»)
+const pk = (x) => `${x.stu}|${x.wd}`;
+const planKey = (x) => `${x.stu}|${L.yearOf(x.to)}`;
+const plan = () => { const no = new Set(GC.pref().noplan || []); return L.planFromLessons().filter((x) => !no.has(planKey(x))); };
+export function planCard() {
+  const l = plan(); if (!l.length) return '';
+  return `<div class="card" style="border-left:4px solid var(--teal)"><b>🗓 Πρόγραμμα ${L.yLabel(L.yearOf(l[0].to))} από το ημερολόγιο</b>
+    ${l.map((x) => `<label class="row small" style="margin-top:8px;gap:8px"><input type="checkbox" data-plan="${esc(pk(x))}" style="width:auto" ${planOff.has(pk(x)) ? '' : 'checked'}><span class="grow"><b>${esc(L.label(L.student(x.stu)))}</b> · ${L.DAYNAMES[x.wd - 1]} ${esc(x.time)}</span><span class="muted">${hoursTxt(x.h)}</span></label>`).join('')}
+    <div class="row" style="gap:6px;margin-top:10px"><button class="btn sm primary" data-planok style="width:auto">✓ Ναι, βάλ' το</button><button class="btn sm ghost" data-planno style="width:auto">Όχι</button></div></div>`;
+}
+export function bindPlan(root, ui) {
+  root.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('change', () => { if (b.checked) planOff.delete(b.dataset.plan); else planOff.add(b.dataset.plan); }));
+  const skip = (l) => (l.length ? GC.setPref({ noplan: [...new Set([...(GC.pref().noplan || []), ...l.map(planKey)])].slice(-200) }) : null);
+  root.querySelector('[data-planno]')?.addEventListener('click', async () => { await skip(plan()); ui.render(); });
+  root.querySelector('[data-planok]')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; const l = plan(), yes = l.filter((x) => !planOff.has(pk(x))), got = new Set(yes.map((x) => x.stu));
+    // όχι με tr(): το ημερολόγιο είναι η πηγή· μια εβδομάδα που λείπει εκεί ακυρώνεται εδώ από τον έλεγχο, δεν γράφεται εκεί
+    if (yes.length) await store.putMany(L.LSP, yes.map(({ n, ...x }) => ({ id: null, set: { type: 'sched', ...x } })));
+    await skip(l.filter((x) => !got.has(x.stu))); planOff.clear(); ui.render();
+    if (yes.length) { ui.toast('Το πρόγραμμα μπήκε ✓'); if (GC.canAuto()) gcalRun(ui); }
+  });
+}

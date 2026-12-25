@@ -3,7 +3,7 @@ import { PA, ston } from '../../who.js';
 import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN, readLink } from '../../util.js';
 import * as L from '../../lessons.js';
 import { syncBadge } from '../../main.js';
-import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, confirmPay, confirmOther, messagesCard, bindMessages } from './ui.js';
+import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, confirmPay, confirmOther, messagesCard, bindMessages, planCard, bindPlan } from './ui.js';
 import studentView from './student.js';
 import { editView, schedView, salView, statsView, holView, allView, helpView } from './more.js';
 
@@ -107,7 +107,7 @@ const home = {
       days += ls.map(lrow).join('');
     }
     const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
-    return `${syncBadge()}${todayC}${confirmCard()}
+    return `${syncBadge()}${todayC}${planCard()}${confirmCard()}
     ${messagesCard()}
     ${(() => {
 
@@ -142,7 +142,7 @@ const home = {
       <div class="small muted">${bal > 0.005 ? `χρωστάει · ${fmtH(unpaidH)} ώρ.` : bal < -0.005 ? 'προπληρωμένα' : 'εξοφλημένος'}</div></div></div>`).join('')}</div>`;
   },
   mount(root, p, ui) {
-    bindNotes(root, ui); bindGcal(root, ui); bindConfirm(root, ui); bindMessages(root, ui);
+    bindNotes(root, ui); bindGcal(root, ui); bindConfirm(root, ui); bindMessages(root, ui); bindPlan(root, ui);
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
     root.querySelectorAll('[data-ml]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); monthList(ui, b.dataset.ml); }));
     root.querySelectorAll('[data-mon]').forEach((b) => b.addEventListener('click', () => { monOff += Number(b.dataset.mon); ui.render(); }));
