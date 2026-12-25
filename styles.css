@@ -380,7 +380,6 @@ html[data-sky] body { background: transparent; }
 .wx-r { height: 20px; font-size: 12.5px; font-weight: 600; color: var(--blue); } .wx-w { white-space: nowrap; font-weight: 700; } .wx-w i { display: inline-block; font-style: normal; margin-right: 3px; } .wx-hi { color: #b86e00; } :root[data-theme="dark"] .wx-hi { color: var(--amber); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wx-hi { color: var(--amber); } }
 .wx-d.on { background: var(--chip); } .wx-d .wx-n { width: 74px; font-weight: 600; } .wx-d .wx-r { width: 36px; }
-<<<<<<< Updated upstream
 /* 7 Wonders Duel: σκορ όπως το χάρτινο μπλοκ */
 .duel-pad { border: 1.5px solid var(--muted); border-radius: 10px; overflow: hidden; }
 .duel-r { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); min-height: 48px; background: color-mix(in srgb, var(--c, transparent) 20%, var(--card)); } .duel-r + .duel-r { border-top: 1px solid var(--muted); }
@@ -388,11 +387,9 @@ html[data-sky] body { background: transparent; }
 .duel-n { display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 8px; font-weight: 600; font-size: 14px; line-height: 1.2; min-width: 0; } .duel-n small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
 .duel-r input, .duel-r select { border-width: 0 0 0 1px; border-color: var(--muted); background: transparent; text-align: center; text-align-last: center; font-size: 19px; font-weight: 700; padding: 6px 4px; min-width: 0; } .duel-r input:focus, .duel-r select:focus { box-shadow: inset 0 0 0 2.5px var(--teal); } .duel-r option { background: var(--card); color: var(--ink); }
 .duel-v { background: var(--c); color: #fff; } .duel-w { border-width: 0 0 0 1px; background: transparent; cursor: pointer; display: grid; place-items: center; min-height: 48px; } .duel-w i { width: 28px; height: 28px; background: #fff; color: #16202a; border: 2.5px solid #16202a; border-radius: 4px; font: 800 19px/23px system-ui; text-align: center; }
-=======
 /* Αρχική: «Πού πήγαν» / «Από πού ήρθαν» */
 .sp-bar { display: flex; gap: 2px; height: 18px; margin: 8px 0 6px; border-radius: 5px; overflow: hidden; } .sp-bar i { min-width: 2px; }
 .sp-row { gap: 8px; padding: 6px 0; cursor: pointer; } .sp-row .grow { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; } .sp-a { display: flex; gap: 8px; align-items: center; flex: none; } .sp-row b { min-width: 70px; text-align: right; white-space: nowrap; }
 .sp-ic { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center; font-size: 14px; color: #fff; }
 .sp-d { min-width: 74px; text-align: right; line-height: 1.2; white-space: nowrap; }
 @media (max-width: 380px) { .sp-a { flex-direction: column-reverse; gap: 0; align-items: flex-end; line-height: 1.2; } }
->>>>>>> Stashed changes
