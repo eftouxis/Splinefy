@@ -35,5 +35,22 @@ test('εισαγωγή: δύο φορές δεν διπλογράφει, και 
   const s = await fresh(); const ch = () => ['a', 'b'].map((id) => ({ id, set: { type: 'tx', a: 5 } }));
   await s.addFile('shared', ch()); await s.addFile('shared', ch()); assert.equal(s.records('tx').length, 2);
   await s.del('shared', 'a'); assert.equal(await s.addFile('shared', ch()), 1); assert.equal(get(s, 'a'), null);
-  let asked = 0; assert.equal(await s.addFile('shared', ch(), async (n) => { asked = n; return true; }), 2); assert.equal(asked, 1); assert.equal(get(s, 'a').a, 5);
+  let asked = 0; assert.equal(await s.addFile('shared', ch(), async (w, n) => { asked += w === 'gone' ? n : 100; return true; }), 2); assert.equal(asked, 1); assert.equal(get(s, 'a').a, 5);
+});
+test('εισαγωγή ξανά: η διόρθωση με το χέρι αλλάζει μόνο με «ναι»', async () => {
+  const s = await fresh('2026-05-25T12:00:00'); const ch = (b = 5) => [{ id: 'a', set: { type: 'tx', a: 5, b } }]; const asks = []; const say = (v) => async (w, n) => { asks.push(w + n); return v; };
+  await s.addFile('shared', ch(), say(true)); await s.addFile('shared', ch(6), say(true)); assert.deepEqual(asks, []); assert.equal(get(s, 'a').b, 6);      // διορθωμένο αρχείο, τίποτα με το χέρι: περνάει
+  await s.put('shared', 'a', { a: 7 }); await s.addFile('shared', ch(8), say(false)); await s.addFile('shared', ch(8), say(false));
+  assert.deepEqual(asks, ['mine1', 'mine1']); assert.equal(get(s, 'a').a, 7); assert.equal(get(s, 'a').b, 8);
+  await s.addFile('shared', ch(8), say(true)); assert.equal(get(s, 'a').a, 5); await s.addFile('shared', ch(8), say(true)); assert.equal(asks.length, 3);
+});
+test('σβήστηκε εδώ, άλλαξε αλλού: φαίνεται, και απαντιέται μία φορά', async () => {
+  const TR = await import('../src/trash.js'); const s = await fresh('2026-05-26T12:00:00');
+  for (const id of ['a', 'b', 'c']) await s.put('shared', id, { type: 'tx', a: 5 });
+  for (const [k, id] of ['a', 'b', 'c'].entries()) { goTo(`2026-05-26T12:0${k + 1}:00`); await s.batch(() => s.del('shared', id)); }
+  assert.equal(TR.clashes().length, 0); await s.put('shared', 'c', { note: 'x' }); assert.equal(TR.clashes().length, 0);      // η ίδια συσκευή το ήξερε
+  await s.applyRemote('shared', [other(s, 1000, { r: 'a', s: { a: 8 } }), other(s, 1001, { r: 'b', s: { a: 9 } })]);
+  const l = TR.clashes(); assert.deepEqual(l.map((x) => [x.key.split('|')[1], x.ed]).sort(), [['a', 'Δανάη'], ['b', 'Δανάη']]);
+  await TR.settle(l.find((x) => x.key.endsWith('|a'))); assert.equal(TR.clashes().length, 1); await s.restore(TR.clashes()[0].t);
+  assert.equal(TR.clashes().length, 0); assert.equal(get(s, 'b').a, 9); assert.equal(get(s, 'a'), null);
 });

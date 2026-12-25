@@ -4,7 +4,7 @@ import { esc, today, dFull } from '../util.js';
 import * as store from '../store.js';
 import * as P from '../pet.js';
 import { sheet } from './lessons/ui.js';
-import { askGone } from './common.js';
+import { askFile } from './common.js';
 import { chart } from './health.js';
 import { medSheet, medCard, bindMeds } from './meds.js';
 import * as MD from '../meds.js';
@@ -263,7 +263,7 @@ export default {
   mount(root, p, u) {
     ui = u; const tab = TABS.some(([k]) => k === p[0]) ? p[0] : 'sum';
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
-    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await P.importFile(e.target.files[0], askGone(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
+    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await P.importFile(e.target.files[0], askFile(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
     root.querySelector('[data-prof0]')?.addEventListener('click', profSheet);
     const body = root.querySelector('[data-body]'); if (!body) return;
     const inp = root.querySelector('[data-q]');

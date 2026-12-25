@@ -1,4 +1,4 @@
-import { PA, PB, KID, AB, ON, ton, ston } from '../who.js';
+import { PA, PB, KID, AB, ON, oN, ton, ston } from '../who.js';
 import { esc, eur, today, addDays, monthLabel, dShort, MONTHS_GEN, parseAmount } from '../util.js';
 import { choresCard, bindTicks } from './chores.js';
 import { medsCard, bindMeds } from './meds.js';
@@ -15,6 +15,7 @@ import * as PL from '../plan.js';
 import * as K from '../cars.js';
 import { remDone, remSnooze, odoSheet } from './cars.js';
 import * as TD from '../tidy.js';
+import * as TR from '../trash.js';
 import * as O2 from '../office.js';
 import { tsOf } from '../hlc.js';
 import * as H from '../health.js';
@@ -72,7 +73,7 @@ export default {
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${tidyCard()}${dueCard(dueList(false))}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
@@ -124,6 +125,10 @@ export default {
       }
       await disAdd(k, id); ui.render();
     }));
+    root.querySelectorAll('[data-clash]').forEach((b) => b.addEventListener('click', async () => {
+      const [i, back] = b.dataset.clash.split('|'), x = clash[i]; if (!x) return; b.disabled = true;
+      if (back) { if (await store.restore(x.t)) ui.toast('Επανήλθε ✓'); } else { await TR.settle(x); ui.toast('Μένει σβησμένο ✓'); }
+    }));
     root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.toast(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); (a === 'done' ? remDone : a === 'odo' ? odoSheet : remSnooze)(ui, id); }));
@@ -142,6 +147,14 @@ async function setSeen(k, v) { try { localStorage.setItem(k, v); } catch (_) { /
 const disIds = (k) => new Set(String(getSeen(`${k}_x`) || '').split(',').filter(Boolean));
 const disAdd = (k, id) => setSeen(`${k}_x`, [...disIds(k), id].join(','));
 const icoBtns = (k, id, edit) => `<span class="row" style="gap:4px;flex:none">${edit ? `<button class="btn sm ghost" data-go="${edit}" title="Επεξεργασία" style="width:auto;padding:5px 9px;color:var(--ink);display:inline-flex"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}<button class="btn sm ghost" data-dis="${k}|${esc(id)}" title="Εντάξει" style="width:auto;padding:4px 9px;font-size:15px">✓</button></span>`;
+let clash = [];
+/** σβήστηκε από τη μία συσκευή ενώ η άλλη το άλλαζε */
+function clashCard() {
+  clash = TR.clashes(); if (!clash.length) return '';
+  return `<div class="card" style="border-left:4px solid var(--red)"><b>Σβήστηκε, αλλά άλλαξε μετά</b>${clash.slice(0, 5).map((x, i) => `<div style="margin-top:8px"><div style="overflow-wrap:anywhere">${esc(TR.title(x.t))}</div>
+    <div class="small muted">${x.by && x.ed && x.by !== x.ed ? `Το έσβησε ${esc(oN(x.by))} και το άλλαξε ${esc(oN(x.ed))}` : 'Σβήστηκε από μία συσκευή και άλλαξε από άλλη'}</div>
+    <div class="row" style="margin-top:6px;gap:8px"><button class="btn sm grow" data-clash="${i}|1">Επαναφορά</button><button class="btn sm ghost grow" data-clash="${i}|">Να μείνει σβησμένο</button></div></div>`).join('')}</div>`;
+}
 /** what the other one added or changed since I last looked (after sync) */
 function otherCard() {
   const me = state.user; let seen = 0;

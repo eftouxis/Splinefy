@@ -53,3 +53,20 @@ export function restored() {
 }
 /** a group that was deleted but whose first record is there again (e.g. from a backup) */
 export const present = (t) => (t.items || []).some((i) => { const r = store.anyRecord(i.sp, i.id); return r && !r._x; });
+
+// ---- σβήστηκε σε μία συσκευή ενώ μια άλλη, που δεν το ήξερε ακόμα, το άλλαζε: μένει σβησμένο, αλλά το λέμε ----
+const devOf = (t) => String(t).split('.')[2], QUIET = new Set(['used', 'uses']);      // το άνοιγμα μιας κάρτας δεν είναι αλλαγή
+const okRec = (sp) => store.anyRecord(sp, 'delok');
+/** [{t: η ομάδα διαγραφής, key, by, ed: ποιος το άλλαξε}] όσα δεν έχουν απαντηθεί */
+export function clashes() {
+  const out = [];
+  for (const t of recent()) for (const i of t.items || []) {
+    const r = store.anyRecord(i.sp, i.id); if (!r?._x) continue;
+    if (!Object.entries(r._t).some(([f, w]) => !f.startsWith('*') && !QUIET.has(f) && w > r._x && devOf(w) !== devOf(r._x))) continue;
+    const key = `${t.id}|${i.id}`; if ((okRec(t._sp)?.keys || []).includes(key)) continue;
+    out.push({ t, key, by: t.by, ed: r._u }); break;                                    // μία φορά ανά διαγραφή
+  }
+  return out;
+}
+/** «Να μείνει σβησμένο»: δεν ξαναρωτάει, σε καμία συσκευή */
+export const settle = (x) => store.put(x.t._sp, 'delok', { type: 'pref', keys: [...(okRec(x.t._sp)?.keys || []), x.key].slice(-200) });

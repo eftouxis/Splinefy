@@ -5,7 +5,7 @@ import * as sync from '../sync.js';
 import { CONFIG, VERSION, VDATE } from '../config.js';
 import * as EX from '../export.js';
 import { startBal, mySpace } from './list.js';
-import { askGone } from './common.js';
+import { askFile } from './common.js';
 import { eur, dFull, parseAmount } from '../util.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
@@ -191,7 +191,7 @@ export default {
           const j = JSON.parse(await file.text());
           if (j.splinefy === 'pet' || j.splinefy === 'health') {      // booklet history (κατοικίδιο / Υγεία του παιδιού): same as «Εισαγωγή ιστορικού» inside the app
             const m = j.splinefy === 'pet' ? await import('../pet.js') : await import('../health.js');
-            const n = await m.importFile(file, askGone(ui));
+            const n = await m.importFile(file, askFile(ui));
             ui.toast(`${j.splinefy === 'pet' ? '🐕 Κατοικίδιο' : '🩺 Υγεία'}: ${n} εγγραφές ✓`, 3500); continue;
           }
           if (j.mode === 'changes') {                    // corrections over several spaces
@@ -202,7 +202,7 @@ export default {
               if (!d.recs.has(c.id) && (c.delete || !c.set?.type)) continue;      // new records need their type
               (by[c.sp] = by[c.sp] || []).push(c.delete ? { id: c.id, del: true } : { id: c.id, set: c.set });
             }
-            let n = 0; for (const [sp, ch] of Object.entries(by)) n += await store.addFile(sp, ch, askGone(ui));
+            let n = 0; for (const [sp, ch] of Object.entries(by)) n += await store.addFile(sp, ch, askFile(ui));
             ui.toast(`${j.what || file.name}: ${n} αλλαγές ✓`, 3500); continue;
           }
           if (!j.space || !j.records) throw new Error('άγνωστη μορφή');
@@ -214,7 +214,7 @@ export default {
               const sp = l.sp || j.space.id; const cur = store.state.data[sp]?.recs.get(l.id); if (!cur || cur.type === 'pref' || l.set?.type === 'pref') continue;
               if (sp === j.space.id) ch.push({ id: l.id, set: l.set }); else (other[sp] = other[sp] || []).push({ id: l.id, set: l.set });
             }
-            const n = await store.addFile(j.space.id, ch, askGone(ui));
+            const n = await store.addFile(j.space.id, ch, askFile(ui));
             for (const [sp, c2] of Object.entries(other)) await store.putMany(sp, c2, { quiet: true });
             ui.toast(`${j.what || file.name}: ${n} εγγραφές ✓`, 3000); continue;
           }

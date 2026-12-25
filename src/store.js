@@ -96,6 +96,7 @@ function applyOp(sp, op) {
   }
   if (op.s) {
     for (const [f, v] of Object.entries(op.s)) {
+      if (op.f && op.i > (T[`*f:${f}`] || '0')) T[`*f:${f}`] = op.i;                                      // «*f:»: τελευταία φορά που το έγραψε αρχείο (εισαγωγή)
       const part = op.p?.[f] || (op.q?.[f] && { ...op.q[f], a: 2 });
       if (part) { if (applyPart(r, f, part, op.i)) hit = true; } else if (T[`*p:${f}`]) { if (applyWhole(r, f, v, op.i)) hit = true; } else if (op.i > (T[f] || '0')) { r[f] = v; T[f] = op.i; hit = true; }
       if (f === 'type' && op.u && (!T['*ct'] || op.i < T['*ct'])) { T['*ct'] = op.i; r._cu = op.u; }     // _cu: ποιος την έφτιαξε
@@ -237,6 +238,7 @@ export async function putMany(spaceId, changes, opts = {}) {
     for (const ch of changes) {
       const id = ch.id || uid(); const extra = {};
       if (ch.undel) extra.ux = 1;
+      if (opts.file) extra.f = 1;
       if (ch.del) { extra.x = 1; if (dels) noteDel(spaceId, id); }
       else { extra.s = Object.fromEntries(Object.entries(ch.set).map(([f, v]) => [f, v === '' || v === undefined ? null : v])); if (dels) notePut(spaceId, id, extra.s); if (!ch.undel) Object.assign(extra, partsOf(S.data[spaceId]?.recs.get(id), extra.s)); }
       ops.push(mkOp(spaceId, id, extra));
@@ -251,12 +253,23 @@ export async function del(spaceId, id, opts = {}) {
   await write(spaceId, [mkOp(spaceId, id, { x: 1 })]);
   if (noted) await flushG();
 }
-/** records of a file (import). Those that were deleted in the app come back only if ask(how many) says so. Returns how many were written */
+/** records of a file (import). ask(what, how many): 'gone' = deleted in the app, should they come back? · 'mine' = the file has other values than what was
+ *  corrected by hand after the record came in (a field written later than its «type»), should the file win? Without a «yes» both stay as they are.
+ *  Returns how many records of the file are in */
 export async function addFile(spaceId, changes, ask = async () => false) {
-  const gone = (c) => !c.del && !!c.set?.type && !!S.data[spaceId]?.recs.get(c.id)?._x;
-  const n = changes.filter(gone).length, back = n > 0 && (await ask(n));
-  const list = changes.filter((c) => back || !gone(c)).map((c) => (gone(c) ? { ...c, undel: true, set: fresh(S.data[spaceId].recs.get(c.id), c.set) } : c));
-  await putMany(spaceId, list, { quiet: true }); return list.length;
+  const rec = (c) => S.data[spaceId]?.recs.get(c.id), J = (v) => JSON.stringify(v === '' || v === undefined ? null : v);
+  const gone = (c) => !c.del && !!c.set?.type && !!rec(c)?._x;
+  const news = (c) => Object.keys(c.set || {}).filter((f) => J(rec(c)?.[f]) !== J(c.set[f]));      // μόνο ό,τι αλλάζει: τα υπόλοιπα κρατούν την ώρα τους
+  const byHand = (c) => (c.del || !rec(c) || rec(c)._x ? [] : news(c).filter((f) => (rec(c)._t[f] || '0') > (rec(c)._t.type || '0') && rec(c)._t[f] !== rec(c)._t[`*f:${f}`]));
+  const n = changes.filter(gone).length, back = n > 0 && (await ask('gone', n));
+  const m = changes.filter((c) => byHand(c).length).length, over = m > 0 && (await ask('mine', m));
+  const list = changes.filter((c) => back || !gone(c));
+  await putMany(spaceId, list.map((c) => {
+    if (gone(c)) return { ...c, undel: true, set: fresh(rec(c), c.set) };
+    if (c.del || !rec(c)) return c;
+    const keep = over ? [] : byHand(c); return { ...c, set: Object.fromEntries(news(c).filter((f) => !keep.includes(f)).map((f) => [f, c.set[f]])) };
+  }).filter((c) => c.del || Object.keys(c.set).length), { quiet: true, file: true });
+  return list.length;
 }
 /** move a record to another space (e.g. personal -> shared). keep: same id, for moves that run by themselves and may run on two devices */
 export async function move(fromId, toId, rec, keep = false) {

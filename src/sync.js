@@ -213,7 +213,7 @@ export async function syncAll(onStatus = () => {}, { ready = async () => true, d
         const pend = await store.pendingOps(sp.id);
         if (pend.length) {
           const name = `${store.state.device}-${Date.now().toString(36)}.json`;
-          await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux, p, q }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}), ...(p ? { p } : {}), ...(q ? { q } : {}) })) });
+          await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux, p, q, f }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}), ...(p ? { p } : {}), ...(q ? { q } : {}), ...(f ? { f } : {}) })) });
           await store.markSynced(pend, name); seen.add(name); res.up += pend.length;
         }
         // download what this device has not read yet

@@ -72,11 +72,11 @@ export const ui = {
     document.body.appendChild(t);
     setTimeout(() => t.remove(), ms);
   },
-  confirm(text, okLabel = 'Ναι', danger = true) {
+  confirm(text, okLabel = 'Ναι', danger = true, noLabel = 'Άκυρο') {
     return new Promise((res) => {
       const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg._close = () => { bg.remove(); res(false); }; sheetHistory(bg);
       bg.innerHTML = `<div class="sheet"><div class="mid">${text}</div>
-        <button class="btn ${danger ? 'red' : 'primary'}" data-ok>${okLabel}</button><button class="btn" data-no>Άκυρο</button></div>`;
+        <button class="btn ${danger ? 'red' : 'primary'}" data-ok>${okLabel}</button><button class="btn" data-no>${noLabel}</button></div>`;
       bg.addEventListener('click', (e) => { if (e.target.dataset.ok !== undefined) { bg.remove(); sheetClosed(); res(true); } else if (e.target === bg || e.target.dataset.no !== undefined) { bg.remove(); sheetClosed(); res(false); } });
       document.body.appendChild(bg);
     });
