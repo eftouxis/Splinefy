@@ -90,7 +90,7 @@ export default {
     <h2>Χώροι (φάκελοι στο OneDrive)</h2>
     <div class="card">
       ${counts.map(({ sp, n, base }) => `<div style="margin-bottom:12px">
-        <div class="row"><b class="grow">${esc(sp.name)}</b><span class="small muted">${n.toLocaleString('el-GR')} κινήσεις${base ? '' : ' · χωρίς αρχικά δεδομένα'}</span></div>
+        <div class="row"><b class="grow">${esc(sp.name)}</b><span class="small muted right">${n.toLocaleString('el-GR')} κινήσεις${base ? '' : ' · χωρίς αρχικά δεδομένα'}</span></div>
         <div class="small muted">${sp.members.length > 1 ? 'Το βλέπουν: ' + sp.members.join(', ') : 'Μόνο: ' + sp.members[0] + ' (ιδιωτικός φάκελος)'}</div>
         <input data-folder="${sp.id}" value="${esc(sp.folder)}" style="margin-top:6px"></div>`).join('')}
       <button class="btn sm" data-savefolders>Αποθήκευση φακέλων</button>

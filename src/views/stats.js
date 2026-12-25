@@ -1,6 +1,6 @@
 // #/stats — statistics: months, years, categories, trips, bills
 import { KID, tou } from '../who.js';
-import { esc, eur, today, MONTHS, MSHORT, addMonths, dFull, norm } from '../util.js';
+import { esc, eur, today, MONTHS, MSHORT, addMonths, dFull, norm, chartW } from '../util.js';
 import { state, records } from '../store.js';
 import { movements, fx, VIEWS } from '../ledger.js';
 import * as ST from '../stats.js';
@@ -64,20 +64,22 @@ const k0 = (x) => eur(x).replace(' €', '');
 
 /** grouped bars: series = [{name, cls, values}] ; labels = x labels ; onclick keys */
 export function bars(labels, series, keys = [], h = 170) {
-  const W = 680, pad = 26, n = labels.length, gw = (W - pad) / n, bw = Math.max(3, Math.min(18, (gw - 6) / series.length - 2));
+  const W = chartW(680), pad = 28, n = labels.length; if (W < 680) h = Math.round(h * 0.8);
+  const gw = (W - pad) / n, bw = Math.max(3, Math.min(18, (gw - 6) / series.length - 2));
   const raw = Math.max(1, ...series.flatMap((s) => s.values.map((v) => Math.abs(v || 0))));
   const p10 = 10 ** Math.floor(Math.log10(raw)); const max = [1, 2, 2.5, 5, 10].map((m) => m * p10).find((m) => m >= raw);
   const y = (v) => h - 22 - (Math.abs(v || 0) / max) * (h - 34);
   const ticks = [0, 0.5, 1].map((p) => max * p);
   let g = ticks.map((tv) => `<line x1="${pad}" x2="${W}" y1="${y(tv)}" y2="${y(tv)}" class="grid"/><text x="${pad - 4}" y="${y(tv) + 4}" class="ax" text-anchor="end">${tv >= 1000 ? String(Math.round(tv / 100) / 10).replace('.', ',') + 'k' : Math.round(tv)}</text>`).join('');
+  const every = Math.max(1, Math.ceil((n * (Math.max(...labels.map((l) => String(l).length), 1) * 6.4 + 2)) / (W - pad)));      // όσες ετικέτες χωράνε χωρίς να πέφτουν η μία πάνω στην άλλη
   labels.forEach((lb, i) => {
     const x0 = pad + i * gw + (gw - series.length * (bw + 2)) / 2;
     series.forEach((s, j) => {
-      const v = s.values[i] || 0; const yy = y(v), hh = Math.max(0, h - 22 - yy);
-      if (hh > 0) g += `<path d="M${x0 + j * (bw + 2)},${h - 22} v${-hh + 3} q0,-3 3,-3 h${bw - 6} q3,0 3,3 v${hh - 3} z" class="${s.cls}"/>`;
+      const v = s.values[i] || 0; const yy = y(v), hh = Math.max(0, h - 22 - yy), r = Math.min(3, bw / 2, hh);
+      if (hh > 0) g += `<path d="M${x0 + j * (bw + 2)},${h - 22} v${-hh + r} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${hh - r} z" class="${s.cls}"/>`;
     });
     g += `<rect x="${pad + i * gw}" y="0" width="${gw}" height="${h}" class="hit" ${keys[i] ? `data-k="${esc(keys[i])}"` : ''}><title>${esc(lb)}: ${series.map((s) => `${s.name} ${s.fmt ? s.fmt(s.values[i] || 0) : eur(s.values[i] || 0)}`).join(' · ')}</title></rect>`;
-    if (n <= 13 || i % Math.ceil(n / 12) === 0) g += `<text x="${pad + i * gw + gw / 2}" y="${h - 6}" class="ax" text-anchor="middle">${esc(lb)}</text>`;
+    if (i % every === 0) g += `<text x="${pad + i * gw + gw / 2}" y="${h - 6}" class="ax" text-anchor="middle">${esc(lb)}</text>`;
   });
   const legend = series.length > 1 ? `<div class="legend">${series.map((s) => `<span><i class="${s.cls}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
   return `${legend}<svg viewBox="0 0 ${W} ${h}" class="chart" role="img">${g}</svg>`;

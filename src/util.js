@@ -68,3 +68,6 @@ export function docBlob(b, name = '', mime = '') {
 const linkTok = () => { try { let t = localStorage.getItem('linkTok'); if (!t) { t = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('linkTok', t); } return t; } catch (_) { return ''; } };
 export const signLink = (h) => (linkTok() ? `${h}~${linkTok()}` : h);
 export const readLink = (s) => { const i = s.lastIndexOf('~'), t = i < 0 ? '' : s.slice(i + 1); return { k: i < 0 ? s : s.slice(0, i), ok: !!t && t === linkTok() }; };
+
+/** πλάτος γραφήματος σε μονάδες = εικονοστοιχεία της κάρτας: στο κινητό τα γράμματα μένουν 11px αντί να μικραίνουν μαζί με το σχέδιο */
+export const chartW = (max) => Math.max(260, Math.min(max, (globalThis.innerWidth || max) - 56));

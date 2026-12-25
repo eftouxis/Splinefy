@@ -38,7 +38,7 @@ function home() {
   const kinds = [...new Set(B.map((b) => b.kind))].map((k) => ({ k, s: sum(B.filter((b) => b.kind === k && inR(b, f, t))), p: sum(B.filter((b) => b.kind === k && inR(b, pf, pt))) }))
     .filter((x) => x.s.n || rg.k !== 'all').sort((a, b) => b.s.a - a.s.a);
   const tot = kinds.reduce((s, x) => s + x.s.a, 0), ptot = kinds.reduce((s, x) => s + x.p.a, 0);
-  return `
+  return `<div class="top"><button class="btn sm ghost" data-back="#/apps">‹</button><span class="grow"></span></div>
   ${rangeBar(f, t)}
   <div class="card kpi"><div class="label">Σύνολο λογαριασμών</div><div class="mid">${eur(tot)}</div>${rg.k !== 'all' && ptot ? `<div class="small muted">ίδιο διάστημα πριν ένα χρόνο ${eur(ptot)}</div>` : ''}</div>
   <div class="list">${kinds.map(({ k, s, p }) => `<div class="item click" data-kind="${esc(k)}"><div class="dot">${ic(k)}</div>
@@ -128,7 +128,7 @@ export default {
     root.querySelectorAll('tr[data-bm]').forEach((b) => b.addEventListener('click', () => { bq = b.dataset.bm; ui.render(); setTimeout(() => document.querySelector('[name=bq]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }));
     root.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => { const v = b.dataset.k; if (v.startsWith('e:')) ui.go(`#/edit/${v.slice(2)}`); }));
     root.querySelectorAll('[data-cm] button').forEach((b) => b.addEventListener('click', () => { cm = b.dataset.v; try { localStorage.setItem('bills-cm', cm); } catch { /* */ } ui.render(); }));
-    root.querySelector('[data-back]')?.addEventListener('click', () => { bq = ''; ui.go('#/bills'); });
+    root.querySelector('[data-back]')?.addEventListener('click', (e) => { bq = ''; ui.go(e.currentTarget.dataset.back || '#/bills'); });
     const qi = root.querySelector('[name=bq]');
     qi?.addEventListener('input', () => { bq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { ui.render(); const n = document.querySelector('[name=bq]'); n?.focus(); n?.setSelectionRange(n.value.length, n.value.length); }, 250); });
   },

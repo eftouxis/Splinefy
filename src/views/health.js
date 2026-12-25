@@ -1,5 +1,5 @@
 // #/health — 🩺 Υγεία παιδιών (ένα ή περισσότερα): ημερολόγιο (πυρετός, φάρμακα, συμπτώματα) και βιβλιάριο με αναζήτηση σε όλα (επισκέψεις, εξετάσεις, εμβόλια, ανάπτυξη, έγγραφα)
-import { esc, today, dFull, eur, addDays } from '../util.js';
+import { esc, today, dFull, eur, addDays, chartW } from '../util.js';
 import * as store from '../store.js';
 import * as H from '../health.js';
 import { sheet } from './lessons/ui.js';
@@ -32,7 +32,7 @@ function hl(text) {
 // ---------- chart ----------
 export function chart(pts, ref = {}, years = false) {
   if (pts.length < 2) return '';
-  const W = 640, Ht = 200, pl = 40, pr = 12, pt = 12, pb = 26;
+  const W = chartW(640), Ht = W < 640 ? 160 : 200, pl = 40, pr = 12, pt = 12, pb = 26;
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 1; x1 += 1; }
   let y0 = Math.min(...ys, ref.lo ?? Infinity), y1 = Math.max(...ys, ref.hi ?? -Infinity);
@@ -42,8 +42,8 @@ export function chart(pts, ref = {}, years = false) {
   if (ref.lo != null || ref.hi != null) { const a = Y(ref.hi ?? y1), b = Y(ref.lo ?? y0); s += `<rect class="h-band" x="${pl}" y="${Math.min(a, b)}" width="${W - pl - pr}" height="${Math.abs(b - a)}"/>`; }
   for (let k = 0; k <= 4; k++) { const v = y0 + ((y1 - y0) * k) / 4; s += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pl - 5}" y="${Y(v) + 4}" text-anchor="end">${+v.toFixed(v < 10 || y1 - y0 < 5 ? 1 : 0)}</text>`; }
   const MN = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
-  if (years) { const st2 = x1 - x0 > 20 ? 12 : 3; for (let m = Math.ceil(x0 / st2) * st2; m <= x1; m += st2) s += `<text class="ax" x="${X(m)}" y="${Ht - 7}" text-anchor="middle">${st2 === 12 ? 2000 + m / 12 : `${MN[m % 12]} ${String(2000 + Math.floor(m / 12)).slice(2)}`}</text>`; }
-  const st = x1 - x0 > 30 ? 6 : x1 - x0 > 8 ? 3 : 1;
+  if (years) { const st2 = x1 - x0 > 20 ? 12 * Math.max(1, Math.ceil(((x1 - x0) / 12) * 34 / (W - pl - pr))) : ((x1 - x0) / 3) * 44 > W - pl - pr ? 6 : 3; for (let m = Math.ceil(x0 / st2) * st2; m <= x1; m += st2) s += `<text class="ax" x="${X(m)}" y="${Ht - 7}" text-anchor="middle">${st2 === 12 ? 2000 + m / 12 : `${MN[m % 12]} ${String(2000 + Math.floor(m / 12)).slice(2)}`}</text>`; }
+  const st = [1, 3, 6, 12, 24, 36].find((k) => (x1 - x0 > 30 ? k >= 6 : x1 - x0 > 8 ? k >= 3 : true) && ((x1 - x0) / k) * 38 <= W - pl - pr) || 60;
   if (!years) for (let m = Math.ceil(x0 / st) * st; m <= x1; m += st) s += `<text class="ax" x="${X(m)}" y="${Ht - 7}" text-anchor="middle">${m >= 12 ? (m % 12 ? `${Math.floor(m / 12)}ε${m % 12}μ` : `${m / 12}ε`) : `${m}μ`}</text>`;
   s += `<polyline class="h-ln" points="${pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')}"/>`;
   pts.forEach((p) => { s += `<circle class="h-pt ${p.f || ''}" cx="${X(p.x)}" cy="${Y(p.y)}" r="4"><title>${esc(p.t)}</title></circle>`; });
