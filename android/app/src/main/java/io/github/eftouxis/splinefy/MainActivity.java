@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -26,7 +27,7 @@ import java.util.Arrays;
 /** A thin shell: the live Splinefy site in a WebView, plus a bridge (window.SplinefyApp) for notifications, widget and files. */
 public class MainActivity extends Activity {
     static final String SITE = "https://eftouxis.github.io/Splinefy/";
-    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3;
+    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3, REQ_LOC = 4;
 
     WebView web;
     /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
@@ -34,6 +35,8 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCb;
     private Uri photoUri;
     private PermissionRequest pendingPerm;
+    private GeolocationPermissions.Callback pendingLoc;
+    private String locOrigin;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -111,6 +114,17 @@ public class MainActivity extends Activity {
                     pendingPerm = req;
                     requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
                 }
+            }
+
+            /** weather «Εκεί που βρίσκομαι»: approximate location, only for our own site, asked the first time it is turned on */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                Uri u = Uri.parse(origin);
+                if (!"https".equals(u.getScheme()) || !"eftouxis.github.io".equals(u.getHost())) { cb.invoke(origin, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { cb.invoke(origin, true, false); return; }
+                if (pendingLoc != null) pendingLoc.invoke(locOrigin, false, false);
+                pendingLoc = cb; locOrigin = origin;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
             }
         });
         if (saved != null) {
@@ -239,6 +253,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == REQ_LOC && pendingLoc != null) {
+            pendingLoc.invoke(locOrigin, res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED, false);
+            pendingLoc = null;
+        }
         if (req == REQ_CAM && pendingPerm != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
             else pendingPerm.deny();

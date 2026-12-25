@@ -5,10 +5,10 @@ import { sheet } from './lessons/ui.js';
 /** κορυφή της Αρχικής: ο καιρός της ημέρας, και πίσω από τις κάρτες βροχή ή χιόνι όταν πέφτει τώρα */
 export function weatherTop() {
   const p = WX.place(); if (p?.off) return '';
-  if (!p) return '<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">Καιρός: διάλεξε περιοχή</span><span class="muted">›</span></button>';
-  const w = WX.now(); if (!w) return `<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">${esc(p.name)}</span><span class="small muted">χωρίς πρόγνωση ακόμα</span></button>`;
+  if (p?.lat == null && !WX.hereOn()) return '<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">Καιρός: διάλεξε περιοχή</span><span class="muted">›</span></button>';
+  const w = WX.now(); if (!w) return `<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">${esc(WX.spotName() || 'Καιρός')}</span><span class="small muted">χωρίς πρόγνωση ακόμα</span></button>`;
   return `${w.wet ? `<div class="wx-bg ${w.wet}" aria-hidden="true"><i></i></div>` : ''}<button class="wx ${w.wet}" data-wxset>${w.wet ? '<i class="wx-fall" aria-hidden="true"></i>' : ''}
-    <span class="wx-i">${w.icon}</span><span class="wx-m"><b>${w.max}°</b> μέγιστη</span><span class="grow wx-s">${[w.t != null ? `τώρα ${w.t}°` : '', w.pop >= 20 ? `${w.wet === 'snow' ? 'χιόνι' : 'βροχή'} ${Math.round(w.pop)}%` : ''].filter(Boolean).join(' · ')}<br>${esc(p.name)}</span></button>`;
+    <span class="wx-i">${w.icon}</span><span class="wx-m"><b>${w.max}°</b> μέγιστη</span><span class="grow wx-s">${[w.t != null ? `τώρα ${w.t}°` : '', w.pop >= 20 ? `${w.wet === 'snow' ? 'χιόνι' : 'βροχή'} ${Math.round(w.pop)}%` : ''].filter(Boolean).join(' · ')}<br>${esc(WX.spotName())}</span></button>`;
 }
 let ui0 = null, timer = null;
 const onHome = () => /^#?\/?$/.test(location.hash);
@@ -22,11 +22,20 @@ export function bindWeather(root, ui) {
 export function weatherSheet(ui) {
   const p = WX.place();
   sheet(`<div class="mid">Καιρός</div>
-    <label class="f" style="margin-top:10px"><span>Περιοχή</span><input data-q autocomplete="off" value="${esc(p?.name || '')}"></label>
+    <label class="row" style="margin-top:12px;gap:10px"><input type="checkbox" data-here style="width:auto" ${WX.hereOn() ? 'checked' : ''}><b>Εκεί που βρίσκομαι</b></label>
+    <label class="f" style="margin-top:10px"><span data-pl></span><input data-q autocomplete="off" value="${esc(p?.name || '')}"></label>
     <div class="list" data-res></div>
     ${p?.off ? '' : '<button class="btn ghost" data-off>Χωρίς καιρό</button>'}
     <div class="small muted center" style="margin-top:10px">Στοιχεία: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></div>`, (el, close) => {
     const q = el.querySelector('[data-q]'), res = el.querySelector('[data-res]'); let tm = null, n = 0, list = [];
+    const pl = () => { el.querySelector('[data-pl]').textContent = WX.hereOn() ? 'Περιοχή, όταν δεν βρίσκει πού είσαι' : 'Περιοχή'; }; pl();
+    el.querySelector('[data-here]').addEventListener('change', async (e) => {
+      const c = e.target; if (!c.checked) { WX.hereOff(); pl(); WX.mark(); ui.render(); return; }
+      c.disabled = true;
+      try { await WX.useHere(); WX.mark(); ui.render(); ui.toast('Δείχνει τον καιρό εκεί που βρίσκεσαι ✓'); }
+      catch (err) { c.checked = false; ui.toast({ apk: 'Θέλει τη νέα έκδοση της εφαρμογής του κινητού', denied: 'Δεν δόθηκε άδεια για την τοποθεσία' }[err.code] || 'Δεν βρέθηκε η τοποθεσία. Είναι ανοιχτή στο κινητό;', 4000); }
+      c.disabled = false; pl();
+    });
     const msg = (t) => { list = []; res.innerHTML = t ? `<div class="item muted">${t}</div>` : ''; };
     const save = async (v) => { await WX.setPlace(v); close(); WX.mark(); ui.render(); };
     q.addEventListener('input', () => {

@@ -26,3 +26,17 @@ test('άλλη περιοχή ή «Χωρίς καιρό»: δεν δείχνε�
   await WX.setPlace({ off: 1 }); assert.equal(WX.now(), null); assert.equal(WX.place().off, 1);
   await WX.setPlace(P); assert.equal(WX.now().max, 15);
 });
+test('«Εκεί που βρίσκομαι»: ακολουθεί το σημείο, και χωρίς τοποθεσία γυρίζει στην περιοχή', async () => {
+  await fresh('2026-05-20T12:00:00'); WX.hereOff(); localStorage.removeItem('weather'); await WX.setPlace(P);
+  let pos = [40.004, 25], urls = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { geolocation: { getCurrentPosition: (ok, no) => (pos ? ok({ coords: { latitude: pos[0], longitude: pos[1] } }) : no({ code: 2 })) } } });
+  globalThis.fetch = async (u) => { urls.push(String(u).match(/latitude=([\d.]+)/)[1]); return { ok: true, json: async () => ans(61) }; };
+  await WX.useHere(); assert.equal(await WX.load(), true); assert.deepEqual(urls, ['40']); assert.equal(WX.now().wet, 'rain'); assert.equal(WX.spotName(), 'εδώ που είσαι');
+  assert.equal(await WX.load(), false);
+  goTo('2026-05-20T12:16:00'); pos = [40.03, 25.01]; await WX.load(); assert.equal(urls.length, 1);      // λίγα χιλιόμετρα
+  goTo('2026-05-20T12:40:00'); pos = [41, 25]; await WX.load(); assert.equal(urls.at(-1), '41'); assert.equal(WX.now().max, 15);
+  goTo('2026-05-20T13:10:00'); pos = null; await WX.load(); assert.equal(urls.at(-1), '41');               // χάθηκε για λίγο: το τελευταίο σημείο
+  goTo('2026-05-20T17:00:00'); await WX.load(); assert.equal(urls.at(-1), '10'); assert.equal(WX.spotName(), 'Δοκιμή'); assert.equal(WX.now().max, 15);
+  goTo('2026-05-20T17:30:00'); pos = [41, 25]; await WX.load(); assert.equal(WX.spotName(), 'εδώ που είσαι'); assert.equal(urls.at(-1), '41');
+  WX.hereOff(); assert.equal(WX.spotName(), 'Δοκιμή'); assert.equal(await WX.load(), true); assert.equal(urls.at(-1), '10');
+});
