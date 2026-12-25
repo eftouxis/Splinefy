@@ -1,6 +1,7 @@
 name: Καθαρισμός εκδόσεων
 
-# Προσωρινό, τρέχει μόνο με το χέρι: οι ετικέτες apk-v1 … apk-v20 δείχνουν στα ίδια σημεία του τωρινού ιστορικού.
+# Προσωρινό, τρέχει μόνο με το χέρι: όλες οι ετικέτες apk-v… δείχνουν στην τωρινή κατάσταση του main.
+# (Σε παλιότερα σημεία το GitHub δεν το επιτρέπει σε εργασία, επειδή εκεί διαφέρουν τα αρχεία του .github/workflows.)
 # Τα αρχεία apk και οι εκδόσεις δεν αλλάζουν.
 on: workflow_dispatch
 
@@ -15,33 +16,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
-          MAP: |
-            apk-v1 5e3726396dac54d6c414921e63e459e1a11fa8f4
-            apk-v2 8580d4ce100f540caafc1e84b42660abafb66b57
-            apk-v3 94b673fbb241371c72d59045d131af09fbe89b38
-            apk-v4 186bfb368e9f8d715e4e1ec2f75168367e64af7a
-            apk-v5 012c2c6afa11da550efcdb153945f744c7f04aed
-            apk-v6 18149bf33015f124897693851a4d2f30e00cac30
-            apk-v7 11f60652061546546dde4d5b8a83b287852ffa0f
-            apk-v8 97e548b29dd7cade0933133339e4e9ecf3c05f5d
-            apk-v9 a21fb869887ddd0928fc88c91412268a9aefd16b
-            apk-v10 8225cd18fed1cf9f6e5aeaee3be404fd8bd08384
-            apk-v11 0b388ff43481989ef2cdb03716f751b937f32bbe
-            apk-v12 0b388ff43481989ef2cdb03716f751b937f32bbe
-            apk-v13 8235fe1400c33c359645bfc478fc267b0d9f754e
-            apk-v14 d1eb6d7d2e6e1d19ed935bdb3eae4a8571176d62
-            apk-v15 07ca650e49b8c84ac1df5d3971cb28302c82ba32
-            apk-v16 e2a4d90274e32284e7c458857573698f7df0cde9
-            apk-v17 2d226dc3a9cf6061f9a239ca96a621493bf251e3
-            apk-v18 9eb666adfc2a6b98ce235253503a60097850fa04
-            apk-v19 c65fe29c1ebb4bc550474ec1ab88db29eea3c46e
-            apk-v20 eb077931dbe598f7091d208d863361a1abb0c08c
+          S: ${{ github.sha }}
         run: |
           bad=0
-          while read -r t s; do
-            [ -n "$t" ] || continue
-            gh api -X PATCH "repos/$R/git/refs/tags/$t" -f sha="$s" -F force=true --silent || true
-            now=$(gh api "repos/$R/git/ref/tags/$t" --jq .object.sha)
-            if [ "$now" = "$s" ]; then echo "✓ $t"; else echo "::error::$t δεν άλλαξε"; bad=1; fi
-          done <<< "$MAP"
+          for t in $(gh api "repos/$R/git/matching-refs/tags/apk-v" --jq '.[].ref'); do
+            gh api -X PATCH "repos/$R/git/$t" -f sha="$S" -F force=true --silent || true
+            now=$(gh api "repos/$R/git/ref/${t#refs/}" --jq .object.sha)
+            if [ "$now" = "$S" ]; then echo "✓ $t"; else echo "::error::$t δεν άλλαξε"; bad=1; fi
+          done
           exit $bad
