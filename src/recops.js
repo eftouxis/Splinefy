@@ -51,7 +51,7 @@ export async function adoptFirst() {
     const pd = prevOf(r); const name = norm(r.name).trim();
     if (chain(r).some((p) => p.id !== r.id && p.start <= pd && (!p.end || p.end >= pd))) continue;
     const tx = store.records('tx', [r._sp]).find((t) => !t.fx && !t.rec && t.kind === r.kind && t.d === pd && norm(t.desc || t.cat).trim() === name && t.cat === r.cat
-      && t.payer === r.payer && (t.for || '') === (r.for || '') && !t.stu && !t.car && !t.trip && !(t.oth && t.oth.length) && t.both == null && !t.cred && !t.ofc);
+      && t.payer === r.payer && (t.for || '') === (r.for || '') && !t.stu && !t.car && !t.trip && !(t.oth && t.oth.length) && t.both == null && t.share == null && !t.via && !t.cred && !t.ofc);
     if (!tx) continue;
     await store.put(r._sp, r.id, { start: pd });
     if (Math.abs((tx.a || 0) - (r.a || 0)) > 0.004 || tx.note) await store.put(r._sp, `${r.id}@${pd}`, { type: 'recx', a: tx.a, note: tx.note || null });

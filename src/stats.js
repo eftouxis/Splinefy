@@ -24,8 +24,7 @@ function byDay() {
   return c.D;
 }
 export function cube() {
-  if (C.v === state.version) return C;
-  const t = today();
+  const t = today(), v0 = `${state.version}|${t}`; if (C.v === v0) return C;      // και η μέρα: μετά τα μεσάνυχτα μετράνε και οι σημερινές
   const M = new Map();                 // `${view}|${YYYY-MM}` → totals
   const descs = new Map();             // `${view}|${cat}` → Map(desc → {a, n, last})
   const trips = new Map();             // trip → {N, P, Q, R, S, from, to, n}
@@ -54,7 +53,7 @@ export function cube() {
       if (b) bills.push({ d: r.d, a: r.a || 0, mine: f.U || 0, kind: b, cons: r.cons ?? null, fix: r.fix ?? null, heat: r.heat ?? null, period: r.period || '', desc: r.desc, id: r.id, sp: r._sp });
     }
   }
-  C = { v: state.version, M, D: null, descs, trips, bills };
+  C = { v: v0, M, D: null, descs, trips, bills };
   return C;
 }
 export function month(view, m) { return cube().M.get(`${view}|${m}`) || blank(); }

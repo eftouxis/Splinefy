@@ -98,7 +98,7 @@ export function officeDebts(t = today()) {
 }
 let C = { v: -1 };
 function build() {
-  if (C.v === state.version) return C;
+  const v0 = `${state.version}|${today()}`; if (C.v === v0) return C;
   const sp = [OSP];
   const parts = records('opart', sp).sort((a, b) => a.name.localeCompare(b.name, 'el'));
   const pById = new Map(parts.map((p) => [p.id, p]));
@@ -117,7 +117,7 @@ function build() {
   const commEx = [...comm.values()].map((x) => { const end = `${x.m}-${String(new Date(Number(x.m.slice(0, 4)), Number(x.m.slice(5)), 0).getDate()).padStart(2, '0')}`;
     return { id: `comm-${x.m}-${x.pay}`, type: 'oex', d: end < t ? end : t, desc: `Προμήθεια ${x.pay} (${x.n} πληρωμές, ${Math.round(x.base)} €)`, cat: COMM_CAT, a: Math.round(x.a * 100) / 100, pay: x.pay, comm: true, _sp: OSP }; });
   const exp = records('oex', sp).concat(recEx, salary, viaShared, commEx);
-  C = { v: state.version, parts, pById, inc: inc.sort((a, b) => (a.d < b.d ? 1 : -1)), exp: exp.sort((a, b) => (a.d < b.d ? 1 : -1)), t };
+  C = { v: v0, parts, pById, inc: inc.sort((a, b) => (a.d < b.d ? 1 : -1)), exp: exp.sort((a, b) => (a.d < b.d ? 1 : -1)), t };
   return C;
 }
 export const partners = () => build().parts;

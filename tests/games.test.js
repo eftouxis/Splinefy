@@ -1,0 +1,34 @@
+// Σκορ: Wizard, Phase 10, 7 Wonders Duel
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fresh } from './setup.js';
+
+const W = await import('../src/wizard.js'), T = await import('../src/phase10.js'), D = await import('../src/duel.js');
+const N = ['Ένα', 'Δύο', 'Τρία'];
+
+test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', () => {
+  assert.deepEqual([[0, 0], [3, 3], [2, 0], [0, 4]].map(([b, w]) => W.pts(b, w)), [20, 50, -20, -40]);
+  assert.deepEqual([3, 4].map(W.maxRounds), [20, 15]);
+  const g = { names: N, rounds: 2, dealer: 2, rule: 1, done: [{ b: [1, 0, 0], w: [1, 0, 0] }, { b: [0, 1, 0], w: [1, 1, 0] }] };
+  assert.deepEqual(W.totals(g), [20, 50, 40]); assert.deepEqual(W.winners(g), ['Δύο']); assert.ok(W.over(g));
+  assert.deepEqual(W.order(g, 0), [0, 1, 2]); assert.deepEqual(W.order(g, 1), [1, 2, 0]);
+  assert.ok(W.clash(g, [1, 1, 0], 2)); assert.ok(!W.clash({ ...g, rule: 0 }, [1, 1, 0], 2));
+});
+test('Phase 10: τελειώνει στην πρώτη Φάση 10, λιγότεροι πόντοι κερδίζουν', () => {
+  const r = (f, p) => ({ o: 0, f, p }); const ten = Array.from({ length: 9 }, () => r([true, true, false], [0, 10, 50]));
+  const g = { names: N, dealer: 0, tb: null, done: ten }; assert.equal(T.winner(g), null); assert.deepEqual(T.phases(g), [9, 9, 0]);
+  const e = { ...g, done: [...ten, r([true, true, false], [0, 5, 25]), r([true, true, true], [90, 0, 0])] };
+  assert.equal(T.endAt(e), 9); assert.deepEqual(T.totals(e), [0, 95, 475]); assert.equal(T.winner(e), 0); assert.deepEqual(T.rank(e), [0, 1, 2]);
+  const tie = { ...g, done: Array.from({ length: 10 }, () => r([true, true, false], [0, 0, 5])) }; assert.equal(T.winner(tie), null); assert.equal(T.winner({ ...tie, tb: 1 }), 1); assert.equal(T.winner({ ...tie, tb: 2 }), null);
+});
+test('Phase 10: έλεγχος πόντων πριν γραφτεί ο γύρος', () => {
+  assert.equal(T.missing({ o: 0, p: [0, 5, 25] }), ''); assert.ok(T.missing({ o: null, p: [0, 5, 5] })); assert.ok(T.missing({ o: 0, p: [0, 7, 5] })); assert.ok(T.missing({ o: 0, p: [0, 0, 5] }));
+});
+test('7 Wonders Duel: νομίσματα ανά 3, στρατός, ισοπαλία στα μπλε', async () => {
+  const s = await fresh(); const g = { names: ['Ένα', 'Δύο'], how: 'pts', win: -1, mil: -5, v: { blue: [10, 6], gold: [8, 2] } };
+  assert.deepEqual([D.total(g, 0), D.total(g, 1)], [12, 11]); assert.equal(D.winner(g), 0);
+  const t = { ...g, mil: 0, v: { blue: [5, 6], green: [1, 0] } }; assert.equal(D.winner(t), 1); assert.ok(D.byBlue(t));
+  assert.equal(D.winner({ ...t, v: { blue: [5, 5] } }), -1); assert.equal(D.winner({ ...g, how: 'sci', win: 1 }), 1);
+  await s.put('shared', 'd1', { type: 'duel', at: 1, ...g }); await s.put('shared', 'd2', { type: 'duel', at: 2, ...g, names: ['Δύο', 'Ένα'] });
+  assert.deepEqual(D.tally()[0].w, [1, 1]);
+});

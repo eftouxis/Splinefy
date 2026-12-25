@@ -1,6 +1,6 @@
 // Έλεγχος υπολοίπου: πόσα θα έπρεπε να έχεις (μετρητά + τράπεζες) σύμφωνα με τις κινήσεις, έναντι όσων έχεις πραγματικά.
 // Αφετηρία: ο τελευταίος έλεγχος που «αποδέχτηκες», αλλιώς το αρχικό υπόλοιπο (Ρυθμίσεις). Ποσά λογαριασμών = δεδομένα, όχι κώδικας.
-import { PA } from './who.js';
+import { PA, PB } from './who.js';
 import * as store from './store.js';
 import { state } from './store.js';
 import { today } from './util.js';
@@ -31,6 +31,11 @@ export function expected(b = base(), to = today()) {
   for (const r of movements()) {
     if (r.skipped || !inR(r.d)) continue;
     if (r.cred && r.credA && r.payer === me) { r0.cred += r.credA; addM(r.d, r.credA); }      // πληρώθηκε από πιστωτικό (π.χ. Polygon): δεν βγήκε από τους λογαριασμούς σου
+    // όσα γράφτηκαν ως χρέος αλλά δεν άλλαξαν ακόμα τους λογαριασμούς (και το αντίθετο): η πληρωμή τους μετράει χωριστά, όταν γίνει
+    if (r.payer === me) {
+      const v = (r.via ? r.a || 0 : 0) + (r.taxA || 0) - (r.ooff && r.ofc && r.kind === 'Έξοδο' && me !== PB ? (r.a || 0) - othSum(r) : 0);      // κάρτα άλλου · φόρος ενοικίου που κρατάς · πλήρωσα για το γραφείο
+      if (v) { r0.others += v; addM(r.d, v); }
+    }
     const f = fx(r, to); const U = A ? f.U : f.V, P = A ? f.P : f.R, Q = A ? f.Q : f.S;
     const own = -U, partner = -(P - Q), phil = A ? f.T || 0 : 0, oth = r.payer === me && r.oth ? -othSum(r) : 0;
     if (!(own || partner || phil || oth)) continue;
@@ -42,6 +47,7 @@ export function expected(b = base(), to = today()) {
     if (!inR(m.d || '')) continue; const s = m.k === 'got' ? 1 : m.k === 'gave' ? -1 : 0; if (!s) continue;
     r0.others += s * (m.a || 0); const mm = m.d.slice(0, 7); r0.months.set(mm, (r0.months.get(mm) || 0) + s * (m.a || 0));
   }
+  for (const x of store.records('orep')) if (x.to === me && inR(x.d || '')) { r0.others += x.a || 0; addM(x.d, x.a || 0); }      // το γραφείο μου επέστρεψε
   const held = new Set(cfg()?.held || []);                       // χρήματα άλλων που είναι στους λογαριασμούς σου: τα χρέη σου προς αυτούς = μετρητά
   for (const pid of held) for (const e of entries(pid)) {
     if (!e.m || !['iowe', 'owesme', 'set'].includes(e.m.k) || !inR(e.d || '')) continue;

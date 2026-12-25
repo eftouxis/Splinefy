@@ -1,6 +1,6 @@
 // Settings that are the same on every device.
 // έκδοση της εφαρμογής (φαίνεται στις Ρυθμίσεις)
-export const VERSION = '3.068', VDATE = '25/12';
+export const VERSION = '3.069', VDATE = '25/12';
 export const CONFIG = {
   // Microsoft «Application (client) ID» από το portal.azure.com → App registrations
   clientId: 'b60aa1fa-8ae7-4a86-ab5f-b17e7566a1a0',

@@ -55,7 +55,7 @@ const RANK = { 'αργία': 3, 'γιορτή': 2, 'ειδική': 1 };
 // ---- cached computation (rebuilt when the data changes) ----
 let cache = { v: -1 };
 function build() {
-  if (cache.v === state.version) return cache;
+  const v0 = `${state.version}|${today()}`; if (cache.v === v0) return cache;
   const all = records('student', [LSP]).sort((a, b) => a.name.localeCompare(b.name, 'el'));
   const byId = new Map(all.map((s) => [s.id, s]));
   const students = all.filter((s) => !s.archived);               // archived = old school years (from the old Excel files)
@@ -108,7 +108,7 @@ function build() {
   const lessons = [...L.values()].map((l) => ({ ...l, v: l.fv != null ? l.fv : valueOf(byId.get(l.stu), l.d, l.h) }))
     .sort((a, b) => (a.d === b.d ? (a.time < b.time ? -1 : 1) : a.d < b.d ? -1 : 1));
   const pays = records('tx', [LSP]).filter((r) => r.stu && byId.has(r.stu)).concat(records('lpay', [LSP]).filter((r) => byId.has(r.stu)));
-  cache = { v: state.version, students, archive, byId, slots, lx, hol, lessons, pays, cancelled, labels: null };
+  cache = { v: v0, students, archive, byId, slots, lx, hol, lessons, pays, cancelled, labels: null };
   return cache;
 }
 export const students = () => build().students;

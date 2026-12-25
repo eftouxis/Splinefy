@@ -50,7 +50,8 @@ function calc(s) {
 }
 export function parseAmount(v) {
   if (v == null) return null;
-  let s = String(v).trim().replace(/\s/g, '').replace(/€/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[+\-*/]+$/, '');
+  let s = String(v).trim().replace(/\s/g, '').replace(/€/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[+\-*/]+$/, '')
+    .replace(/\d{1,3}(?:\.\d{3})+(?=,)/g, (m) => m.replace(/\./g, ''));      // «1.234,56»: οι τελείες χωρίζουν χιλιάδες
   if (!s) return null;
   if (/^[\d.,+\-*/()]+$/.test(s)) { const r = calc(s.replace(/,/g, '.')); if (isFinite(r)) return round2(r); }
   return null;

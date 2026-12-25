@@ -1,6 +1,6 @@
 import { PA, PB, KID, AB, oN, ON, ston, tou } from '../who.js';
 import { esc, eur, today, parseAmount, norm, MONTHS, MONTHS_GEN, addMonths, dFull, latin, monthLabel } from '../util.js';
-import { categories, memory, billType, recurringMovements, efkaMonth } from '../ledger.js';
+import { categories, memory, billType, recurringMovements, efkaMonth, installments } from '../ledger.js';
 import { addDays } from '../util.js';
 import * as store from '../store.js';
 import * as LS from '../lessons.js';
@@ -610,14 +610,8 @@ export default {
         const tsp = targetSpace(f);
         const nInst = (f.inst === true || f.inst === 'on') && f.kind === 'Έξοδο' && amt >= 100 ? Number(f.instn || 12) : 0;
         if (nInst >= 2) {                                        // δόσεις: το ποσό μοιράζεται σε μηνιαίες κινήσεις «… (δόση 1/12)»
-          const g = `i${Date.now().toString(36)}`; const cents = Math.round(amt * 100); const base = Math.floor(cents / nInst);
-          for (let i = 0; i < nInst; i++) {
-            const part = (i === nInst - 1 ? cents - base * (nInst - 1) : base) / 100; const k2 = part / amt;
-            await store.put(tsp, null, { ...rec, d: addMonths(f.d, i), a: part, desc: `${rec.desc || rec.cat} (δόση ${i + 1}/${nInst})`,
-              both: rec.both != null ? Math.round(rec.both * k2 * 100) / 100 : null, share: rec.share != null ? Math.round(rec.share * k2 * 100) / 100 : null,
-              inst: { g, i: i + 1, n: nInst, total: amt } });
-          }
-          ui.toast(`Καταχωρίστηκαν ${nInst} δόσεις των ${eur(base / 100)} ✓`);
+          const parts = installments(rec, nInst); for (const x of parts) await store.put(tsp, null, x);
+          ui.toast(`Καταχωρίστηκαν ${nInst} δόσεις των ${eur(parts[0].a)} ✓`);
         } else { f._txSp = tsp; f._txId = await store.put(tsp, null, rec); }
         if (nInst >= 2) { /* οι δόσεις δεν γίνονται και επαναλαμβανόμενο */ } else if (f.rep && (f.rep === true || f.rep === 'on')) {        // from now on it is a recurring item (starts at the next time)
           const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 }; const [u, e] = [fr.unit, fr.every];

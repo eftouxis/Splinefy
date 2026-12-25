@@ -1,0 +1,7 @@
+{
+  "name": "splinefy",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test --import ./tests/setup.js \"tests/*.test.js\"" },
+  "engines": { "node": ">=22.15" }
+}

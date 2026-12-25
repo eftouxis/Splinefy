@@ -31,7 +31,7 @@ export function fuelFromText(desc, carId) {
 
 let C = { v: -1 };
 function build() {
-  if (C.v === state.version) return C;
+  const v0 = `${state.version}|${today()}`; if (C.v === v0) return C;
   const fills = [], events = [], kms = [];
   for (const f of records('fuel', SP)) { fills.push({ ...f, src: 'Fuelio' }); if (f.km) kms.push({ id: f.id, car: f.car, d: f.d, km: f.km }); }
   for (const e of records('cev', SP)) { events.push({ ...e, src: 'Fuelio' }); if (e.km) kms.push({ id: e.id, car: e.car, d: e.d, km: e.km }); }
@@ -46,7 +46,7 @@ function build() {
   }
   const by = (a, b) => (a.d < b.d ? -1 : 1);
   fills.sort(by); events.sort(by); kms.sort(by);
-  C = { v: state.version, fills, events, kms };
+  C = { v: v0, fills, events, kms };
   return C;
 }
 export const fills = (carId) => build().fills.filter((f) => f.car === carId);

@@ -18,7 +18,7 @@ export function fx(r, t = today()) {
   const a = (r.a || 0) - othSum(r), k = r.kind, p = r.payer, fo = r.for || '';
   const N = r.d > t ? 0 : (k === 'Έσοδο' ? -a : a);
   const O = fo === KID ? KID : k === 'Έσοδο' ? (fo === 'Κοινό' ? 'Κοινό' : p) : (fo || 'Κοινό');
-  const both = r.both ?? null, share = r.share ?? null;
+  const both = r.d > t ? null : r.both ?? null, share = r.d > t ? null : r.share ?? null;      // μελλοντική κίνηση: ούτε τα μερίδια μετράνε ακόμα
   const P = both !== null && k !== 'Έσοδο' ? both : (p === PA ? N : 0);
   const Q = share !== null && O === 'Κοινό' && k === 'Έξοδο' ? share : N * (p === KID ? 0 : O === 'Κοινό' ? 0.5 : (O === PA || O === KID) ? 1 : 0);
   const R = both !== null && k !== 'Έσοδο' ? N - both : (p === PB ? N : 0);
@@ -58,7 +58,7 @@ export function recurringMovements(until = addDays(today(), 60), biz = false) {
 }
 /** out: οι κινήσεις · src: για την καθεμία [αρχική μέρα, του γραφείου;] */
 function expand(until, biz) {
-  const out = [], src = [];
+  const out = [], src = [], near = addDays(today(), 60);
   const overrides = new Map(records('recx').map((x) => [x.id, x]));
   for (const def of records('rec')) {
     if (biz !== 'all' && !!def.biz !== !!biz) continue;
@@ -66,14 +66,15 @@ function expand(until, biz) {
     const every = def.every || 1, unit = def.unit || 'm';
     const born = def._t?.type, bornD = born ? dayOf(tsOf(born)) : '';
     const man = isManual(def), mFrom = def.payFrom || REC_OK_FROM, t = today();
-    for (let n = 0; n < 1000; n++) {
+    for (let n = 0; n < 20000; n++) {
       const d = unit === 'd' ? addDays(def.start, n * every) : addMonths(def.start, n * every);
-      if (d > until || (def.end && d > def.end)) break;
+      if (d > until || (def.end && d > def.end) || (n >= 1000 && d > near)) break;      // ως 1000 φορές προς το μέλλον, αλλά πάντα μέχρι σήμερα
       const oid = `${def.id}@${d}`; const ov = overrides.get(oid) || {}; src.push([d, !!def.biz]);
       if (ov.skip) { out.push({ id: oid, type: 'tx', d, a: 0, desc: def.name, cat: def.cat, kind: def.kind, payer: def.payer, for: def.for, rec: def.id, skipped: true, _sp: def._sp }); continue; }
       // income taxed later at the tax return (e.g. rent): only the net counts; the tax waits in Οφειλές → Εφορία
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
-      out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round(gross * (1 - tx) * 100) / 100 : gross, ...(tx ? { gross, taxA: Math.round(gross * tx * 100) / 100 } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
+      const taxA = Math.round(gross * tx * 100) / 100;
+      out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round((gross - taxA) * 100) / 100 : gross, ...(tx ? { gross, taxA } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
                  for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null, pm: ov.pm === '-' ? null : ov.pm || efkaMonth(def.name, d, unit, every),
                  man: man || null,
                  // ✓: ταξινομείται σαν να γράφτηκε τη στιγμή του ✓ · πρώτη φορά (κίνηση με «↻ Επαναλαμβάνεται», βλ. adoptFirst): τη στιγμή που καταχωρίστηκε
@@ -82,6 +83,16 @@ function expand(until, biz) {
     }
   }
   return { out, src };
+}
+
+/** «💳 Σε δόσεις»: μία κίνηση → n μηνιαίες. Κάθε ποσό της (μερίδια, πιστωτικό, ΦΠΑ, ό,τι χρωστάνε άλλοι) μοιράζεται κι αυτό, και το άθροισμα βγαίνει ακριβώς */
+export function installments(rec, n) {
+  const C = Math.round(rec.a * 100), base = Math.floor(C / n), upTo = (i) => (i >= n ? C : base * i), g = `i${Date.now().toString(36)}`;
+  const cut = (v, i) => { if (v == null) return null; const V = Math.round(v * 100), at = (j) => Math.round((V * upTo(j)) / C); return (at(i + 1) - at(i)) / 100; };
+  return Array.from({ length: n }, (_, i) => ({ ...rec, d: addMonths(rec.d, i), a: (upTo(i + 1) - upTo(i)) / 100, desc: `${rec.desc || rec.cat} (δόση ${i + 1}/${n})`,
+    both: cut(rec.both, i), share: cut(rec.share, i), credA: cut(rec.credA, i), ivat: cut(rec.ivat, i), oth: rec.oth ? rec.oth.map((o) => (o.a != null ? { ...o, a: cut(o.a, i) } : { ...o })) : null,
+    ...(i ? { cons: null, q: null, km: null } : {}),            // κατανάλωση, λίτρα και χιλιόμετρα: μία φορά, στην πρώτη δόση
+    inst: { g, i: i + 1, n, total: rec.a } }));
 }
 
 /** all movements visible to the current user (records + recurring) */
