@@ -48,6 +48,11 @@ export async function driveBackups(P, sp) {
   const f = await P.folder(`${sp.folder}/${BK_FOLDER}`);
   return { f, list: (await P.list(f)).filter((x) => /^\d{4}-\d\d-\d\d\.json$/.test(x.name)).sort((a, b) => (a.name < b.name ? 1 : -1)) };
 }
+/** αντίγραφο από αρχείο: ποτέ ρυθμίσεις / κλειδιά (type 'pref') από αυτό, μένουν όσα έχει ήδη η συσκευή. Αλλιώς ένα ξένο αρχείο θα άλλαζε πού στέλνονται οι υπενθυμίσεις */
+export function keepPrefs(snap) {
+  const d = store.state.data[snap.space?.id], mine = d ? snapshot(snap.space.id).records.filter((r) => r.type === 'pref') : [], ids = new Set(mine.map((r) => r.id));
+  return { ...snap, records: [...snap.records.filter((r) => r && r.id && r.type !== 'pref' && !ids.has(r.id)), ...mine] };
+}
 /** what a restore would change */
 export function diff(snap) {
   const spId = snap.space.id; const d = store.state.data[spId]; if (!d) throw new Error('άγνωστος χώρος');

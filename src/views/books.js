@@ -61,7 +61,7 @@ function bookHtml(b) {
   const p = B.progress(b);
   return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow" style="font-size:19px">${esc(b.title)}</h1><button class="btn sm ghost" data-edit>✏️</button></div>
   <div class="card"><div class="row" style="gap:14px;align-items:flex-start"><div data-pick style="cursor:pointer" title="Άλλο εξώφυλλο / έκδοση">${cover(b, 1)}<div class="small muted center" style="font-size:10px">🔎 έκδοση</div></div><div class="grow">
-    ${b.author ? `<div class="mid">${esc(b.author)}</div>` : ''}<div class="small muted">${B.FI[b.fmt] || ''} ${esc(B.FMT.find(([k]) => k === b.fmt)?.[2] || '')}${b.where ? ' · ' + esc(b.where) : ''}${b.len ? ' · ' + lenTxt(b, b.len) : ''}${b.year ? ' · ' + esc(b.year) : ''}${b.isbn ? ' · ISBN ' + esc(b.isbn) : ''}</div>
+    ${b.author ? `<div class="mid">${esc(b.author)}</div>` : ''}<div class="small muted">${B.FI[b.fmt] || ''} ${esc(B.FMT.find(([k]) => k === b.fmt)?.[2] || '')}${b.where ? ' · ' + esc(b.where) : ''}${b.len ? ' · ' + esc(lenTxt(b, b.len)) : ''}${b.year ? ' · ' + esc(b.year) : ''}${b.isbn ? ' · ISBN ' + esc(b.isbn) : ''}</div>
     ${(b.tags || []).length ? `<div class="small" style="margin-top:4px">${b.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join(' ')}</div>` : ''}
     ${b.st === 'done' ? `<div style="font-size:22px;color:#e9a23b;margin-top:4px;letter-spacing:2px">${[1, 2, 3, 4, 5].map((i) => `<span data-rate="${i}" style="cursor:pointer">${i <= (b.rating || 0) ? '★' : '☆'}</span>`).join('')}</div>` : ''}
   </div></div>

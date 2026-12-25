@@ -3,7 +3,7 @@
 // Οι πόντοι δεν γράφονται πουθενά: βγαίνουν πάντα από τα done, άρα κάθε διόρθωση τους ξαναϋπολογίζει όλους.
 // Ο γύρος που παίζεται τώρα μένει στη συσκευή (localStorage) και γράφεται στην παρτίδα μόλις κλείσει.
 import * as store from './store.js';
-import { today } from './util.js';
+import { today, nums } from './util.js';
 
 export const SP = 'shared', NUM = [3, 4];
 export const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -11,7 +11,8 @@ export const sum = (a) => a.reduce((x, y) => x + y, 0);
 export const pts = (b, w) => (b === w ? 20 + 10 * w : -10 * Math.abs(b - w));
 /** 60 φύλλα: 20 γύροι για 3, 15 για 4 */
 export const maxRounds = (n) => Math.floor(60 / n);
-export const games = () => store.records('wiz', [SP]).sort((a, b) => b.at - a.at);
+const clean = (g) => ({ ...g, rounds: Number(g.rounds) || 0, dealer: Number(g.dealer) || 0, done: (g.done || []).map((r) => ({ ...r, b: nums(r.b), w: nums(r.w) })) });
+export const games = () => store.records('wiz', [SP]).map(clean).sort((a, b) => b.at - a.at);
 export const game = (id) => games().find((g) => g.id === id) || null;
 export const over = (g) => g.done.length >= g.rounds;
 export const totals = (g) => g.names.map((_, i) => sum(g.done.map((r) => pts(r.b[i], r.w[i]))));

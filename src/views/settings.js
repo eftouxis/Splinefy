@@ -210,7 +210,7 @@ export default {
             const ch = j.records.filter((r) => r.type !== 'pref' && store.state.data[j.space.id].recs.get(r.id)?.type !== 'pref').map(({ id, ...set }) => ({ id, set }));
             const other = {};
             for (const l of j.links || []) {
-              const sp = l.sp || j.space.id; if (!store.state.data[sp]?.recs.has(l.id)) continue;
+              const sp = l.sp || j.space.id; const cur = store.state.data[sp]?.recs.get(l.id); if (!cur || cur.type === 'pref' || l.set?.type === 'pref') continue;
               if (sp === j.space.id) ch.push({ id: l.id, set: l.set }); else (other[sp] = other[sp] || []).push({ id: l.id, set: l.set });
             }
             await store.putMany(j.space.id, ch, { quiet: true });
@@ -218,7 +218,7 @@ export default {
             ui.toast(`${j.what || file.name}: ${ch.length} εγγραφές ✓`, 3000); continue;
           }
           if (!store.spaceById(j.space.id)) await store.setSpaces([...store.state.spaces, { ...j.space, folder: j.space.name, owner: j.space.members[0] }]);
-          await store.importBase(j.space.id, j);
+          await store.importBase(j.space.id, BK.keepPrefs(j));
           ui.toast(`${file.name}: ${j.records.length.toLocaleString('el-GR')} εγγραφές ✓`);
         } catch (err) { ui.toast(`${file.name}: ${err.message}`, 4000); }
       }
@@ -273,7 +273,7 @@ function restoreSheet(ui) {
     el.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { cur = b.dataset.sp; load(); }));
     el.querySelector('[data-bkfile]').addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try { const snap = JSON.parse(await f.text()); if (snap.format !== 1 || !snap.records) throw new Error('δεν είναι αντίγραφο'); ask(snap, f.name); } catch (err) { ui.toast(err.message, 4000); }
+      try { const snap = JSON.parse(await f.text()); if (snap.format !== 1 || !snap.records) throw new Error('δεν είναι αντίγραφο'); ask(BK.keepPrefs(snap), esc(f.name)); } catch (err) { ui.toast(err.message, 4000); }
     });
     load();
   });

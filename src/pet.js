@@ -87,7 +87,7 @@ export function quick(n = 12) {
 const TYPES = ['pevent', 'pdoc', 'pprofile'];
 export async function importFile(file) {
   const j = JSON.parse(await file.text());
-  const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type));
+  const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type) && (store.anyRecord(SP, r.id)?.type ?? r.type) === r.type);      // όχι πάνω σε εγγραφή άλλου είδους (π.χ. ρυθμίσεις)
   if (j.splinefy !== 'pet' || !recs.length) throw new Error('Δεν είναι αρχείο ιστορικού κατοικιδίου.');
   await store.putMany(SP, recs.map(({ id, ...set }) => ({ id, set })));        // fixed ids: importing twice does not duplicate
   return recs.length;

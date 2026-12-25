@@ -9,7 +9,9 @@ export const SP = 'shared';
 /** κλειδί, όνομα, χρώμα φύλλου */
 export const CATS = [['blue', 'Μπλε', '#2f6fc4'], ['green', 'Πράσινα', '#2e9d5b'], ['yellow', 'Κίτρινα', '#e5b52c'], ['purple', 'Μωβ', '#7d4bb0'], ['wonder', 'Θαύματα', ''], ['prog', 'Μάρκες προόδου', ''], ['gold', 'Νομίσματα', '']];
 export const HOW = { pts: 'Πόντοι', mil: 'Στρατός', sci: 'Επιστήμη' };
-export const games = () => store.records('duel', [SP]).sort((a, b) => b.at - a.at);
+const num = (x) => (x == null ? null : Number(x) || 0);
+const clean = (g) => ({ ...g, mil: num(g.mil) || 0, v: Object.fromEntries(CATS.filter(([k]) => Array.isArray(g.v?.[k])).map(([k]) => [k, g.v[k].map(num)])) });
+export const games = () => store.records('duel', [SP]).map(clean).sort((a, b) => b.at - a.at);
 export const milPts = (g, i) => Math.max(0, i ? -g.mil : g.mil);
 export const catPts = (g, k, i) => { const n = g.v[k]?.[i] || 0; return k === 'gold' ? Math.floor(n / 3) : n; };
 export const total = (g, i) => CATS.reduce((s, [k]) => s + catPts(g, k, i), milPts(g, i));

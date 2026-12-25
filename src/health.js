@@ -387,7 +387,7 @@ function onlyNew(r) {
 }
 export async function importFile(file) {
   const j = JSON.parse(await file.text());
-  const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type));
+  const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type) && (store.anyRecord(SP, r.id)?.type ?? r.type) === r.type);      // όχι πάνω σε εγγραφή άλλου είδους (π.χ. ρυθμίσεις)
   if (j.splinefy !== 'health' || !recs.length) throw new Error('Δεν είναι αρχείο ιστορικού υγείας.');
   // ενήλικας που υπάρχει ήδη με το ίδιο όνομα (π.χ. φτιάχτηκε μόνος του): οι εγγραφές πάνε σε εκείνον
   const map = {};

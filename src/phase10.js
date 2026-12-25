@@ -3,7 +3,7 @@
 // Φάσεις, σύνολα και νικητής δεν γράφονται πουθενά: βγαίνουν πάντα από τα done, άρα κάθε διόρθωση τα ξαναϋπολογίζει όλα.
 // Ο γύρος που παίζεται τώρα μένει στη συσκευή (localStorage) και γράφεται στην παρτίδα μόλις κλείσει.
 import * as store from './store.js';
-import { today } from './util.js';
+import { today, nums } from './util.js';
 
 export const SP = 'shared', NUM = [2, 3, 4], LAST = 10;
 export const PHASES = ['2 τριάδες', '1 τριάδα + κέντα 4', '1 τετράδα + κέντα 4', 'Κέντα 7', 'Κέντα 8', 'Κέντα 9', '2 τετράδες', '7 φύλλα ίδιου χρώματος', '1 πεντάδα + 1 ζευγάρι', '1 πεντάδα + 1 τριάδα'];
@@ -13,7 +13,8 @@ export const SHOW = [[set(5, 3), set(9, 3, 1)], [set(8, 3), run(3, 4)], [set(6, 
   [[1, 3, 4, 6, 8, 9, 12].map((n) => [n, 1])], [set(7, 5), set(2, 2, 1)], [set(10, 5), set(3, 3, 1)]];
 /** πόντοι ανά φύλλο που έμεινε στο χέρι */
 export const CARDS = [[5, '1–9'], [10, '10–12'], [15, 'Skip'], [25, 'Wild']];
-export const games = () => store.records('p10', [SP]).sort((a, b) => b.at - a.at);
+const clean = (g) => ({ ...g, dealer: Number(g.dealer) || 0, done: (g.done || []).map((r) => ({ ...r, p: nums(r.p) })) });
+export const games = () => store.records('p10', [SP]).map(clean).sort((a, b) => b.at - a.at);
 export const game = (id) => games().find((g) => g.id === id) || null;
 
 /** πόσες φάσεις έχει κάνει ο καθένας πριν από τον γύρο r */

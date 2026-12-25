@@ -54,7 +54,7 @@ async function accessToken() {
   try { tok = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tok.refresh }); return tok.access; }
   catch (e) {
     // μόνο αν απάντησε η Microsoft ότι η σύνδεση έληξε· χωρίς ίντερνετ (καμία απάντηση) δεν είναι λήξη, απλώς περιμένουμε
-    if (!e.code) throw netErr();
+    if (typeof e.code !== 'string') throw netErr();      // και το όριο χρόνου έχει code, αλλά αριθμό
     throw Object.assign(new Error('Η σύνδεση έληξε.'), { code: 'signin' });
   }
 }

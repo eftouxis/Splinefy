@@ -32,6 +32,8 @@ export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replac
 const GRL = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: '8', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'i', φ: 'f', χ: 'x', ψ: '4', ω: 'o' };
 export const latin = (s) => norm(s).replace(/ου/g, 'u').replace(/[α-ω]/g, (c) => GRL[c] || c)
   .replace(/th/g, '8').replace(/ps/g, '4').replace(/ch/g, 'x').replace(/ks/g, 'x').replace(/ou/g, 'u').replace(/b/g, 'v').replace(/w/g, 'o').replace(/[yh]/g, 'i').replace(/[cq]/g, 'k');
+/** αριθμοί από εγγραφή: από αρχείο ή άλλη συσκευή μπορεί να έρθει κείμενο εκεί που η οθόνη περιμένει αριθμό */
+export const nums = (a) => (Array.isArray(a) ? a : []).map((x) => Number(x) || 0);
 export const round2 = (x) => Math.round((x || 0) * 100) / 100;
 /** πράξεις με + - * / και παρενθέσεις («12,5+3*2»)· NaN αν δεν βγαίνει. Δεν εκτελεί ποτέ το κείμενο ως κώδικα */
 function calc(s) {
