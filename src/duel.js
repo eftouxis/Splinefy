@@ -7,7 +7,7 @@ import { today } from './util.js';
 
 export const SP = 'shared';
 /** κλειδί, όνομα, χρώμα φύλλου */
-export const CATS = [['blue', 'Μπλε', '#2f6fc4'], ['green', 'Πράσινα', '#2e9d5b'], ['yellow', 'Κίτρινα', '#e5b52c'], ['purple', 'Μωβ', '#7d4bb0'], ['wonder', 'Θαύματα', ''], ['prog', 'Μάρκες προόδου', ''], ['gold', 'Νομίσματα', '']];
+export const CATS = [['blue', 'Μπλε', '#2f6fc4'], ['green', 'Πράσινες', '#2e9d5b'], ['yellow', 'Κίτρινες', '#e5b52c'], ['purple', 'Μωβ', '#7d4bb0'], ['wonder', 'Θαύματα', ''], ['prog', 'Δείκτες Προόδου', ''], ['gold', 'Νομίσματα', '']];
 export const HOW = { pts: 'Πόντοι', mil: 'Στρατός', sci: 'Επιστήμη' };
 const num = (x) => (x == null ? null : Number(x) || 0);
 const clean = (g) => ({ ...g, mil: num(g.mil) || 0, v: Object.fromEntries(CATS.filter(([k]) => Array.isArray(g.v?.[k])).map(([k]) => [k, g.v[k].map(num)])) });
