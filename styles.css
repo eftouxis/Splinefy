@@ -298,3 +298,8 @@ td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--m
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clk-t button.on { color: #10161c; } :root:not([data-theme="light"]) .clk-d text.on { fill: #10161c; } }
 /* μεγάλες λίστες: ό,τι είναι έξω από την οθόνη δεν στήνεται μέχρι να φτάσεις εκεί */
 .list > .h-item, .list > .item[data-edit] { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+
+/* σύνδεσμοι χωρίς δικό τους χρώμα: το μπλε του browser δεν διαβάζεται στο σκούρο θέμα */
+:where(a) { color: var(--teal); }
+/* ημερομηνία σε στενή στήλη (τρία πεδία στη σειρά): το εικονίδιο έπεφτε πάνω στα γράμματα */
+.grid3 .dfix > input::-webkit-calendar-picker-indicator { opacity: 0; }

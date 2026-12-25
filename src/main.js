@@ -305,13 +305,13 @@ async function start() {
     e.stopPropagation(); e.preventDefault(); top.click();
   }, true);
   // «πίσω»: πρώτα κλείνει το ανοιχτό φύλλο· άδειες θέσεις ιστορικού από φύλλα που έκλεισαν με κουμπί προσπερνιούνται
-  let lastPop = 0, histLen = history.length;
+  let lastPop = 0; const seen = () => { try { if (!history.state?.seen) history.replaceState({ ...(history.state || {}), seen: 1 }, ''); } catch (_) { /* */ } }; seen();
   window.addEventListener('popstate', () => {
     if (backPending()) return;                    // το «πίσω» το έκανε η ίδια η εφαρμογή (φύλλο που έκλεισε με κουμπί)
     const open = [...document.querySelectorAll('.sheet-bg')].pop();
     if (open) { (open._close || (() => open.remove()))(); return; }
     // διπλό γρήγορο «πίσω»: κατευθείαν στην Αρχική
-    const now = Date.now(); const isNew = history.length !== histLen; histLen = history.length;    // νέα σελίδα (σύνδεσμος) και όχι «πίσω»
+    const now = Date.now(); const isNew = !history.state?.seen; seen();    // νέα σελίδα (σύνδεσμος) και όχι «πίσω»: δεν έχει ακόμα σημάδι (το history.length σταματά στις 50 σελίδες)
     if (isNew) { lastPop = 0; return; }
     if (now - lastPop < 600 && location.hash !== '#/' && location.hash !== '') { lastPop = 0; ui.go('#/'); return; }
     lastPop = now;
