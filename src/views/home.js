@@ -98,12 +98,14 @@ export default {
       <div class="small muted center" style="margin-top:6px">${nDays > 1 ? `${nDays} μέρες · έξοδα ${eur(cur.exp / nDays)} τη μέρα<br>` : ''}Ίδια περίοδος πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}${cats.length || incs.length ? '<br>▲▼ = σε σχέση με πέρσι' : ''}</div>
       <div class="row" style="margin:16px 0 2px"><h2 class="grow" style="margin:0 2px">Τελευταίες κινήσεις</h2><a class="h-lnk" href="#/list">όλες ›</a></div>
       <div style="margin:0 -14px">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία</div>'}</div>
-      ${cats.length ? `<h2 style="margin-top:14px">Πού πήγαν</h2>` + cats.map(([c, v]) => catRow('Έξοδο', c, v, ly.byCat.get(c) || 0, maxc)).join('') + (catsAll.length > 5 ? `<div class="center"><button class="btn sm ghost" data-allcats>${allCats ? 'Λιγότερες ▴' : `Όλες οι κατηγορίες (${catsAll.length}) ▾`}</button></div>` : '') : ''}
-      ${incs.length ? `<h2 style="margin-top:14px">Από πού ήρθαν</h2>` + incs.map(([c, v]) => catRow('Έσοδο', c, v, ly.byInc.get(c) || 0, incs[0][1])).join('') : ''}
     </div>
+    ${LS.hasLessons() ? lessonsCard(lessonSum) : ''}
+    ${cats.length || incs.length ? `<div class="card">
+      ${cats.length ? `<h2 style="margin-top:2px">Πού πήγαν</h2>` + cats.map(([c, v]) => catRow('Έξοδο', c, v, ly.byCat.get(c) || 0, maxc)).join('') + (catsAll.length > 5 ? `<div class="center"><button class="btn sm ghost" data-allcats>${allCats ? 'Λιγότερες ▴' : `Όλες οι κατηγορίες (${catsAll.length}) ▾`}</button></div>` : '') : ''}
+      ${incs.length ? `<h2 style="margin-top:${cats.length ? 14 : 2}px">Από πού ήρθαν</h2>` + incs.map(([c, v]) => catRow('Έσοδο', c, v, ly.byInc.get(c) || 0, incs[0][1])).join('') : ''}
+    </div>` : ''}
     <h2>Έρχονται τις επόμενες 14 μέρες</h2>
-    <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>
-    ${LS.hasLessons() ? `<div style="margin-top:14px">${lessonsCard(lessonSum)}</div>` : ''}`;
+    <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>`;
   },
   mount(root, p, ui) {
     H.linkMedLogs();                                   // «💊 Φάρμακο» για αγωγή που τρέχει → ✓ στη δόση της
