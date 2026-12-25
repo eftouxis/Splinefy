@@ -29,6 +29,7 @@ import healthView from './views/health.js';
 import petView from './views/pet.js';
 import gymView from './views/gym.js';
 import wizardView from './views/wizard.js';
+import duelView from './views/duel.js';
 import cardsView from './views/cards.js';
 import calView from './views/cal.js';
 import calExpView from './views/calexp.js';
@@ -54,7 +55,7 @@ const ROUTES = [
   [/^#\/lessons(?:\/(\w+))?(?:\/(.+))?$/, lessons, 'lessons'],
   [/^#\/rec(?:\/([\w-]+))?(?:\/(.+))?$/, rec, 'settings'], [/^#\/cats$/, cats, 'settings'], [/^#\/who$/, welcome, 'settings'],
   [/^#\/stats(?:\/(\w+))?(?:\/(.+))?$/, stats, 'stats'], [/^#\/cars(?:\/([\w-]+))?(?:\/(km))?$/, carsView, 'apps'], [/^#\/people(?:\/([\w-]+))?$/, peopleView, 'debts'],
-  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/calexp(?:\/(.+))?$/, calExpView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/wizard$/, wizardView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
+  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/calexp(?:\/(.+))?$/, calExpView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/wizard$/, wizardView, 'apps'], [/^#\/duel$/, duelView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/names$/, namesView, 'settings'], [/^#\/trash$/, trashView, 'settings'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
 ];
 let current = null, syncState = { busy: false, msg: '', err: '', last: 0, fresh: false };
 /** true once this app session has synced (or cannot sync): news cards wait for it, so an «OK» from another device is known first */
@@ -251,13 +252,13 @@ async function start() {
   autoCalc(); initDateFix();
   // reopen where you left off (not inside a half-filled form)
   try { const last = localStorage.getItem('lastHash'), seen = Number(localStorage.getItem('lastSeen') || 0);       // back where you were only if it was a few minutes ago
-    if ((!location.hash || location.hash === '#/' || location.hash === '#') && last && last !== '#/' && !FORM.test(last) && !/^#\/cards\//.test(last) && Date.now() - seen < (/^#\/wizard/.test(last) ? 60 : 2) * 60000) history.replaceState(null, '', last); } catch (_) { /* */ }
+    if ((!location.hash || location.hash === '#/' || location.hash === '#') && last && last !== '#/' && !FORM.test(last) && !/^#\/cards\//.test(last) && Date.now() - seen < (/^#\/(wizard|duel)/.test(last) ? 60 : 2) * 60000) history.replaceState(null, '', last); } catch (_) { /* */ }
   const seenNow = () => { try { localStorage.setItem('lastSeen', String(Date.now())); } catch (_) { /* */ } };
   seenNow(); setInterval(() => { if (document.visibilityState === 'visible') seenNow(); }, 30000);
   // πίσω στην εφαρμογή μετά από 3΄: Αρχική — εκτός αν ήρθες από widget / ειδοποίηση (αλλάζει τη σελίδα αμέσως μόλις φανεί)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { seenNow(); return; }
-    const h0 = location.hash, away = Date.now() - Number(localStorage.getItem('lastSeen') || 0) > (/^#\/wizard/.test(h0) ? 60 : 3) * 60000;     // μια παρτίδα Wizard κρατάει ώρα seenNow();
+    const h0 = location.hash, away = Date.now() - Number(localStorage.getItem('lastSeen') || 0) > (/^#\/(wizard|duel)/.test(h0) ? 60 : 3) * 60000;     // μια παρτίδα Wizard κρατάει ώρα seenNow();
     if (away) setTimeout(() => { const h = location.hash; if (h === h0 && h !== '#/' && !/^#\/cards\//.test(h) && !FORM.test(h) && !document.querySelector('.sheet-bg')) location.hash = '#/'; }, 400);
   });
   // κάρτα (QR/barcode): όταν γυρνάς στην εφαρμογή από το εικονίδιο μετά από λίγα δευτερόλεπτα, πας στην Αρχική.
