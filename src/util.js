@@ -80,3 +80,6 @@ export const readLink = (s) => { const i = s.lastIndexOf('~'), t = i < 0 ? '' : 
 
 /** πλάτος γραφήματος σε μονάδες = εικονοστοιχεία της κάρτας: στο κινητό τα γράμματα μένουν 11px αντί να μικραίνουν μαζί με το σχέδιο */
 export const chartW = (max) => Math.max(260, Math.min(max, (globalThis.innerWidth || max) - 56));
+
+/** a number as the contacts have it («+30 690 000 0000», «(690) 000-0000») → digits only, Greek ones without +30, foreign ones with their «+» */
+export const cleanPhone = (v) => { const s = String(v || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '').replace(/^00/, '+'); return s.replace(/^(?:\+30|30)(?=[2-9]\d{9}$)/, ''); };

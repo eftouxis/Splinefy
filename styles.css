@@ -39,6 +39,7 @@ h1 { font-size: 20px; margin: 6px 2px 12px; } h2 { font-size: 15px; margin: 18px
 .day { padding: 8px 14px; font-size: 12.5px; font-weight: 700; color: var(--muted); background: var(--bg); }
 .bar { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; } .bar > i { display: block; height: 100%; background: var(--teal); border-radius: 4px; }
 label.f { display: block; margin: 0 0 10px; } label.f > span { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 0 0 4px 2px; }
+.telbox { position: relative; } .telbox input { padding-right: 44px; } .telbox button { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; border: 0; background: none; font-size: 18px; padding: 0; cursor: pointer; }
 input, select, textarea { width: 100%; font: 16px system-ui; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px; outline: none; }
 input:focus, select:focus, textarea:focus { border-color: var(--teal); }
 input.amount { font-size: 28px; font-weight: 700; text-align: center; padding: 10px; }

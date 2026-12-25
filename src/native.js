@@ -2,6 +2,7 @@
 // Here: what the WebView lacks (file downloads, share, screen-on) and what only the phone can do (notifications, home-screen widget).
 // In the browser this file does nothing.
 import { PA, PB, oN } from './who.js';
+import { cleanPhone } from './util.js';
 const N = window.SplinefyApp || null;
 export const isApp = !!N;
 export const appVersion = () => { try { return N ? N.version() : 0; } catch (_) { return 0; } };
@@ -49,6 +50,20 @@ if (N) {
       N.keepAwake(true); const s = { released: false, type: 'screen', addEventListener() {}, removeEventListener() {}, release: async () => { s.released = true; N.keepAwake(false); } }; return s;
     } } });
   }
+}
+
+export const getApk = () => { try { N?.openUrl('https://github.com/eftouxis/Splinefy/releases/latest/download/Splinefy.apk'); } catch (_) { /* */ } };
+
+/** 👤 a number from the phone's contacts: the app's own picker (apk 22+) or Chrome's on Android. Elsewhere (iPhone, computer) there is none */
+export const canPick = () => !!N || (typeof navigator.contacts?.select === 'function' && 'ContactsManager' in window);
+/** the numbers of the contact that was picked ([] = none), 'apk' = the installed app is too old for this */
+export async function pickPhone() {
+  let raw;
+  if (N) {
+    if (typeof N.pickPhone !== 'function') return 'apk';
+    raw = [await new Promise((res) => { window.__contact?.(''); window.__contact = (n) => { window.__contact = null; res(n); }; N.pickPhone(); })];
+  } else raw = (await navigator.contacts.select(['tel'], { multiple: false }))[0]?.tel || [];
+  return [...new Set(raw.map(cleanPhone).filter(Boolean))];
 }
 
 /** «Διαγραφή όλων από αυτή τη συσκευή»: και ό,τι κράτησε το κινητό (ειδοποιήσεις, widget, κλειδί του script) */

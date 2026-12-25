@@ -6,9 +6,11 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.provider.MediaStore;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -27,7 +29,7 @@ import java.util.Arrays;
 /** A thin shell: the live Splinefy site in a WebView, plus a bridge (window.SplinefyApp) for notifications, widget and files. */
 public class MainActivity extends Activity {
     static final String SITE = "https://eftouxis.github.io/Splinefy/";
-    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3, REQ_LOC = 4;
+    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3, REQ_LOC = 4, REQ_PHONE = 5;
 
     WebView web;
     /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
@@ -224,6 +226,24 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /** Android's contact picker (phone numbers). No permission to read the contacts: Android opens to us only the number that was tapped */
+    void pickPhone() {
+        try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PHONE); }
+        catch (Exception e) { sendPhone(null); }
+    }
+
+    private void sendPhone(Uri u) {
+        String n = "";
+        if (u != null) {
+            try (Cursor c = getContentResolver().query(u, new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) n = c.getString(0);
+            } catch (Exception ignored) { }
+        }
+        String at = web.getUrl();
+        if (at == null || !at.startsWith(SITE)) return;          // only our own page gets it
+        web.evaluateJavascript("window.__contact&&window.__contact(" + org.json.JSONObject.quote(n) + ")", null);
+    }
+
     void keepAwake(boolean on) {
         runOnUiThread(() -> {
             if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -234,6 +254,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_PHONE) { sendPhone(res == RESULT_OK && data != null ? data.getData() : null); return; }
         if (req != REQ_FILE || fileCb == null) return;
         Uri[] out = null;
         if (res == RESULT_OK) {
