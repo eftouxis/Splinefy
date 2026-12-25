@@ -53,11 +53,15 @@ function formHtml() {
     ${F.id || G() ? `<button class="btn ghost" style="width:100%;margin-top:6px" data-cancel>${F.id ? 'Άκυρο' : 'Πίσω στην παρτίδα'}</button>` : ''}</div>`;
 }
 
+// ---- εικόνα της φάσης: μικρά φύλλα ----
+const INK = [['#d8453a', '#fff'], ['#2f6fd0', '#fff'], ['#2e8b4f', '#fff'], ['#f2c230', '#2b2300']];
+const pic = (k) => `<div role="img" aria-label="Παράδειγμα: ${P.PHASES[k]}" style="display:flex;align-items:center;gap:3px;margin-top:6px">${P.SHOW[k].map((a) => a.map(([n, c]) => `<span aria-hidden="true" style="width:23px;height:32px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font:800 13px system-ui;background:${INK[c][0]};color:${INK[c][1]}">${n}</span>`).join('')).join('<b aria-hidden="true" class="muted" style="padding:0 4px">+</b>')}</div>`;
+
 // ---- ένας γύρος (και στην παρτίδα και στη διόρθωση) ----
 function entryHtml(g, r, x) {
   const c = P.before(g, r), why = P.missing(x);
   return `${P.order(g, r).map((i) => { const out = x.o === i, ph = Math.min(c[i], P.LAST - 1); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)" data-pl="${i}">
-      <div class="row">${dot(i)}<div class="grow" style="min-width:0"><b style="overflow-wrap:anywhere">${esc(g.names[i])}</b><div class="small muted">Φάση ${ph + 1}: ${P.PHASES[ph]}</div></div></div>
+      <div class="row">${dot(i)}<div class="grow" style="min-width:0"><b style="overflow-wrap:anywhere">${esc(g.names[i])}</b><div class="small muted">Φάση ${ph + 1}: ${P.PHASES[ph]}</div></div></div>${pic(ph)}
       <div class="row" style="gap:6px;margin-top:8px"><button class="chip ${out ? 'on' : ''}" style="flex:1;padding:11px 6px" data-out="${i}" aria-pressed="${out}">🏁 Βγήκε</button><button class="chip ${x.f[i] ? 'on' : ''}" style="flex:1;padding:11px 6px" data-ph="${i}" aria-pressed="${!!x.f[i]}" ${out ? 'disabled' : ''}>${x.f[i] ? '✓ Έκανε τη φάση' : 'Έκανε τη φάση;'}</button></div>
       ${out ? '' : `<div class="row" style="gap:6px;margin-top:8px"><input data-pts="${i}" data-nocalc inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Πόντοι ${esc(g.names[i])}" value="${x.p[i] || ''}" style="width:62px;flex:none;text-align:center;font-size:20px;font-weight:700;padding:8px 2px">
         ${P.CARDS.map(([n, t]) => `<button class="btn" style="flex:1;width:auto;min-width:0;margin:0;padding:6px 0;flex-direction:column;gap:0;line-height:1.25" data-add="${i}|${n}" aria-label="${t}: +${n}">+${n}<span class="small muted" style="font-weight:500">${t}</span></button>`).join('')}
@@ -131,7 +135,7 @@ function histHtml() {
 const li = (a, o) => `<${o ? 'ol' : 'ul'} style="margin:6px 0 0;padding-left:${o ? 26 : 20}px;display:grid;gap:6px">${a.map((x) => `<li>${x}</li>`).join('')}</${o ? 'ol' : 'ul'}>`;
 const p = (t) => `<p style="margin:6px 0 0">${t}</p>`;
 const RULES = [
-  ['Οι 10 φάσεις', `${li(P.PHASES, 1)}${p('Γίνονται με τη σειρά, μία το πολύ σε κάθε γύρο. Όποιος δεν κάνει τη φάση του, την ξαναπροσπαθεί στον επόμενο γύρο.')}`],
+  ['Οι 10 φάσεις', `${li(P.PHASES.map((t, k) => `${t}${pic(k)}`), 1)}${p('Τα φύλλα στις εικόνες είναι παράδειγμα. Μόνο στη Φάση 8 μετράει το χρώμα.')}${p('Γίνονται με τη σειρά, μία το πολύ σε κάθε γύρο. Όποιος δεν κάνει τη φάση του, την ξαναπροσπαθεί στον επόμενο γύρο.')}`],
   ['Πόντοι', `${p('Όποιος βγει γράφει 0. Οι άλλοι γράφουν πόντους για όσα φύλλα τους έμειναν στο χέρι, είτε έκαναν τη φάση είτε όχι:')}<table class="t" style="margin-top:4px"><tr><td>Κάθε φύλλο 1 έως 9</td><td class="r"><b>5</b></td></tr><tr><td>Κάθε φύλλο 10 έως 12</td><td class="r"><b>10</b></td></tr><tr><td>Κάθε Skip (χάνεις σειρά)</td><td class="r"><b>15</b></td></tr><tr><td>Κάθε Wild (μπαλαντέρ)</td><td class="r"><b>25</b></td></tr></table>${p('Οι πόντοι είναι ποινή: όσο λιγότεροι, τόσο καλύτερα.')}`],
   ['Ποιος κερδίζει', p('Όποιος κάνει πρώτος τη Φάση 10, στο τέλος του γύρου. Αν την κάνουν περισσότεροι στον ίδιο γύρο, κερδίζει όποιος από αυτούς έχει τους λιγότερους πόντους. Αν είναι ίσοι και εκεί, ξαναπαίζουν τη Φάση 10 και κερδίζει όποιος βγει πρώτος.')],
   ['Τι σημαίνει το καθένα', li(['<b>Τριάδα, τετράδα, πεντάδα, ζευγάρι:</b> φύλλα με τον ίδιο αριθμό, σε όποιο χρώμα.', '<b>Κέντα:</b> συνεχόμενοι αριθμοί, σε όποιο χρώμα. Κέντα 4 είναι π.χ. 3, 4, 5, 6.', '<b>Ίδιο χρώμα:</b> όποιοι αριθμοί θέλεις, αρκεί να έχουν το ίδιο χρώμα.'])],
