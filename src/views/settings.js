@@ -5,6 +5,7 @@ import * as sync from '../sync.js';
 import { CONFIG, VERSION, VDATE } from '../config.js';
 import * as EX from '../export.js';
 import { startBal, mySpace } from './list.js';
+import { askGone } from './common.js';
 import { eur, dFull } from '../util.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
@@ -190,7 +191,7 @@ export default {
           const j = JSON.parse(await file.text());
           if (j.splinefy === 'pet' || j.splinefy === 'health') {      // booklet history (κατοικίδιο / Υγεία του παιδιού): same as «Εισαγωγή ιστορικού» inside the app
             const m = j.splinefy === 'pet' ? await import('../pet.js') : await import('../health.js');
-            const n = await m.importFile(file);
+            const n = await m.importFile(file, askGone(ui));
             ui.toast(`${j.splinefy === 'pet' ? '🐕 Κατοικίδιο' : '🩺 Υγεία'}: ${n} εγγραφές ✓`, 3500); continue;
           }
           if (j.mode === 'changes') {                    // corrections over several spaces
@@ -201,7 +202,7 @@ export default {
               if (!d.recs.has(c.id) && (c.delete || !c.set?.type)) continue;      // new records need their type
               (by[c.sp] = by[c.sp] || []).push(c.delete ? { id: c.id, del: true } : { id: c.id, set: c.set });
             }
-            let n = 0; for (const [sp, ch] of Object.entries(by)) { await store.putMany(sp, ch, { quiet: true }); n += ch.length; }
+            let n = 0; for (const [sp, ch] of Object.entries(by)) n += await store.addFile(sp, ch, askGone(ui));
             ui.toast(`${j.what || file.name}: ${n} αλλαγές ✓`, 3500); continue;
           }
           if (!j.space || !j.records) throw new Error('άγνωστη μορφή');
@@ -213,10 +214,12 @@ export default {
               const sp = l.sp || j.space.id; const cur = store.state.data[sp]?.recs.get(l.id); if (!cur || cur.type === 'pref' || l.set?.type === 'pref') continue;
               if (sp === j.space.id) ch.push({ id: l.id, set: l.set }); else (other[sp] = other[sp] || []).push({ id: l.id, set: l.set });
             }
-            await store.putMany(j.space.id, ch, { quiet: true });
+            const n = await store.addFile(j.space.id, ch, askGone(ui));
             for (const [sp, c2] of Object.entries(other)) await store.putMany(sp, c2, { quiet: true });
-            ui.toast(`${j.what || file.name}: ${ch.length} εγγραφές ✓`, 3000); continue;
+            ui.toast(`${j.what || file.name}: ${n} εγγραφές ✓`, 3000); continue;
           }
+          // πλήρες αντίγραφο ενώ υπάρχουν ήδη δεδομένα: εδώ θα άλλαζε μόνο αυτή τη συσκευή, χωρίς να φτάσει στις άλλες
+          if (store.state.data[j.space.id]?.recs.size) throw new Error('είναι πλήρες αντίγραφο. Άνοιξέ το από την «Επαναφορά από αντίγραφο»');
           if (!store.spaceById(j.space.id)) await store.setSpaces([...store.state.spaces, { ...j.space, folder: j.space.name, owner: j.space.members[0] }]);
           await store.importBase(j.space.id, BK.keepPrefs(j));
           ui.toast(`${file.name}: ${j.records.length.toLocaleString('el-GR')} εγγραφές ✓`);

@@ -24,7 +24,7 @@ export const visible = (c, filter) => !c.who || c.who === store.state.user || fi
 /** παλιές «δικές μου» που είχαν μείνει στον κοινό χώρο → στον προσωπικό */
 export async function fixPrivate() {
   const me = store.state.user, mine = mySpace(); if (!mine) return 0; let n = 0;
-  for (const c of all()) if (c.who === me && c._sp === 'shared') { await store.move('shared', mine, c); n++; }
+  for (const c of all()) if (c.who === me && c._sp === 'shared') { await store.move('shared', mine, c, true); n++; }
   return n;
 }
 export const pinOf = (c) => (c.pin || {})[store.state.user] || null;

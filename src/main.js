@@ -326,6 +326,10 @@ async function start() {
     if (!applying) scheduleSync(5000);                                          // μόνο για αλλαγές αυτής της συσκευής
     if (syncState.fresh) { import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); }      // reminders by email: the list when it changes
   });
+  // η εφαρμογή ανοιχτή και σε άλλη καρτέλα: ό,τι άλλαξε εκεί μπαίνει κι εδώ (μόλις κλείσει η φόρμα, αν είναι ανοιχτή)
+  let fromTab = []; const takeTab = () => { if (!fromTab.length) return; if (editing()) { setTimeout(takeTab, 500); return; } const l = fromTab; fromTab = []; const was = applying; applying = true; try { store.applyTab(l); } finally { applying = was; } };
+  store.onOtherTab((m) => { fromTab.push(m); if (fromTab.length === 1) setTimeout(takeTab, 50); });
+  navigator.storage?.persist?.().catch(() => {});      // να μη σβήσει ο browser τα αποθηκευμένα όταν γεμίσει η συσκευή (και ό,τι δεν ανέβηκε ακόμα)
   native.takeHash();                                // widget / ειδοποίηση: κατευθείαν σε εκείνη τη σελίδα (όχι πρώτα η Αρχική)
   render(); window.__splinefyUp = true;           // η Αρχική φάνηκε: ο φύλακας εκκίνησης (boot.js) σταματά
   setTimeout(() => syncNow(false), 300);          // πρώτα φαίνεται η σελίδα, μετά ξεκινάει ο συγχρονισμός

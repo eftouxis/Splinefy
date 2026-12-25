@@ -2,7 +2,7 @@
 // Όλα στον κοινό χώρο. Κανένα στοιχείο του ζώου μέσα στον κώδικα: όνομα, ιστορικό και πρόγραμμα έρχονται από τα δεδομένα (εισαγωγή .json ή καταχώριση).
 // Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία <όνομα>».
 import * as store from './store.js';
-import { provider } from './sync.js';
+import { provider, freeName } from './sync.js';
 import { parseISO, today, addMonths, docBlob } from './util.js';
 import * as C from './chores.js';
 
@@ -85,12 +85,11 @@ export function quick(n = 12) {
 
 // ---- import of a history file (.json — never part of the app's code) ----
 const TYPES = ['pevent', 'pdoc', 'pprofile'];
-export async function importFile(file) {
+export async function importFile(file, ask) {
   const j = JSON.parse(await file.text());
   const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type) && (store.anyRecord(SP, r.id)?.type ?? r.type) === r.type);      // όχι πάνω σε εγγραφή άλλου είδους (π.χ. ρυθμίσεις)
   if (j.splinefy !== 'pet' || !recs.length) throw new Error('Δεν είναι αρχείο ιστορικού κατοικιδίου.');
-  await store.putMany(SP, recs.map(({ id, ...set }) => ({ id, set })));        // fixed ids: importing twice does not duplicate
-  return recs.length;
+  return store.addFile(SP, recs.map(({ id, ...set }) => ({ id, set })), ask);        // fixed ids: importing twice does not duplicate
 }
 
 // ---- files on OneDrive ----
@@ -107,7 +106,7 @@ export async function upload(file, d, title, keep = null) {
   const ext = (file.name.match(/\.\w+$/) || [''])[0].toLowerCase();
   if (keep && keep.toLowerCase().endsWith(ext)) { const { P, f } = await dir(); await P.putBin(f, keep, file); cache.set(keep, file); return keep; }
   const safe = String(title || file.name).replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  const nm = `${d} ${safe}${ext && !safe.toLowerCase().endsWith(ext) ? ext : ''}`;
-  const { P, f } = await dir(); await P.putBin(f, nm, file); cache.set(nm, file);
+  const name = `${d} ${safe}${ext && !safe.toLowerCase().endsWith(ext) ? ext : ''}`;
+  const { P, f } = await dir(); const nm = await freeName(P, f, name); await P.putBin(f, nm, file); cache.set(nm, file);
   return nm;
 }

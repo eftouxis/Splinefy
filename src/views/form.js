@@ -532,7 +532,7 @@ export default {
       if (amt == null || amt < 0) { ui.toast('Γράψε ποσό'); return; }
       if (f.occ) {
         const [rid, d] = f.id.split('@'); const nd = f.d || d;
-        const def = store.state.data[f.sp].recs.get(rid); const ovr = store.state.data[f.sp].recs.get(f.id);
+        const def = store.state.data[f.sp].recs.get(rid); const ov0 = store.state.data[f.sp].recs.get(f.id), ovr = ov0?._x ? null : ov0;      // σβησμένη αλλαγή: σαν να μην υπάρχει
         const was = { a: ovr?.a ?? def.a, payer: ovr?.payer || def.payer, d: ovr?.d || d, note: ovr?.note || '', for: ovr?.for ?? def.for ?? '', oth: ovr?.oth ?? def.oth ?? null };
         const nOth = f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null; const othJ = (x) => JSON.stringify(x && x.length ? x : null);
         const othCh = f.kind === 'Έξοδο' && othJ(nOth) !== othJ(was.oth);

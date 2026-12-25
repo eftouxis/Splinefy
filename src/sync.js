@@ -170,6 +170,13 @@ export const DevServer = (base) => ({
   async putBin(f, name, blob) { await fetch(`${base}/put?p=${encodeURIComponent(f.path + '/' + name)}`, { method: 'POST', body: blob }); },
 });
 
+/** a file name not used in that folder yet («… (2).jpg»): a second document with the same date and title must not replace the first */
+export async function freeName(P, f, name) {
+  const used = new Set((await P.list(f)).map((x) => x.name.normalize('NFC').toLowerCase())), [, a, ext] = name.match(/^(.*?)(\.\w+)?$/); let n = name;
+  for (let k = 2; used.has(n.normalize('NFC').toLowerCase()); k++) n = `${a} (${k})${ext || ''}`;
+  return n;
+}
+
 // ---------- the sync itself ----------
 const REREAD_DAYS = 30;
 /** when an operations file was uploaded: «<device>-<time in base 36>.json» */
@@ -206,7 +213,7 @@ export async function syncAll(onStatus = () => {}, { ready = async () => true, d
         const pend = await store.pendingOps(sp.id);
         if (pend.length) {
           const name = `${store.state.device}-${Date.now().toString(36)}.json`;
-          await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux, p }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}), ...(p ? { p } : {}) })) });
+          await P.put(opsF, name, { device: store.state.device, user: store.state.user, ops: pend.map(({ i, r, s, x, u, ux, p, q }) => ({ i, r, s, x, u, ...(ux ? { ux } : {}), ...(p ? { p } : {}), ...(q ? { q } : {}) })) });
           await store.markSynced(pend, name); seen.add(name); res.up += pend.length;
         }
         // download what this device has not read yet

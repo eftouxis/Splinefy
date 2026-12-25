@@ -132,11 +132,7 @@ export async function check() {
   for (let i = out.length - 1; i >= 0; i--) if (out[i].used) out.splice(i, 1);
   return out.map((x) => ({ ...x, key: `${x.stu}|${x.d}|${x.kind}|${x.h}|${x.time}` })).filter((x) => !ign.has(x.key)).sort((a, b) => (a.d < b.d ? -1 : 1));
 }
-/** put σε lx· αν είχε σβηστεί κάποτε, ένα απλό put δεν το ξαναζωντανεύει (και η αλλαγή «περνούσε» ξανά και ξανά) */
-async function setLx(id, fields) {
-  const r = store.anyRecord(L.LSP, id);
-  if (r && r._x) await store.putMany(L.LSP, [{ id, set: fields, undel: true }], { quiet: true }); else await store.put(L.LSP, id, fields);
-}
+const setLx = (id, fields) => store.put(L.LSP, id, fields);
 /** accept: the lesson of that day takes the calendar's hours / time (or «did not happen») */
 export async function apply(x) {
   if (x.kind === 'move') {

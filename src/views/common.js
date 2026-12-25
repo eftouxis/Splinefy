@@ -56,3 +56,5 @@ export function entryTime(r) {
   const t = tsOf(created(r)); if (!t || dayOf(t) !== r.d) return '';
   const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+/** αρχείο με εγγραφές που έχουν σβηστεί μέσα στην εφαρμογή: ξαναμπαίνουν μόνο αν το θέλει */
+export const askGone = (ui) => (n) => ui.confirm(n === 1 ? 'Μία εγγραφή του αρχείου την έχεις σβήσει. Να ξαναμπεί;' : `${n} εγγραφές του αρχείου τις έχεις σβήσει. Να ξαναμπούν;`, n === 1 ? 'Να ξαναμπεί' : 'Να ξαναμπούν', false);

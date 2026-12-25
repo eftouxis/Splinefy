@@ -3,6 +3,7 @@ import { esc, today, dFull, eur, addDays } from '../util.js';
 import * as store from '../store.js';
 import * as H from '../health.js';
 import { sheet } from './lessons/ui.js';
+import { askGone } from './common.js';
 import { rxSheet, medSheet, medCard, bindMeds } from './meds.js';
 import * as MD from '../meds.js';
 import { parseRx } from '../meds.js';
@@ -929,7 +930,7 @@ export default {
         const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); u.toast('Κατέβηκε ✓');
       };
     }));
-    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0]); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
+    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0], askGone(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
     if (!body0(root)) { root.querySelector('[data-newchild]')?.addEventListener('click', () => profSheet(true)); root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true)); return; }
     root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true));
     root.querySelectorAll('[data-child]').forEach((b) => b.addEventListener('click', () => { H.setCur(b.dataset.child); u.render(); }));
@@ -963,7 +964,7 @@ export default {
       body.querySelector('[data-rxmed]')?.addEventListener('click', () => rxSheet(u, { who: H.firstName(H.profile()) }));
       if (body.querySelector('[data-med]')) bindMeds(body, u);
       body.querySelectorAll('[data-newchild]').forEach((b) => b.addEventListener('click', () => profSheet(true)));
-      body.querySelector('[data-imp]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0]); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
+      body.querySelector('[data-imp]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0], askGone(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
       body.querySelectorAll('[data-labv]').forEach((b) => b.addEventListener('click', () => { labView = b.dataset.labv; u.render(); }));
       body.querySelectorAll('[data-gid]').forEach((b) => b.addEventListener('click', () => guideSheet(H.guides().find((g) => g.id === b.dataset.gid))));
       body.querySelectorAll('[data-logf]').forEach((b) => b.addEventListener('click', () => { logF = b.dataset.logf; u.render(); }));

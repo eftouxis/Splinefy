@@ -3,7 +3,7 @@
 // Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία του παιδιού» — όχι μέσα στον συγχρονισμό.
 import { KID, genN } from './who.js';
 import * as store from './store.js';
-import { provider } from './sync.js';
+import { provider, freeName } from './sync.js';
 import { parseISO, today, docBlob } from './util.js';
 import * as FD from './food.js';
 import * as MD from './meds.js';
@@ -158,7 +158,7 @@ export async function fixNames() {
 export async function ensureAdults() {
   // μόνο για όποιον ανοίγει την εφαρμογή (ο άλλος φτιάχνει το δικό του στη δική του συσκευή) — να μη βγουν διπλά πριν τον συγχρονισμό
   const mem = store.DEFAULT_SPACES.find((s) => s.id === SP)?.members || []; const me = store.state.user; const i = mem.indexOf(me);
-  if (i >= 0 && !profiles().some((p) => p.adult && firstName(p) === me)) await store.put(SP, `hprofile-m${i + 1}`, { type: 'hprofile', name: me, adult: 1 });
+  if (i >= 0 && !store.anyRecord(SP, `hprofile-m${i + 1}`)?._x && !profiles().some((p) => p.adult && firstName(p) === me)) await store.put(SP, `hprofile-m${i + 1}`, { type: 'hprofile', name: me, adult: 1 });
 }
 /** ημερομηνία → μήνες από το 2000 (για τα διαγράμματα των ενηλίκων: ο άξονας δείχνει χρονιές, όχι ηλικία) */
 export const m2000 = (s) => { const d = parseISO(s); return (d.getFullYear() - 2000) * 12 + d.getMonth() + (d.getDate() - 1) / 31; };
@@ -385,7 +385,7 @@ function onlyNew(r) {
   const rows = (r.rows || []).filter((a) => !had.some((x) => (x.rows || []).some((b) => sameRow(a, b))));
   return rows.length ? { ...r, rows } : null;
 }
-export async function importFile(file) {
+export async function importFile(file, ask) {
   const j = JSON.parse(await file.text());
   const recs = (j.records || []).filter((r) => r && r.id && TYPES.includes(r.type) && (store.anyRecord(SP, r.id)?.type ?? r.type) === r.type);      // όχι πάνω σε εγγραφή άλλου είδους (π.χ. ρυθμίσεις)
   if (j.splinefy !== 'health' || !recs.length) throw new Error('Δεν είναι αρχείο ιστορικού υγείας.');
@@ -394,10 +394,10 @@ export async function importFile(file) {
   for (const r of recs) if (r.type === 'hprofile' && r.adult) { const ex = profiles().find((p) => p.adult && p.id !== r.id && firstName(p) === firstName(r)); if (ex) map[r.id] = ex.id; }
   const all = recs.filter((r) => !(r.type === 'hprofile' && map[r.id])).map(({ priv: _p, ...r }) => (r.child && map[r.child] ? { ...r, child: map[r.child] } : r));
   const out = all.map(onlyNew).filter(Boolean);                              // όσα υπάρχουν ήδη μένουν όπως είναι
-  await store.putMany(SP, out.map(({ id, ...set }) => ({ id, set })));        // fixed ids: importing twice does not duplicate
+  const n = await store.addFile(SP, out.map(({ id, ...set }) => ({ id, set })), ask);        // fixed ids: importing twice does not duplicate
   const ad = all.find((r) => r.type === 'hprofile' && r.adult) || recs.find((r) => r.type === 'hprofile' && map[r.id]);
   if (ad) setCur(map[ad.id] || ad.id);
-  return out.length;
+  return n;
 }
 
 // ---- files on OneDrive ----
@@ -418,8 +418,8 @@ export async function upload(file, d, title, keep = null) {
   if (keep && keep.toLowerCase().endsWith(ext)) { const { P, f } = await dir(); await P.putBin(f, keep, file); cache.set(keep, file); return keep; }   // same name: replace the file
   const safe = String(title || file.name).replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   const name = `${d} ${safe}${ext && !safe.toLowerCase().endsWith(ext) ? ext : ''}`;
-  const { P, f } = await dir(); await P.putBin(f, name, file); cache.set(name, file);
-  return name;
+  const { P, f } = await dir(); const nm = await freeName(P, f, name); await P.putBin(f, nm, file); cache.set(nm, file);
+  return nm;
 }
 
 // ---- 📤 η τελευταία αρρώστια για την παιδίατρο: πυρετός, φάρμακα, συμπτώματα, σημειώσεις, μέρα–μέρα ----

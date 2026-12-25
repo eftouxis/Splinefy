@@ -38,4 +38,5 @@ const KEY = 'duelDraft';
 export function draft() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (_) { return null; } }
 export function setDraft(x) { try { if (x) localStorage.setItem(KEY, JSON.stringify(x)); else localStorage.removeItem(KEY); } catch (_) { /* */ } }
 export const blank = (names = games()[0]?.names || ['', '']) => ({ names: [...names], how: 'pts', win: -1, v: {}, mil: 0 });
-export const save = ({ id, ...f }) => store.put(SP, id || null, id ? f : { type: 'duel', d: today(), at: Date.now(), ...f });
+/** διόρθωση παρτίδας που σβήστηκε στο μεταξύ (από άλλη συσκευή): ξαναμπαίνει, με την ώρα που παίχτηκε */
+export const save = ({ id, ...f }) => { const g = id && store.anyRecord(SP, id); return store.put(SP, id || null, g ? (g._x ? { type: 'duel', d: g.d, at: g.at, ...f } : f) : { type: 'duel', d: today(), at: Date.now(), ...f }); };
