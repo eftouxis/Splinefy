@@ -74,9 +74,9 @@ export default {
     const theme = document.documentElement.dataset.theme || 'auto';
     return `<div class="list"><a class="item" href="#/rec" style="text-decoration:none;color:inherit"><div class="dot">↻</div><div class="grow t">Επαναλαμβανόμενα έσοδα / έξοδα</div><div class="muted">›</div></a>
       <a class="item" href="#/cats" style="text-decoration:none;color:inherit"><div class="dot">🏷️</div><div class="grow t">Κατηγορίες και «Είδος»</div><div class="muted">›</div></a>
-      <a class="item" href="#/names" style="text-decoration:none;color:inherit"><div class="dot">✏️</div><div class="grow t">Ενιαία ονόματα <span class="small muted">(ίδια γραφή για κάθε έξοδο)</span></div><div class="muted">›</div></a>
       ${(() => { const sb = startBal(); return `<div class="item click" data-sbal><div class="dot">🏁</div><div class="grow t">Αρχικό υπόλοιπο <span class="small muted">${sb ? `${sb.d.split('-').reverse().join('/')} · ${eur(sb.a)}` : '— δεν έχει οριστεί'}</span></div><div class="muted">›</div></div>`; })()}
       <a class="item" href="#/trash" style="text-decoration:none;color:inherit"><div class="dot">🗑</div><div class="grow t">Πρόσφατα διαγραμμένα <span class="small muted">(30 μέρες)</span></div><div class="muted">›</div></a>
+      <label class="item"><div class="dot">📥</div><div class="grow t">Εισαγωγή <span class="small muted">(αρχεία .json)</span></div><div class="muted">›</div><input type="file" accept=".json,application/json" multiple data-import hidden></label>
 </div>
     <h2>Συγχρονισμός (OneDrive)</h2>
     <div class="card">
@@ -123,9 +123,6 @@ export default {
       <label class="f"><span>Διεύθυνση Worker</span><input name="qrw" value="${esc(q.worker || '')}"></label>
       <label class="f"><span>Κλειδί</span><input name="qrk" value="${esc(q.key || '')}"></label>
       <button class="btn sm" data-qrsave>Αποθήκευση</button>${q.worker ? ' <span class="small pos">✓ ενεργό</span>' : ''}`; })()}</div>
-    <h2>Εισαγωγή</h2>
-    <div class="card"><div class="small muted" style="margin-bottom:8px">Αρχεία που φτιάχτηκαν από τα Excel (οικονομικά ή μαθήματα). Μετά ανεβαίνουν μόνα τους στο OneDrive.</div>
-      <input type="file" accept=".json,application/json" multiple data-import></div>
     <h2>Εμφάνιση</h2>
     <div class="card"><div class="chips">${[['auto', 'Αυτόματο'], ['light', 'Φωτεινό'], ['dark', 'Σκούρο']].map(([v, l]) => `<button class="chip ${theme === v ? 'on' : ''}" data-theme="${v}">${l}</button>`).join('')}</div></div>
     <details class="small muted center" style="margin:16px 0 4px"><summary style="cursor:pointer">Σε αυτή τη συσκευή: ${esc(S.user || '—')} (αλλαγή)</summary>
