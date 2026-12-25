@@ -58,7 +58,10 @@ nav.bottom a.plus .i { width: 46px; height: 46px; border-radius: 15px; backgroun
 .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: var(--card); width: 100%; max-width: 520px; border-radius: 20px 20px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .sheet .btn { width: 100%; margin-top: 8px; } .sheet { max-height: 92vh; overflow-y: auto; }
-.day.today { color: var(--brand); } .hol-a { color: var(--amber); } .hol-g { color: var(--teal); }
+.day.today { color: var(--brand); }
+/* μέρες της εβδομάδας που πέρασαν: αχνά όλα, εκτός από ό,τι χρωστάει κάποιος */
+.day.gone, .item.gone .dot, .item.gone .t, .item.gone .amt, .item.gone .right .pos { opacity: .45; } .item.gone .s { color: color-mix(in srgb, var(--muted) 60%, transparent); } .item.gone .s .pos { opacity: .55; }
+ .hol-a { color: var(--amber); } .hol-g { color: var(--teal); }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
 .cal-h { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 2px 0; }
 .cal-d { border: 0; background: var(--chip); border-radius: 10px; min-height: 48px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font: 600 12px system-ui; color: var(--ink); cursor: pointer; }

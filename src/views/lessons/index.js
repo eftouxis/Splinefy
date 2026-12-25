@@ -102,9 +102,10 @@ const home = {
     let days = '';
     for (let d = ws; d <= we; d = addDays(d, 1)) {
       const ls = wl.filter((l) => l.d === d); const hol = L.holidayOn(d);
-      if (!ls.length && !(hol && d >= ws)) continue;
-      days += `<div class="day ${d === t ? 'today' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
-      days += ls.map(lrow).join('');
+      if (!ls.length && !hol && d !== t) continue;             // η σημερινή φαίνεται πάντα, και χωρίς μάθημα
+      const gone = !weekOff && d < t;                          // αυτή την εβδομάδα, όσες μέρες πέρασαν: πιο αχνές
+      days += `<div class="day ${d === t ? 'today' : gone ? 'gone' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
+      days += ls.map(lrow).join('').replaceAll('<div class="item" data-lesson', `<div class="item${gone ? ' gone' : ''}" data-lesson`) || (d === t ? '<div class="item muted small">Κανένα μάθημα</div>' : '');
     }
     const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
     return `${syncBadge()}${todayC}${planCard()}${confirmCard()}
