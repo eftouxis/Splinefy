@@ -64,14 +64,15 @@ function visitRow(v) {
     ${lab || v.docs?.length ? `<div class="small" style="margin-top:5px">${lab ? `<button class="h-lnk" data-lab="${esc(lab.d)}">🧪 Αποτελέσματα εξετάσεων</button> ` : ''}${docLinks(v.docs)}</div>` : ''}
   </div>`;
 }
-function trend(key, withChart = true) {
+/** γράφημα + όλες οι τιμές μιας εξέτασης· rowLab: πάτημα σε ημερομηνία → όλο το φύλλο εκείνης της μέρας */
+function trend(key, withChart = true, rowLab = true) {
   const rs = H.results().filter((r) => r.key === key).sort((a, b) => (a.lab.d < b.lab.d ? -1 : 1)); const ad = H.isAdult();
   const sc = (r) => { const n = H.num(r.value); return r.unit.startsWith('/') && n > 1000 ? n / 1000 : n; };
   const pts = rs.filter((r) => !isNaN(H.num(r.value))).map((r) => ({ x: ad ? H.m2000(r.lab.d) : H.monthsAt(r.lab.d), y: sc(r), f: r.flag, t: `${dFull(r.lab.d)}: ${r.value} ${r.unit}` }));
   const last = [...rs].reverse().find((r) => r.ref);
   return `${withChart ? chart(pts, last ? H.parseRef(last.ref) : {}, ad) : ''}
   <div style="overflow-x:auto"><table class="t" style="font-size:13.5px"><tr><th>Ημ/νία</th>${ad ? '' : '<th>Ηλικία</th>'}<th>Τιμή</th><th>Όρια</th></tr>
-  ${[...rs].reverse().map((r) => `<tr class="click" data-lab="${esc(r.lab.d)}"><td>${dFull(r.lab.d)}</td>${ad ? '' : `<td class="muted">${H.ageAt(r.lab.d)}</td>`}<td class="h-${r.flag}">${esc(r.value)} <span class="small muted">${esc(r.unit)}</span></td><td class="small muted">${esc(r.ref)}</td></tr>`).join('')}</table></div>
+  ${[...rs].reverse().map((r) => `<tr class="click"${rowLab ? ` data-lab="${esc(r.lab.d)}"` : ''}><td>${dFull(r.lab.d)}</td>${ad ? '' : `<td class="muted">${H.ageAt(r.lab.d)}</td>`}<td class="h-${r.flag}">${esc(r.value)} <span class="small muted">${esc(r.unit)}</span></td><td class="small muted">${esc(r.ref)}</td></tr>`).join('')}</table></div>
   `;
 }
 function vacTable(list) {
@@ -616,7 +617,7 @@ function search() {
   const m = (s) => { const n = H.norm(s); return TOK.every((t) => n.includes(t)); };
   const res = H.results(); let h = '';
   const keys = [...new Set(res.map((r) => r.key))].filter((k) => m(`${H.aName(k)} ${H.aGroup(k)} ${H.ANALYTES[k]?.[2] || ''} ${k}`));
-  if (keys.length) h += `<h2>Εξετάσεις (${keys.length})</h2>` + keys.map((k) => `<div class="card"><b>${hl(H.aName(k))}</b> <span class="small muted">· ${esc(H.aGroup(k))}</span>${trend(k, keys.length <= 4)}</div>`).join('');
+  if (keys.length) h += `<h2>Εξετάσεις (${keys.length})</h2>` + keys.map((k) => `<div class="card click" data-trend="${esc(k)}"><div class="row"><div class="grow"><b>${hl(H.aName(k))}</b> <span class="small muted">· ${esc(H.aGroup(k))}</span></div><span class="small" style="color:var(--teal);white-space:nowrap">Ιστορικό ›</span></div>${trend(k, keys.length <= 4, false)}</div>`).join('');
   const ls = keys.length ? [] : H.labs().filter((l) => m(`${dFull(l.d)} ${l.d.slice(5, 7)}/${l.d.slice(0, 4)} ${l.place} ${l.note || ''} εξετασεις αιματος`));
   if (ls.length) h += `<h2>Φύλλα εξετάσεων (${ls.length})</h2><div class="list">${ls.map((l) => `<div class="item" data-lab="${esc(l.d)}"><div class="grow"><div class="t">${hl(dFull(l.d))} · ${hl(l.place)}</div><div class="s">${hl(l.note || '')}</div></div></div>`).join('')}</div>`;
   const vs = H.vaccines().filter((v) => m(`${v.disease} ${v.tags || ''} ${v.note || ''} ${(v.doses || []).map((d) => `${d.b || ''} ${d.d ? dFull(d.d) : ''}`).join(' ')} εμβολια εμβολιο`));
@@ -637,7 +638,7 @@ function search() {
 function info(title, body) { sheet(`<div class="row"><div class="mid grow">${title}</div><button class="btn sm ghost" data-x style="width:auto;margin:0">✕</button></div><div style="margin-top:8px" data-ib>${body}</div>`, (el, close) => { const me = reopen; reopen = null; el.querySelector('[data-x]').onclick = () => { close(); if (back) { const b = back; back = null; b(); } }; bindBody(el, close, me); }); }
 // ✕ στην πορεία μιας εξέτασης → πίσω στο φύλλο από όπου την άνοιξες (όχι στη σελίδα)
 let reopen = null, back = null;
-function showTrend(k, from = null) { TOK = []; back = from; reopen = () => showTrend(k); info(esc(H.aName(k)), trend(k)); }
+function showTrend(k, from = null) { TOK = []; back = from; reopen = () => showTrend(k); const n = H.results().filter((r) => r.key === k).length; info(esc(H.aName(k)), `<div class="small muted" style="margin-bottom:6px">${n === 1 ? 'Μία μέτρηση' : `${n} μετρήσεις`}</div>${trend(k)}`); }
 function showLab(d) {
   TOK = []; reopen = () => showLab(d);
   info(`Εξετάσεις ${dFull(d)} <span class="small muted">${H.ageAt(d)}</span>`, H.labs().filter((l) => l.d === d).map((l) => `<div class="row wrap"><div class="small muted grow">${esc(l.place)}${l.note ? ' · ' + esc(l.note) : ''}</div><button class="btn sm" data-labedit="${esc(l.id)}" style="width:auto;margin:0">✎</button></div>
