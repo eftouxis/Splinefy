@@ -1,0 +1,170 @@
+// #/wizard — 🧙 Wizard: σκορ παρτίδας, οδηγίες, ιστορικό
+import { esc, dShort, pad } from '../util.js';
+import * as store from '../store.js';
+import * as W from '../wizard.js';
+import { sheet } from './lessons/ui.js';
+
+const COL = ['#e05a4f', '#e9a23b', '#2e9d5b', '#5b8def'];
+let tab = 'game', F = null, cur = null, uiRef = null;
+try { cur = localStorage.getItem('wizCur'); } catch (_) { /* */ }
+const open = (id) => { cur = id; try { localStorage.setItem('wizCur', id || ''); } catch (_) { /* */ } };
+const G = () => W.game(cur) || W.games().find((g) => !W.over(g)) || null;
+
+// η οθόνη μένει ανοιχτή όσο η σελίδα του Wizard έχει παρτίδα που παίζεται
+let lock = null, want = false, asking = false;
+async function wake(on) {
+  want = on;
+  if (!on) { const l = lock; lock = null; try { await l?.release(); } catch (_) { /* */ } return; }
+  if (lock || asking || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  asking = true;
+  try { const l = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); lock = l; } catch (_) { lock = null; }
+  asking = false; if (!want) wake(false);
+}
+const here = () => /^#\/wizard/.test(location.hash);
+const awake = () => { const g = here() && !F && G(); wake(!!g && !W.over(g)); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && here()) awake(); });
+window.addEventListener('hashchange', () => { if (!here()) wake(false); });
+
+// το «Αναίρεση» φεύγει με το επόμενο πάτημα, για να μη σκεπάζει κουμπιά
+const hush = () => document.querySelectorAll('.toast:not(.undo)').forEach((t) => t.remove());
+const sg = (n) => (n < 0 ? `−${-n}` : `${n}`), sp = (n) => (n > 0 ? `+${n}` : sg(n));
+const cls = (n) => (n > 0 ? 'pos' : 'neg');
+const dot = (i) => `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${COL[i]};flex:none"></span>`;
+const and = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} και ${a[a.length - 1]}`);
+const step = (k, i, v, lo, hi, name) => `<div class="row" role="group" aria-label="${esc(name)}" style="gap:0;background:var(--chip);border-radius:12px;flex:none">
+  <button class="btn ghost" style="width:46px;height:46px;padding:0;font-size:24px" data-st="${k}|${i}|-1" aria-label="Λιγότερες" ${v <= lo ? 'disabled' : ''}>−</button><b style="width:30px;text-align:center;font-size:20px">${v}</b>
+  <button class="btn ghost" style="width:46px;height:46px;padding:0;font-size:24px" data-st="${k}|${i}|1" aria-label="Περισσότερες" ${v >= hi ? 'disabled' : ''}>+</button></div>`;
+const tricks = (w, n) => { const s = W.sum(w), d = n - s;
+  return `<div class="center ${d ? 'neg' : 'pos'}" style="font-weight:700;margin:12px 0">Μπάζες: ${s} από ${n}${d > 0 ? (d === 1 ? '. Λείπει 1' : `. Λείπουν ${d}`) : d < 0 ? (d === -1 ? '. Περισσεύει 1' : `. Περισσεύουν ${-d}`) : ''}</div>`; };
+
+// ---- νέα παρτίδα / ρυθμίσεις ----
+const auto = /^Παίκτης \d$/;
+function blank() {
+  const g = W.games()[0], names = g ? g.names.map((x) => (auto.test(x) ? '' : x)) : [], n = g ? names.length : 3;
+  return { n, names: [...names, '', '', '', ''].slice(0, 4), rounds: W.maxRounds(n), dealer: 0, rule: true };
+}
+const nm = (i) => F.names[i].trim() || `Παίκτης ${i + 1}`;
+function formHtml() {
+  const ix = [...Array(F.n).keys()], pl = W.players(), used = ix.map((i) => F.names[i].trim()), full = used.every(Boolean);
+  return `<div class="card">
+    ${F.id ? '' : `<label class="f"><span>Πόσοι παίζουν</span></label><div class="seg" style="margin:-8px 0 12px">${W.NUM.map((n) => `<button data-n="${n}" class="${F.n === n ? 'on' : ''}">${n}</button>`).join('')}</div>`}
+    <div class="grid2">${ix.map((i) => `<label class="f"><span>${dot(i)} Παίκτης ${i + 1}</span><input name="wn${i}" data-nm="${i}" maxlength="16" autocomplete="off" value="${esc(F.names[i])}"></label>`).join('')}</div>
+    ${pl.length ? `<div class="row"><span class="small muted grow" style="font-weight:600">Αποθηκευμένοι παίκτες</span><button class="btn sm ghost" data-tidy>${F.tidy ? 'Τέλος' : 'Αφαίρεση'}</button></div>
+    <div class="chips" style="margin-bottom:8px">${pl.map((x, i) => (F.tidy ? `<button class="chip" data-forget="${i}">${esc(x)} ✕</button>` : `<button class="chip ${used.includes(x) ? 'on' : ''}" data-pick="${i}" ${!used.includes(x) && full ? 'disabled style="opacity:.45"' : ''}>${esc(x)}</button>`)).join('')}</div>` : ''}
+    <div class="small muted" style="margin-bottom:12px">Με τη σειρά που κάθεστε, δεξιόστροφα.</div>
+    <label class="f"><span>Ποιος μοιράζει στον 1ο γύρο</span></label><div class="chips" style="margin:-6px 0 12px">${ix.map((i) => `<button class="chip ${F.dealer === i ? 'on' : ''}" data-dl="${i}">${esc(nm(i))}</button>`).join('')}</div>
+    <div class="row" style="margin-bottom:10px"><div class="grow"><b>Γύροι</b><div class="small muted">Μέχρι ${W.maxRounds(F.n)} για ${F.n} παίκτες</div></div>${step('r', 0, F.rounds, Math.max(1, F.min || 0), W.maxRounds(F.n), 'Γύροι')}</div>
+    <label class="row" style="gap:10px;margin-bottom:14px"><input type="checkbox" name="wrule" style="width:22px;height:22px;flex:none" ${F.rule ? 'checked' : ''}><span>Κανόνας ±1: οι προβλέψεις δεν βγαίνουν ίσες με τις μπάζες</span></label>
+    <button class="btn primary" style="width:100%" data-start>${F.id ? 'Αποθήκευση' : 'Ξεκινάμε'}</button>
+    ${F.id || G() ? `<button class="btn ghost" style="width:100%;margin-top:6px" data-cancel>${F.id ? 'Άκυρο' : 'Πίσω στην παρτίδα'}</button>` : ''}</div>`;
+}
+
+// ---- παρτίδα ----
+function roundHtml(g) {
+  const x = W.draft(g), r = g.done.length, n = r + 1, bid = x.ph === 'b', bad = W.clash(g, x.b, n), s = W.sum(x.b);
+  return `<div class="card" data-sw><div class="row"><div class="mid grow">Γύρος ${n} από ${g.rounds}</div><span class="muted">${n === 1 ? '1 φύλλο' : `${n} φύλλα`}</span></div>
+    <div style="font-weight:600;margin:8px 0 2px">${bid ? 'Προβλέψεις' : 'Μπάζες που πήραν'}</div>${bid ? '' : '<div class="small muted">Ξεκινούν από την πρόβλεψη. Άλλαξε όσες δεν βγήκαν.</div>'}
+    ${W.order(g, r).map((i, k) => `<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)">${dot(i)}<div class="grow"><b style="overflow-wrap:anywhere">${esc(g.names[i])}</b><div class="small muted">${bid ? (k === 0 ? 'λέει πρώτος στη σειρά' : i === W.dealer(g, r) ? 'μοιράζει' : '') : `είπε ${x.b[i]}: ${sp(W.pts(x.b[i], x.w[i]))} πόντοι`}</div></div>${step(bid ? 'b' : 'w', i, (bid ? x.b : x.w)[i], 0, n, g.names[i])}</div>`).join('')}
+    ${bid ? `<div class="center ${bad ? 'neg' : 'muted'}" style="font-weight:600;margin:12px 0">Σύνολο ${s} για ${n === 1 ? '1 μπάζα' : `${n} μπάζες`}${bad ? '. Με τον κανόνα ±1 δεν επιτρέπεται' : ''}</div><button class="btn primary" style="width:100%" data-next ${bad ? 'disabled' : ''}>Συνέχεια στις μπάζες</button>`
+    : `${tricks(x.w, n)}<div class="row"><button class="btn" data-prev>‹ Προβλέψεις</button><button class="btn primary grow" data-save ${W.sum(x.w) !== n ? 'disabled' : ''}>Γράψε τον γύρο</button></div>`}</div>`;
+}
+function gameHtml(g) {
+  const t = W.totals(g), m = Math.max(...t), run = g.names.map(() => 0), end = W.over(g), w = W.winners(g);
+  return `<div style="display:grid;grid-template-columns:repeat(${g.names.length},minmax(0,1fr));gap:8px;margin-bottom:12px">${g.names.map((x, i) => `<div class="card center" style="margin:0;padding:10px 4px;border-top:5px solid ${COL[i]}"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x)}</div><div class="big" data-tot="${i}">${sg(t[i])}</div><div style="height:22px">${g.done.length && t[i] === m ? '👑' : ''}</div></div>`).join('')}</div>
+    ${end ? `<div class="card center"><div style="font-size:44px;line-height:1.2">🧙</div><div class="mid" data-win>${w.length > 1 ? 'Ισοπαλία: ' : 'Νίκη για: '}${esc(and(w))}</div><div class="muted" style="margin-bottom:12px">${sg(m)} πόντοι, ${g.done.length === 1 ? '1 γύρος' : `${g.done.length} γύροι`}</div><button class="btn primary" style="width:100%" data-again>Νέα παρτίδα, ίδιοι παίκτες</button></div>` : roundHtml(g)}
+    ${g.done.length ? `<div class="card"><div class="mid">Πίνακας</div><div class="small muted" style="margin-bottom:6px">Πάτα έναν γύρο για διόρθωση. Κάτω από το σύνολο: πρόβλεψη/μπάζες και πόντοι του γύρου.</div>
+    <table class="t" style="table-layout:fixed"><tr><th style="width:48px">Γύρος</th>${g.names.map((x, i) => `<th class="center" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:inset 0 -3px ${COL[i]}">${esc(x)}</th>`).join('')}</tr>
+    ${g.done.map((d, r) => `<tr class="click" data-r="${r}"><td><button class="btn sm" data-rb aria-label="Διόρθωση γύρου ${r + 1}">${r + 1}</button></td>${g.names.map((_, i) => { const p = W.pts(d.b[i], d.w[i]); run[i] += p; return `<td class="center"><b>${sg(run[i])}</b><div class="small muted" style="white-space:nowrap">${d.b[i]}/${d.w[i]} <b class="${cls(p)}">${sp(p)}</b></div></td>`; }).join('')}</tr>`).join('')}</table></div>` : ''}
+    <div class="grid2"><button class="btn" data-set>⚙️ Ρυθμίσεις</button><button class="btn" data-new>+ Νέα παρτίδα</button></div>`;
+}
+function editRound(r) {
+  hush();
+  const g = G(), n = r + 1, e = JSON.parse(JSON.stringify(g.done[r]));
+  sheet('', (el, close) => {
+    const draw = () => {
+      el.innerHTML = `<div class="mid">Διόρθωση γύρου ${n}</div>${g.names.map((x, i) => { const p = W.pts(e.b[i], e.w[i]); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row">${dot(i)}<b class="grow">${esc(x)}</b><b class="${cls(p)}">${sp(p)}</b></div>
+        <div class="grid2 center small muted" style="margin-top:4px"><div>Πρόβλεψη<div style="display:flex;justify-content:center">${step('b', i, e.b[i], 0, n, `Πρόβλεψη ${x}`)}</div></div><div>Μπάζες<div style="display:flex;justify-content:center">${step('w', i, e.w[i], 0, n, `Μπάζες ${x}`)}</div></div></div></div>`; }).join('')}
+        ${tricks(e.w, n)}<button class="btn primary" data-ok ${W.sum(e.w) !== n ? 'disabled' : ''}>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`;
+      el.querySelectorAll('[data-st]').forEach((b) => { b.style.margin = 0; b.style.width = '46px'; });     // .sheet .btn: όλο το πλάτος
+    };
+    draw();
+    el.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.st) { const [k, i, d] = b.dataset.st.split('|'); e[k][i] += Number(d); draw(); return; }
+      close(); if (b.dataset.ok === undefined) return;
+      const now = W.game(g.id); if (!now?.done[r]) return; const old = now.done;
+      await store.put(W.SP, g.id, { done: old.map((x, k) => (k === r ? e : x)) });
+      uiRef.toast(`Ο γύρος ${n} διορθώθηκε`, 7000, { label: 'Αναίρεση', fn: () => store.put(W.SP, g.id, { done: old }) });
+    });
+  });
+}
+
+// ---- ιστορικό ----
+function histHtml() {
+  const l = W.games(); if (!l.length) return '<div class="card muted">Καμία παρτίδα ακόμα</div>';
+  return l.map((g) => { const t = W.totals(g), at = new Date(g.at), end = W.over(g);
+    return `<div class="card" data-g="${esc(g.id)}"><div class="row"><b class="grow">${dShort(g.d)}/${g.d.slice(0, 4)}, ${pad(at.getHours())}:${pad(at.getMinutes())}</b><span class="small muted">${end ? 'Τελείωσε' : `Γύρος ${g.done.length + 1} από ${g.rounds}`}</span></div>
+      ${end ? `<div class="mid" style="margin:4px 0">${W.winners(g).length > 1 ? 'Ισοπαλία: ' : '👑 '}${esc(and(W.winners(g)))}</div>` : ''}
+      ${g.names.map((x, i) => ({ x, i, p: t[i] })).sort((a, b) => b.p - a.p).map((o) => `<div class="row" style="padding:3px 0">${dot(o.i)}<span class="grow">${esc(o.x)}</span><b>${sg(o.p)}</b></div>`).join('')}
+      <div class="row" style="margin-top:8px"><button class="btn sm grow" data-open>${end ? 'Άνοιγμα' : 'Συνέχεια'}</button><button class="btn sm ghost" style="color:var(--red)" data-del>Διαγραφή</button></div></div>`; }).join('');
+}
+
+// ---- οδηγίες (από το φυλλάδιο της Amigo) ----
+const li = (a, o) => `<${o ? 'ol' : 'ul'} style="margin:6px 0 0;padding-left:20px;display:grid;gap:6px">${a.map((x) => `<li>${x}</li>`).join('')}</${o ? 'ol' : 'ul'}>`;
+const RULES = [
+  ['Πόντοι', `<div class="grid2" style="margin-top:6px"><div class="note"><b class="pos">Σωστή πρόβλεψη</b><div class="mid">20 + 10 × μπάζες</div>Είπες 2, πήρες 2: +40<br>Είπες 0, πήρες 0: +20</div><div class="note"><b class="neg">Λάθος πρόβλεψη</b><div class="mid">−10 × διαφορά</div>Είπες 3, πήρες 1: −20<br>Είπες 0, πήρες 1: −10</div></div><p style="margin:8px 0 0">Κερδίζει όποιος έχει τους περισσότερους πόντους μετά τον τελευταίο γύρο. Σε ισοπαλία η νίκη μοιράζεται.</p>`],
+  ['Τράπουλα και γύροι', '<p style="margin:6px 0 0">60 φύλλα: τέσσερα χρώματα με αριθμούς 1 έως 13, 4 Μάγοι (Z) και 4 Γελωτοποιοί (N). Στον 1ο γύρο παίρνετε από 1 φύλλο, στον 2ο από 2 και ούτω καθεξής. Με 3 παίκτες είναι 20 γύροι, με 4 είναι 15.</p>'],
+  ['Ένας γύρος με τη σειρά', li(['<b>Μοίρασμα.</b> Κάθε γύρο μοιράζει ο επόμενος, δεξιόστροφα.', '<b>Ατού.</b> Γυρίζετε το πάνω φύλλο από όσα περίσσεψαν και το χρώμα του είναι ατού. Γελωτοποιός: χωρίς ατού. Μάγος: διαλέγει χρώμα αυτός που μοίρασε, αφού δει τα φύλλα του. Αν μοιράστηκαν όλα τα φύλλα, δεν υπάρχει ατού.', '<b>Προβλέψεις.</b> Ξεκινά ο επόμενος από αυτόν που μοίρασε. Καθένας λέει πόσες μπάζες θα πάρει.', '<b>Παιχνίδι.</b> Ο ίδιος παίζει πρώτος. Όποιος παίρνει την μπάζα ξεκινά την επόμενη.'], 1)],
+  ['Κανόνας ±1', '<p style="margin:6px 0 0">Το σύνολο των προβλέψεων δεν επιτρέπεται να βγαίνει ίσο με τις μπάζες του γύρου, οπότε κάποιος πέφτει σίγουρα έξω. Τον περιορισμό τον έχει ο τελευταίος που προβλέπει. Είναι παραλλαγή του παιχνιδιού: εδώ είναι ανοιχτός από την αρχή και κλείνει από τις Ρυθμίσεις της παρτίδας.</p>'],
+  ['Τι φύλλο επιτρέπεται', li(['Ακολουθείς το χρώμα που άνοιξε, αν έχεις. Αλλιώς παίζεις ό,τι θέλεις.', 'Μάγο ή Γελωτοποιό παίζεις πάντα, ακόμη κι αν έχεις το χρώμα.', 'Αν ανοίξει Μάγος, οι υπόλοιποι παίζουν ό,τι θέλουν.', 'Αν ανοίξει Γελωτοποιός, το χρώμα το ορίζει το πρώτο φύλλο με αριθμό. Αν πριν από αυτό πέσει Μάγος, όλοι παίζουν ελεύθερα.'])],
+  ['Ποιος παίρνει την μπάζα', li(['Ο πρώτος Μάγος που έπεσε.', 'Αλλιώς, το μεγαλύτερο ατού.', 'Αλλιώς, το μεγαλύτερο φύλλο στο χρώμα που άνοιξε.', 'Αν έπεσαν μόνο Γελωτοποιοί, ο πρώτος.'], 1)],
+];
+const rulesHtml = () => RULES.map(([t, h]) => `<div class="card" style="line-height:1.5"><div class="mid">${t}</div>${h}</div>`).join('');
+
+export default {
+  get live() { return tab !== 'game' || (!F && !!G()); },        // όχι ξανασχεδίαση πάνω σε μισή φόρμα
+  keepScroll: true,
+  html() {
+    const g = G(); if (!F && !g && tab === 'game') F = blank();
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>🧙 Wizard</h1></div>
+      <div class="tabs" data-tabs>${[['game', 'Παρτίδα'], ['rules', 'Οδηγίες'], ['hist', 'Ιστορικό']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'rules' ? rulesHtml() : tab === 'hist' ? histHtml() : F ? formHtml() : gameHtml(g)}`;
+  },
+  mount(el, _p, ui) {
+    uiRef = ui; awake();
+    const top = () => { ui.render(); window.scrollTo(0, 0); };
+    const on = (sel, fn) => el.querySelectorAll(sel).forEach((b) => { b.onclick = () => fn(b); });
+    const saveDraft = (g, fn) => { const x = W.draft(g); hush(); fn(x); W.setDraft(x); ui.render(); };
+    on('[data-back]', () => ui.go('#/apps'));
+    on('[data-tab]', (b) => { tab = b.dataset.tab; top(); });
+    // φόρμα
+    el.querySelectorAll('[data-nm]').forEach((i) => { i.oninput = () => { F.names[i.dataset.nm] = i.value; const c = el.querySelector(`[data-dl="${i.dataset.nm}"]`); if (c) c.textContent = nm(Number(i.dataset.nm)); }; });
+    const rule = el.querySelector('[name=wrule]'); if (rule) rule.onchange = () => { F.rule = rule.checked; };
+    on('[data-n]', (b) => { F.n = Number(b.dataset.n); F.rounds = W.maxRounds(F.n); if (F.dealer >= F.n) F.dealer = 0; ui.render(); });
+    on('[data-dl]', (b) => { F.dealer = Number(b.dataset.dl); ui.render(); });
+    on('[data-pick]', (b) => { const x = W.players()[b.dataset.pick], a = F.names.slice(0, F.n).map((y) => y.trim()), i = a.indexOf(x), j = a.indexOf(''); if (i >= 0) F.names[i] = ''; else if (j >= 0) F.names[j] = x; ui.render(); });
+    on('[data-tidy]', () => { F.tidy = !F.tidy; ui.render(); });
+    on('[data-forget]', async (b) => { await W.setPlayers(W.players().filter((_, i) => i !== Number(b.dataset.forget))); ui.render(); });
+    on('[data-cancel]', () => { F = null; top(); });
+    on('[data-start]', async () => {
+      const f = F, typed = f.names.slice(0, f.n).map((x) => x.trim()), v = { names: typed.map((x, i) => x || `Παίκτης ${i + 1}`), rounds: f.rounds, dealer: f.dealer, rule: f.rule };
+      F = null; await W.setPlayers([...new Set([...typed.filter((x) => x && !auto.test(x)), ...W.players()])]);
+      if (f.id) await store.put(W.SP, f.id, v); else open(await W.create(v));
+      top();
+    });
+    // παρτίδα
+    const g = G(); if (tab === 'hist') {
+      on('[data-open]', (b) => { open(b.closest('[data-g]').dataset.g); F = null; tab = 'game'; top(); });
+      on('[data-del]', (b) => store.del(W.SP, b.closest('[data-g]').dataset.g)); return;
+    }
+    on('[data-st]', (b) => { const [k, i, d] = b.dataset.st.split('|'); if (k === 'r') { F.rounds += Number(d); ui.render(); } else saveDraft(g, (x) => { x[k][i] += Number(d); if (k === 'w') x.wt = true; }); });
+    on('[data-next]', () => saveDraft(g, (x) => { if (!x.wt) x.w = [...x.b]; x.ph = 'w'; }));
+    on('[data-prev]', () => saveDraft(g, (x) => { x.ph = 'b'; }));
+    on('[data-save]', async (b) => { b.disabled = true; const x = W.draft(g), old = g.done; await store.put(W.SP, g.id, { done: [...old, { b: x.b, w: x.w }] }); top();
+      ui.toast(`Ο γύρος ${x.r + 1} γράφτηκε`, 7000, { label: 'Αναίρεση', fn: async () => { W.setDraft(x); await store.put(W.SP, g.id, { done: old }); } }); });
+    on('[data-r]', (b) => editRound(Number(b.dataset.r)));
+    on('[data-set]', () => { F = { id: g.id, n: g.names.length, names: [...g.names, '', ''].slice(0, 4), rounds: g.rounds, min: g.done.length, dealer: g.dealer, rule: g.rule }; top(); });
+    on('[data-new]', () => { F = blank(); top(); });
+    on('[data-again]', async (b) => { b.disabled = true; open(await W.create({ names: g.names, rounds: g.rounds, dealer: W.dealer(g, g.done.length), rule: g.rule })); top(); });
+  },
+};
