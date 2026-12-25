@@ -226,22 +226,25 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    /** Android's contact picker (phone numbers). No permission to read the contacts: Android opens to us only the number that was tapped */
+    /** Android's contact picker (phone numbers). No permission to read the contacts: Android opens to us only the number that was tapped, with its name */
     void pickPhone() {
         try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PHONE); }
         catch (Exception e) { sendPhone(null); }
     }
 
     private void sendPhone(Uri u) {
-        String n = "";
+        String n = "", name = "";
         if (u != null) {
-            try (Cursor c = getContentResolver().query(u, new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null)) {
-                if (c != null && c.moveToFirst() && c.getString(0) != null) n = c.getString(0);
+            try (Cursor c = getContentResolver().query(u, new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    if (c.getString(0) != null) n = c.getString(0);
+                    if (c.getString(1) != null) name = c.getString(1);
+                }
             } catch (Exception ignored) { }
         }
         String at = web.getUrl();
         if (at == null || !at.startsWith(SITE)) return;          // only our own page gets it
-        web.evaluateJavascript("window.__contact&&window.__contact(" + org.json.JSONObject.quote(n) + ")", null);
+        web.evaluateJavascript("window.__contact&&window.__contact(" + org.json.JSONObject.quote(n) + "," + org.json.JSONObject.quote(name) + ")", null);
     }
 
     void keepAwake(boolean on) {

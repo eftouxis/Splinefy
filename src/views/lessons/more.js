@@ -2,7 +2,7 @@
 import { esc, eur, eur0, today, addDays, dShort, dFull, MONTHS, MSHORT, MONTHS_GEN, parseAmount, pad } from '../../util.js';
 import * as store from '../../store.js';
 import * as L from '../../lessons.js';
-import { canPick, pickPhone, getApk } from '../../native.js';
+import { canPick, pickPhone, getApk, isApp, appVersion } from '../../native.js';
 import { lst } from '../../main.js';
 import { sheet, slotSheet, lessonSheet, tr, fmtH, hoursTxt, DSHORT } from './ui.js';
 
@@ -13,16 +13,26 @@ const hrs = (v) => parseAmount(String(v || '').replace(/(\d+):(\d+)/, '$1+$2/60'
 // ---------------- student form ----------------
 /** a phone field with 👤 at its end (from the contacts), only where the device has a contact picker */
 const telBox = (inp) => (canPick() ? `<div class="telbox">${inp}<button type="button" data-contact aria-label="Από τις επαφές" title="Από τις επαφές">👤</button></div>` : inp);
+/** the parent's number brings the name of the contact along (a name already written stays, unless it is another number) */
 async function fromContacts(inp, ui) {
-  let ns; try { ns = await pickPhone(); } catch (_) { return; }
-  if (ns === 'apk') { ui.toast('Θέλει τη νέα έκδοση της εφαρμογής (22)', 9000, { label: 'Λήψη', fn: getApk }); return; }
-  const put = (n) => { inp.value = n; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  let r; try { r = await pickPhone(); } catch (_) { return; }
+  if (r === 'apk') { ui.toast('Θέλει τη νέα έκδοση της εφαρμογής (22)', 9000, { label: 'Λήψη', fn: getApk }); return; }
+  const { ns, name } = r; const who = inp.closest('.card').querySelector(`[name=${inp.name}n]`);
+  const put = (n) => {
+    if (who && name && (!who.value.trim() || inp.value.trim() !== n)) who.value = name;
+    inp.value = n; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    if (who && !who.value.trim() && isApp && appVersion() < 23) ui.toast('Για να έρχεται και το όνομα, θέλει την έκδοση 23 της εφαρμογής', 9000, { label: 'Λήψη', fn: getApk });
+  };
   if (ns.length < 2) { if (ns[0]) put(ns[0]); return; }
   sheet(`<div class="mid">Ποιο κινητό;</div>${ns.map((n, i) => `<button class="btn" data-n="${i}">${esc(n)}</button>`).join('')}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { close(); put(ns[b.dataset.n]); }; });
     el.querySelector('[data-no]').onclick = close;
   });
 }
+/** a parent: number, who it is (shown where I pick «Σε ποιον»), how I greet them */
+const parBox = (gen, k, st) => `<div class="grid2"><label class="f"><span>📱 Κινητό ${gen}</span>${telBox(`<input name="${k}" type="tel" inputmode="tel" value="${esc(st?.[k] || '')}">`)}</label>
+      <label class="f"><span>👤 Όνομα ${gen}</span><input name="${k}n" value="${esc(st?.[k + 'n'] || '')}"></label></div>
+      <label class="f"><span>💬 Στα μηνύματά του: «Καλημέρα …!»</span><input name="${k}v" value="${esc(st?.[k + 'v'] || '')}"></label>`;
 export const editView = {
   html([id]) {
     const st = id === 'new' ? null : L.student(id);
@@ -42,10 +52,9 @@ export const editView = {
       <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}"></label>
       <datalist id="refList">${[...new Set([...L.students().filter((x) => x.id !== st?.id).map((x) => x.full || x.name), ...L.students().map((x) => x.ref)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <div class="grid2"><label class="f"><span>📱 Κινητό μαθητή</span>${telBox(`<input name="ph" type="tel" inputmode="tel" value="${esc(st?.ph || '')}">`)}</label>
-      <label class="f"><span>📱 Κινητό γονιού</span>${telBox(`<input name="php" type="tel" inputmode="tel" value="${esc(st?.php || '')}">`)}</label></div>
-      <details class="more" ${st?.php2 || st?.voc ? 'open' : ''} style="margin:-4px 0 10px"><summary class="small">Δεύτερος γονιός · πώς τον λέω στα μηνύματα ▾</summary>
-        <div class="grid2"><label class="f"><span>📱 Κινητό 2ου γονιού</span>${telBox(`<input name="php2" type="tel" inputmode="tel" value="${esc(st?.php2 || '')}">`)}</label>
-        <label class="f"><span>Στα μηνύματα: «Καλημέρα …!»</span><input name="voc" value="${esc(st?.voc || '')}"></label></div></details>
+      <label class="f"><span>💬 «Καλημέρα …!»</span><input name="voc" value="${esc(st?.voc || '')}"></label></div>
+      ${parBox('γονιού', 'php', st)}
+      <details class="more" ${st?.php2 || st?.php2n || st?.php2v ? 'open' : ''} style="margin:-4px 0 10px"><summary class="small">Δεύτερος γονιός ▾</summary>${parBox('2ου γονιού', 'php2', st)}</details>
       <label class="f"><span>💶 Πώς πληρώνει</span><div class="seg" data-paym>${L.PAYMODES.map(([v, l]) => `<button type="button" data-val="${v}" class="${(st?.pay || 'none') === v ? 'on' : ''}">${l}</button>`).join('')}</div></label>
 
       <details class="more" ${st?.open ? 'open' : ''}><summary>Περισσότερα ▾</summary>
@@ -60,6 +69,7 @@ export const editView = {
     bindBack(root, ui);
     const st = id === 'new' ? null : L.student(id);
     const g = (n) => root.querySelector(`[name=${n}]`).value.trim();
+    const sp = (n) => g(n).replace(/\s+/g, ' ') || null;
     const rate = () => { const p = parseAmount(g('price')), d = hrs(g('dur')); root.querySelector('[data-rate]').textContent = p && d ? `Διάρκεια ${hoursTxt(d)} · ${eur(p)} το μάθημα = ${eur(p / d)} την ώρα` : ''; };
     root.querySelectorAll('[data-contact]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); fromContacts(b.parentNode.querySelector('input'), ui); }));
     let paym = st?.pay || 'none';
@@ -75,7 +85,7 @@ export const editView = {
     root.querySelector('[data-save]').addEventListener('click', async () => {
       const full = g('full').replace(/\s+/g, ' '); const name = full.split(' ')[0]; const price = parseAmount(g('price')); const dur = hrs(g('dur'));
       if (!full || !price || !dur) { ui.toast('Ονοματεπώνυμο, τιμή και διάρκεια'); return; }
-      const rec = { type: 'student', name, full, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
+      const rec = { type: 'student', name, full, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, phpn: sp('phpn'), phpv: sp('phpv'), php2n: sp('php2n'), php2v: sp('php2v'), voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
       if (!st) {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
         ui.toast('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;

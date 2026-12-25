@@ -585,8 +585,9 @@ const tm = (l) => { const m = String(l?.time || '').match(/(\d{1,2})[:.](\d{2})/
 /** ποια μαθήματα καλύπτει το χρέος (στο lessons.js) */
 export const debtLessons = (stu) => L.debtLessons(stu);
 export const MSG_KINDS = [['remind', '⏰ Υπενθύμιση μαθήματος'], ['change', '🔁 Αλλαγή μαθήματος'], ['debt', '💶 Πόσα χρωστάει'], ['cancel', '✖ Δεν θα γίνει μάθημα'], ['free', '✏️ Ελεύθερο']];
+/** to: 'kid' · 'par' · 'par2'. A parent is greeted by name only as I wrote it for the messages, never with the name of the contact */
 export function msgText(kind, st, to, opt = {}) {
-  const kid = to === 'kid'; const hi = `${hello()}${kid ? ` ${voc(st)}` : ''}!`;
+  const kid = to === 'kid'; const nm = kid ? voc(st) : to === 'par2' ? st.php2v : st.phpv; const hi = `${hello()}${nm ? ` ${nm}` : ''}!`;
   if (kind === 'remind') {
     const l = opt.lesson || L.nextLessonFrom(st.id, today());
     if (!l) return `${hi} `;
@@ -611,7 +612,7 @@ export function msgText(kind, st, to, opt = {}) {
   }
   return `${hi} `;
 }
-const phones = (st) => [['kid', 'Μαθητής', st.ph], ['par', 'Γονιός', st.php], ['par2', 'Γονιός 2', st.php2]].filter((x) => x[2]);
+const phones = (st) => [['kid', 'Μαθητής', st.ph], ['par', st.phpn || 'Γονιός', st.php], ['par2', st.php2n || 'Γονιός 2', st.php2]].filter((x) => x[2]);
 const smsHref = (ph, text) => `sms:${String(ph).replace(/[^\d+]/g, '')}?body=${encodeURIComponent(text)}`;
 /** φύλλο «💬 Μήνυμα»: τύπος → σε ποιον → κείμενο (αλλάζει) → Άνοιγμα στα μηνύματα */
 export function msgSheet(ui, stu, kind0 = 'remind', opt = {}) {
@@ -621,13 +622,13 @@ export function msgSheet(ui, stu, kind0 = 'remind', opt = {}) {
   let kind = kind0, to = opt.to || (kind0 === 'debt' ? (ph.find((p) => p[0] !== 'kid') || ph[0])[0] : (ph.find((p) => p[0] === 'kid') || ph[0])[0]);
   sheet(`<div class="mid">💬 Μήνυμα · ${esc(L.label(st))}</div>
     <div class="chips" data-mk style="margin:10px 0">${MSG_KINDS.map(([v, l]) => `<button type="button" class="chip ${v === kind ? 'on' : ''}" data-val="${v}">${l}</button>`).join('')}</div>
-    <label class="f"><span>Σε ποιον</span><div class="seg" data-mto>${ph.map(([v, l, n]) => `<button type="button" data-val="${v}" class="${v === to ? 'on' : ''}">${l}<div class="small" style="font-weight:400;opacity:.7">${esc(n)}</div></button>`).join('')}</div></label>
+    <label class="f"><span>Σε ποιον</span><div class="seg" data-mto>${ph.map(([v, l, n]) => `<button type="button" data-val="${v}" class="${v === to ? 'on' : ''}" style="min-width:0;overflow-wrap:anywhere">${esc(l)}<div class="small" style="font-weight:400;opacity:.7">${esc(n)}</div></button>`).join('')}</div></label>
     <label class="f"><span>Κείμενο</span><textarea name="txt" rows="4"></textarea></label>
     <a class="btn primary" data-send style="display:block;text-align:center">📨 Άνοιγμα στα μηνύματα</a>
     <button class="btn" data-copy>📋 Αντιγραφή κειμένου</button><button class="btn ghost" data-no>Κλείσιμο</button>`, (el, close) => {
     const ta = el.querySelector('[name=txt]'); const send = el.querySelector('[data-send]');
     const num = () => (ph.find((p) => p[0] === to) || ph[0])[2];
-    const fill = () => { ta.value = msgText(kind, st, to === 'kid' ? 'kid' : 'par', opt); link(); };
+    const fill = () => { ta.value = msgText(kind, st, to, opt); link(); };
     const link = () => { send.href = smsHref(num(), ta.value.trim()); };
     ta.addEventListener('input', link); fill();
     el.querySelectorAll('[data-mk] .chip').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.val;
@@ -644,8 +645,8 @@ export function tomorrowSheet(ui) {
   const d = addDays(today(), 1); const ls = L.lessons({ from: d, to: d }).filter((l) => phones(L.student(l.stu)).length);
   sheet(`<div class="mid">⏰ Υπενθυμίσεις για αύριο</div><div class="small muted" style="margin:4px 2px 10px">${DAYN[dobj(d).getDay()]} ${dShort(d).replace(/^\D+\s*/, '')} · ${ls.length} ${ls.length === 1 ? 'μάθημα' : 'μαθήματα'}</div>
     <div class="list">${ls.map((l, i) => { const st = L.student(l.stu); const ph = phones(st); const kid = ph.find((p) => p[0] === 'kid') || ph[0];
-      return `<div class="item"><div class="grow"><div class="t">${esc(L.label(st))}</div><div class="s">${tm(l) || ''} · ${kid[1]}</div></div>
-        <a class="btn sm primary" data-tm="${i}" style="width:auto" href="${smsHref(kid[2], msgText('remind', st, kid[0] === 'kid' ? 'kid' : 'par', { lesson: l }))}">📨 Στείλε</a></div>`; }).join('')}</div>
+      return `<div class="item"><div class="grow"><div class="t">${esc(L.label(st))}</div><div class="s">${tm(l) || ''} · ${esc(kid[1])}</div></div>
+        <a class="btn sm primary" data-tm="${i}" style="width:auto" href="${smsHref(kid[2], msgText('remind', st, kid[0], { lesson: l }))}">📨 Στείλε</a></div>`; }).join('')}</div>
     <button class="btn ghost" data-no style="margin-top:8px">Κλείσιμο</button>`, (el, close) => {
     el.querySelectorAll('[data-tm]').forEach((a) => a.addEventListener('click', () => { a.textContent = '✓ Στάλθηκε'; a.classList.remove('primary'); }));
     el.querySelector('[data-no]').onclick = close;
@@ -659,8 +660,8 @@ export function messagesCard() {
   const list = L.toMessage(); if (!list.length) return '';
   const row = (x, i) => { const p = defTo(x.st, x.kind); const [ic, lab] = MK[x.kind];
     const what = x.kind === 'debt' ? eur(x.a) : `${dShort(x.d)}${tm(x.l) ? ' · ' + tm(x.l) : ''}${x.kind === 'change' && x.l.otime && x.l.sched ? ` <span class="muted">(ήταν ${tm({ time: x.l.otime })})</span>` : ''}`;
-    return `<div class="item"><div class="dot">${ic}</div><div class="grow"><div class="t">${esc(L.label(x.st))} <span class="small muted">· ${lab}</span></div><div class="s">${what} · σε ${p[1].toLowerCase()}</div></div>
-      <a class="btn sm primary" data-mgo="${i}" style="width:auto" href="${smsHref(p[2], msgText(x.kind, x.st, p[0] === 'kid' ? 'kid' : 'par', { lesson: x.l }))}">📨</a>
+    return `<div class="item"><div class="dot">${ic}</div><div class="grow"><div class="t">${esc(L.label(x.st))} <span class="small muted">· ${lab}</span></div><div class="s">${what} · προς: ${esc(p[1])}</div></div>
+      <a class="btn sm primary" data-mgo="${i}" style="width:auto" href="${smsHref(p[2], msgText(x.kind, x.st, p[0], { lesson: x.l }))}">📨</a>
       <button class="btn sm ghost" data-medit="${i}" style="width:auto">✏️</button><button class="btn sm ghost" data-mx="${i}" style="width:auto" title="Δεν χρειάζεται">✕</button></div>`; };
   return `<div class="card" style="padding-bottom:6px"><div class="mid">💬 Μηνύματα <span class="small muted">(${list.length})</span></div>
     <div class="list">${list.slice(0, 8).map(row).join('')}</div>${list.length > 8 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 8}…</div>` : ''}</div>`;

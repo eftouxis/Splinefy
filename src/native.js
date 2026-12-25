@@ -56,14 +56,14 @@ export const getApk = () => { try { N?.openUrl('https://github.com/eftouxis/Spli
 
 /** 👤 a number from the phone's contacts: the app's own picker (apk 22+) or Chrome's on Android. Elsewhere (iPhone, computer) there is none */
 export const canPick = () => !!N || (typeof navigator.contacts?.select === 'function' && 'ContactsManager' in window);
-/** the numbers of the contact that was picked ([] = none), 'apk' = the installed app is too old for this */
+/** { ns: the numbers of the contact that was picked ([] = none), name: as it is in the contacts (apk 23+, '' before) }, 'apk' = the installed app is too old for this */
 export async function pickPhone() {
-  let raw;
+  let raw, name = '';
   if (N) {
     if (typeof N.pickPhone !== 'function') return 'apk';
-    raw = [await new Promise((res) => { window.__contact?.(''); window.__contact = (n) => { window.__contact = null; res(n); }; N.pickPhone(); })];
-  } else raw = (await navigator.contacts.select(['tel'], { multiple: false }))[0]?.tel || [];
-  return [...new Set(raw.map(cleanPhone).filter(Boolean))];
+    raw = [await new Promise((res) => { window.__contact?.(''); window.__contact = (n, nm) => { window.__contact = null; name = nm || ''; res(n); }; N.pickPhone(); })];
+  } else { const c = (await navigator.contacts.select(['name', 'tel'], { multiple: false }))[0]; raw = c?.tel || []; name = c?.name?.[0] || ''; }
+  return { ns: [...new Set(raw.map(cleanPhone).filter(Boolean))], name: name.replace(/\s+/g, ' ').trim() };
 }
 
 /** «Διαγραφή όλων από αυτή τη συσκευή»: και ό,τι κράτησε το κινητό (ειδοποιήσεις, widget, κλειδί του script) */

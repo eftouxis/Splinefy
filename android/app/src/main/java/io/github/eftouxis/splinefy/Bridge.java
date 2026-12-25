@@ -45,7 +45,7 @@ public class Bridge {
         a.runOnUiThread(() -> a.startActivity(Intent.createChooser(i, null)));
     }
 
-    /** 👤 the phone's own contact list: only the number that is tapped goes back to the page (window.__contact), "" if none */
+    /** 👤 the phone's own contact list: only the number that is tapped and its name go back to the page (window.__contact), "" if none */
     @JavascriptInterface public void pickPhone() { a.runOnUiThread(a::pickPhone); }
 
     @JavascriptInterface public void openUrl(String url) { a.runOnUiThread(() -> a.openExternal(Uri.parse(url))); }
