@@ -99,3 +99,12 @@ test('στατιστικά = σύνολα περιόδου, και μετά τα
   const both = () => { const t = L.totals(L.movements(), A, '2026-05-01', '2026-05-31'), m = S.month(A, '2026-05'); eq(m.exp, cents(t.exp)); return t.exp; };
   eq(both(), 50); goTo('2026-05-21T00:10:00'); eq(both(), 70);
 });
+
+test('ο Β παίρνει χρήματα από τον λογαριασμό του παιδιού: τα χρωστάει στον Α, που κρατάει τον κουμπαρά', async () => {
+  const s = await fresh(); await s.put('orestis', 'balstart', { type: 'pref', d: '2026-05-01', a: 1000 }); await s.put('danai', 'balstart', { type: 'pref', d: '2026-05-01', a: 500 });
+  await tx(s, { a: 40, kind: 'Μεταφορά', payer: K, for: B }); eq(kid(), 40); eq(ab(), 40); eq(R.expected().total, 1000, 'ο Α δεν πήρε τίποτα');
+  await s.setUser(B); eq(R.expected().total, 540, 'ο Β τα έχει στα χέρια του'); await s.setUser(A);
+  await tx(s, { a: 40, kind: 'Μεταφορά', payer: B, for: A }); eq(ab(), 0); eq(R.expected().total, 1040);
+  await tx(s, { a: 10, kind: 'Μεταφορά', payer: K, for: A }); eq(ab(), 0); eq(kid(), 50);
+  await tx(s, { a: 70, kind: 'Μεταφορά', payer: K, for: B, d: '2026-06-10' }); eq(ab(), 0, 'μελλοντική');
+});

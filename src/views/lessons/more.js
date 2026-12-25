@@ -7,7 +7,7 @@ import { sheet, slotSheet, lessonSheet, tr, fmtH, hoursTxt, DSHORT } from './ui.
 
 const back = (h = '#/lessons') => `<button class="btn sm ghost" data-back="${h}">‹</button>`;
 const bindBack = (root, ui) => root.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.back)));
-const hrs = (v) => parseAmount(String(v || '').replace(/(\d+):(\d+)/, '$1+$2/60'));
+const hrs = (v) => parseAmount(String(v || '').replace(/(\d+):(\d+)/, '$1+$2/60'), true);
 
 // ---------------- student form ----------------
 export const editView = {

@@ -184,7 +184,7 @@ function logSheet(k, x = null) {
     ${x && k === 'temp' ? '<button class="btn" data-adv>💡 Τι λένε οι οδηγίες γι\' αυτή τη θερμοκρασία</button>' : ''}
     ${x && ['sym', 'visit', 'note'].includes(k) && x.text ? `<button class="btn" data-mkguide>📋 Κάνε το οδηγία ${DR()}</button>` : ''}
     <button class="btn primary" data-ok>Αποθήκευση</button>${x ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-    const g = (n) => el.querySelector(`[name=${n}]`)?.value.trim() ?? ''; const nv = (n) => { const v = H.num(g(n)); return isNaN(v) ? null : v; };
+    const g = (n) => el.querySelector(`[name=${n}]`)?.value.trim() ?? ''; const nv = (n) => { const v = H.dec(g(n)); return isNaN(v) ? null : v; };
     const ti = el.querySelector('[name=title]');
     ti?.addEventListener('change', () => { if (!amt) return; const last = H.logs().find((l) => l.k === k && l.title === ti.value.trim() && l.val); if (last && !g('val')) { el.querySelector('[name=val]').value = dec(last.val); el.querySelector('[name=unit]').value = last.unit || ''; } });
     // φάρμακο: πάτα «Depon 7,5 ml» και γράφονται όλα· τα αντιπυρετικά των οδηγιών με τη δόση για το βάρος του
@@ -313,7 +313,7 @@ function feverNow(child = null, edit = null) {
     <label class="f"><span>Σημείωση (προαιρετικά)</span><input name="text" value="${esc(T0?.text || '')}"></label>
     <button class="btn primary" data-save>Αποθήκευση</button>${edit ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}`, (el, close) => {
     const inp = el.querySelector('[name=val]');
-    const T = () => { const v = H.num(inp.value); return isNaN(v) ? null : v; };
+    const T = () => { const v = H.dec(inp.value); return isNaN(v) ? null : v; };
     const kids = () => { const box = el.querySelector('[data-kids]'); if (!box) return; const ps = H.profiles(); box.innerHTML = ps.length > 1 ? ps.map((p) => `<button class="chip ${p.id === H.cur() ? 'on' : ''}" data-fc="${esc(p.id)}">${H.face(p)} ${esc(H.firstName(p))}</button>`).join('') : ''; box.querySelectorAll('[data-fc]').forEach((b) => (b.onclick = () => { H.setCur(b.dataset.fc); ui?.render(); kids(); meds(); draw(); })); };
     const meds = () => {
       const o = opts(); const box = el.querySelector('[data-meds]'); const other = pick && (pick.other || !o.some((x) => H.norm(x.t) === H.norm(pick.t)));
@@ -352,7 +352,7 @@ function feverNow(child = null, edit = null) {
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm('Διαγραφή της θερμοκρασίας και του φαρμάκου της;', 'Διαγραφή'))) return; for (const x of [T0, M0].filter(Boolean)) await store.del(x._sp || H.SP, x.id); close(); });
     el.querySelector('[data-save]').onclick = async () => {
       const tv = T(); if (tv == null && !pick) { ui.toast('Γράψε θερμοκρασία'); inp.focus(); return; }
-      if (pick) { const v = H.num(el.querySelector('[name=mv]').value); pick = { ...pick, t: pick.other ? el.querySelector('[name=mt]').value.trim() : pick.t, val: isNaN(v) ? null : v }; }
+      if (pick) { const v = H.dec(el.querySelector('[name=mv]').value); pick = { ...pick, t: pick.other ? el.querySelector('[name=mt]').value.trim() : pick.t, val: isNaN(v) ? null : v }; }
       if (pick && !pick.t) { ui.toast('Γράψε ποιο φάρμακο'); return; }
       const at = `${el.querySelector('[name=d]').value || today()}T${el.querySelector('[name=tm]').value || nowT().slice(11)}`; const note = el.querySelector('[name=text]').value.trim() || null;
       const r = edit ? (edit[0].child ? { child: edit[0].child } : {}) : C(); const sp = T0?._sp || M0?._sp || H.spOf();
@@ -689,7 +689,7 @@ function visitSheet(v = null) {
     <div class="grid3"><label class="f"><span>Βάρος kg</span><input name="w" inputmode="decimal" data-nocalc value="${dec(v?.w)}"></label><label class="f"><span>Ύψος cm</span><input name="h" inputmode="decimal" data-nocalc value="${dec(v?.h)}"></label><label class="f"><span>Π.Κ. cm</span><input name="hc" inputmode="decimal" data-nocalc value="${dec(v?.hc)}"></label></div>
     ${attachHtml()}
     <button class="btn primary" data-ok>Αποθήκευση</button>${v ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-    const g = (n) => el.querySelector(`[name=${n}]`).value.trim(); const nv = (n) => { const x = H.num(g(n)); return isNaN(x) ? null : x; };
+    const g = (n) => el.querySelector(`[name=${n}]`).value.trim(); const nv = (n) => { const x = H.dec(g(n)); return isNaN(x) ? null : x; };
     attachMount(el, docs, () => g('d'), () => g('title'));
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (await ui.confirm(`Διαγραφή «${esc(v.title)}»;`, 'Διαγραφή')) { await store.del(H.SP, v.id); close(); } });

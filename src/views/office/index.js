@@ -47,7 +47,7 @@ function pfeeSheet() {
     el.querySelectorAll('[data-delh]').forEach((b) => b.addEventListener('click', async () => { await store.put(O.OSP, 'office', { type: 'opref', pfh: H.filter((x) => x.from !== b.dataset.delh), pfee: null }); close(); }));
     el.querySelector('[data-ok]').onclick = async () => {
       const out = {}; const from = el.querySelector('[name=from]').value || today();
-      for (const k of O.FEE_PAYS) { const p = (parseAmount(el.querySelector(`[data-p="${k}"]`).value) || 0) / 100, f = parseAmount(el.querySelector(`[data-f="${k}"]`).value) || 0; if (p || f) out[k] = { p, f }; }
+      for (const k of O.FEE_PAYS) { const p = (parseAmount(el.querySelector(`[data-p="${k}"]`).value, true) || 0) / 100, f = parseAmount(el.querySelector(`[data-f="${k}"]`).value) || 0; if (p || f) out[k] = { p, f }; }
       await store.put(O.OSP, 'office', { type: 'opref', pfh: H.filter((x) => x.from !== from).concat([{ from, rates: out }]), pfee: null }); close();
     };
   });
@@ -280,8 +280,8 @@ function partnerSheet(ui, p) {
     });
     el.querySelector('[data-ok]').onclick = async () => {
       const name = el.querySelector('[name=name]').value.trim(); if (!name) return;
-      const raw = el.querySelector('[name=pct]').value.trim(); let pct = parseAmount(raw.replace('%', '')) || 0; if (raw.endsWith('%') || pct > 1) pct /= 100;
-      const dsc = (parseAmount(el.querySelector('[name=disc]').value.replace('%', '')) || 0) / 100;
+      const raw = el.querySelector('[name=pct]').value.trim(); let pct = parseAmount(raw.replace('%', ''), true) || 0; if (raw.endsWith('%') || pct > 1) pct /= 100;
+      const dsc = (parseAmount(el.querySelector('[name=disc]').value.replace('%', ''), true) || 0) / 100;
       await store.put(p?._sp || O.OSP, p?.id || null, { type: 'opart', name, pct, disc: dsc || null, active: el.querySelector('[name=active]').checked });
       close(); ui.toast('Αποθηκεύτηκε ✓');
     };

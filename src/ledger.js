@@ -1,7 +1,7 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
 import { PA, PB, KID } from './who.js';
 import { records, setting, state, typeVersion } from './store.js';
-import { today, addDays, addMonths, monthKey, norm, dayOf } from './util.js';
+import { today, addDays, addMonths, monthKey, norm, dayOf, nth } from './util.js';
 import { tsOf } from './hlc.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
@@ -24,6 +24,8 @@ export function fx(r, t = today()) {
   const R = both !== null && k !== 'Έσοδο' ? N - both : (p === PB ? N : 0);
   const S = share !== null && O === 'Κοινό' && k === 'Έξοδο' ? N - share : N * (p === KID ? 0 : O === 'Κοινό' ? 0.5 : O === PB ? 1 : 0);
   const T = p === KID ? N : (O === KID ? -N : 0);
+  // ο Β πήρε χρήματα από τον λογαριασμό του παιδιού: τον κουμπαρά τον κρατάει ο Α, άρα ο Β του τα χρωστάει
+  if (p === KID && O === PB && k === 'Μεταφορά') return { N, O, P: N, Q: 0, R: 0, S: N, T, U: 0, V: 0, W: 0, X: 0 };
   const U = k === 'Μεταφορά' || O === KID ? 0 : Q;
   const V = k === 'Μεταφορά' || O === KID ? 0 : S;
   const W = O === 'Κοινό' && k !== 'Μεταφορά' ? N : 0;          // shared expenses and shared income (e.g. rent)
@@ -56,6 +58,13 @@ export function recurringMovements(until = addDays(today(), 60), biz = false) {
   }
   return l.slice();
 }
+/** μοιρασιά επαναλαμβανόμενου, ως μέρος του ποσού (ακολουθεί κάθε νέο ποσό): shf = το μέρος του Α, bof = όσα πλήρωσε ο Α όταν πληρώνουν «Και οι 2» (αν λείπει: από μισά) */
+export const BOTH = 'Και οι 2';
+export const splitRec = (r) => ({ shf: r.kind === 'Έξοδο' && r.for === 'Κοινό' && r.share != null && r.a ? r.share / r.a : null, bof: r.kind === 'Έξοδο' && r.payer === BOTH && r.both != null && r.a ? r.both / r.a : null });
+function splitOf(def, payer, fo, a) {
+  if (def.kind !== 'Έξοδο') return {}; const c = (x) => Math.round(a * x * 100) / 100;
+  return { ...(def.shf != null && fo === 'Κοινό' ? { share: c(def.shf) } : {}), ...(payer === BOTH ? { both: c(def.bof ?? 0.5) } : {}) };
+}
 /** out: οι κινήσεις · src: για την καθεμία [αρχική μέρα, του γραφείου;] */
 function expand(until, biz) {
   const out = [], src = [], near = addDays(today(), 60);
@@ -67,14 +76,14 @@ function expand(until, biz) {
     const born = def._t?.type, bornD = born ? dayOf(tsOf(born)) : '';
     const man = isManual(def), mFrom = def.payFrom || REC_OK_FROM, t = today();
     for (let n = 0; n < 20000; n++) {
-      const d = unit === 'd' ? addDays(def.start, n * every) : addMonths(def.start, n * every);
+      const d = nth(def, n);
       if (d > until || (def.end && d > def.end) || (n >= 1000 && d > near)) break;      // ως 1000 φορές προς το μέλλον, αλλά πάντα μέχρι σήμερα
       const oid = `${def.id}@${d}`; const ov = overrides.get(oid) || {}; src.push([d, !!def.biz]);
       if (ov.skip) { out.push({ id: oid, type: 'tx', d, a: 0, desc: def.name, cat: def.cat, kind: def.kind, payer: def.payer, for: def.for, rec: def.id, skipped: true, _sp: def._sp }); continue; }
       // income taxed later at the tax return (e.g. rent): only the net counts; the tax waits in Οφειλές → Εφορία
       const gross = ov.a ?? def.a, tx = def.tax && def.kind === 'Έσοδο' ? def.tax : 0;
       const taxA = Math.round(gross * tx * 100) / 100;
-      out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round((gross - taxA) * 100) / 100 : gross, ...(tx ? { gross, taxA } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer,
+      out.push({ id: oid, type: 'tx', d: ov.d || d, a: tx ? Math.round((gross - taxA) * 100) / 100 : gross, ...(tx ? { gross, taxA } : {}), desc: def.name, cat: def.cat, kind: def.kind, payer: ov.payer || def.payer, ...splitOf(def, ov.payer || def.payer, ov.for ?? def.for, gross),
                  for: ov.for ?? def.for, rec: def.id, bill: def.bill, oth: ov.oth !== undefined && ov.oth !== null ? (ov.oth.length ? ov.oth : null) : def.oth, _sp: def._sp, ofc: def.ofc || null, ooff: def.ooff || null, asrc: def.asrc || null, salary: def.salary || null, biz: def.biz || null, ok: ov.ok || null, note: ov.note || null, pm: ov.pm === '-' ? null : ov.pm || efkaMonth(def.name, d, unit, every),
                  man: man || null,
                  // ✓: ταξινομείται σαν να γράφτηκε τη στιγμή του ✓ · πρώτη φορά (κίνηση με «↻ Επαναλαμβάνεται», βλ. adoptFirst): τη στιγμή που καταχωρίστηκε

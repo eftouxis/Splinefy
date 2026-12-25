@@ -36,7 +36,7 @@ export function rowsOth(root) {
 const parseShare = (v) => {
   if (!v) return null;
   if (v === '½' || v === '1/2' || v.toLowerCase() === 'μισό') return { f: 0.5 };
-  if (v.endsWith('%')) { const x = parseAmount(v.slice(0, -1)); return x ? { f: x / 100 } : null; }
+  if (v.endsWith('%')) { const x = parseAmount(v.slice(0, -1), true); return x ? { f: x / 100 } : null; }
   const x = parseAmount(v); return x ? { a: x } : null;
 };
 export function readOth(root) {

@@ -1,7 +1,7 @@
 // Recurring items like Monefy: change or delete «only this time» / «this and the next ones» / «all (also the past)».
 // One item can be stored as several parts (a part ends the day before the next one starts): «all» and «next ones» cover them.
 import * as store from './store.js';
-import { addDays, addMonths, norm } from './util.js';
+import { addDays, norm, nth, domOf } from './util.js';
 
 /** parts of one recurring item: same kind, one ends the day before the next one starts */
 export function chain(d) {
@@ -19,9 +19,10 @@ const later = (def, d) => chain(def).filter((p) => p.id !== def.id && p.start > 
 export async function fromHere(def, d, set) {
   for (const p of later(def, d)) { const { start: _s, ...s2 } = set; await store.put(p._sp, p.id, s2); }
   if (!def.start || d <= def.start) return store.put(def._sp, def.id, set);
+  const dom = def.unit !== 'd' && (!set.start || set.start === d) && domOf(def) > Number(d.slice(8)) ? domOf(def) : null;      // «κάθε 31»: από Φεβρουάριο και πέρα μένει 31
   const base = clean(def);                 // copy before the record changes (records are updated in place)
   await store.put(def._sp, def.id, { end: addDays(d, -1) });
-  return store.put(def._sp, null, { ...base, ...set, start: set.start || d });
+  return store.put(def._sp, null, { ...base, ...set, start: set.start || d, dom });
 }
 /** every time, also the past ones (start moves only on this part) */
 export async function all(def, set) {
@@ -41,7 +42,9 @@ export async function delFrom(def, d) {
 export async function delAll(def) { return store.batch(async () => { for (const p of chain(def)) await store.del(p._sp, p.id); }); }
 
 /** the time before the first one */
-const prevOf = (r) => (r.unit === 'd' ? addDays(r.start, -(r.every || 1)) : addMonths(r.start, -(r.every || 1)));
+const prevOf = (r) => nth(r, -1);
+/** ίδια μοιρασιά με το επαναλαμβανόμενο */
+const sameSplit = (t, r) => [[t.share, r.shf], [t.both, r.bof]].every(([v, f]) => (v == null ? f == null : f != null && Math.abs(v - (t.a || 0) * f) < 0.006));
 /** an item made with «from now on it is recurring» started at the next time and left the first time as a separate movement:
  *  that movement becomes the first time of the item (so «all» / «this and the next ones» cover it too). Only plain movements. */
 export async function adoptFirst() {
@@ -51,7 +54,7 @@ export async function adoptFirst() {
     const pd = prevOf(r); const name = norm(r.name).trim();
     if (chain(r).some((p) => p.id !== r.id && p.start <= pd && (!p.end || p.end >= pd))) continue;
     const tx = store.records('tx', [r._sp]).find((t) => !t.fx && !t.rec && t.kind === r.kind && t.d === pd && norm(t.desc || t.cat).trim() === name && t.cat === r.cat
-      && t.payer === r.payer && (t.for || '') === (r.for || '') && !t.stu && !t.car && !t.trip && !(t.oth && t.oth.length) && t.both == null && t.share == null && !t.via && !t.cred && !t.ofc);
+      && t.payer === r.payer && (t.for || '') === (r.for || '') && !t.stu && !t.car && !t.trip && !(t.oth && t.oth.length) && sameSplit(t, r) && !t.via && !t.cred && !t.ofc);
     if (!tx) continue;
     await store.put(r._sp, r.id, { start: pd });
     if (Math.abs((tx.a || 0) - (r.a || 0)) > 0.004 || tx.note) await store.put(r._sp, `${r.id}@${pd}`, { type: 'recx', a: tx.a, note: tx.note || null });

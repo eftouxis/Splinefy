@@ -18,6 +18,12 @@ export const addMonths = (s, n) => {
   const last = m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
   return `${y}-${pad(m)}-${pad(Math.min(d0, last))}`;
 };
+/** η n-οστή φορά ενός επαναλαμβανόμενου (0 = η πρώτη). dom: η κανονική του μέρα όταν ξεκινά σε μικρότερο μήνα (31 → 28/2 → 31/3)· ισχύει μόνο όσο η αρχή είναι τέλος μήνα πριν από αυτήν */
+export const domOf = (r) => { const d = Number(r.start.slice(8)); return r.dom > d && addDays(r.start, 1).slice(8) === '01' ? Number(r.dom) : d; };
+export function nth(r, n) {
+  const k = n * (r.every || 1); if (r.unit === 'd') return addDays(r.start, k);
+  const dom = domOf(r); return dom === Number(r.start.slice(8)) ? addMonths(r.start, k) : addMonths(`${addMonths(`${r.start.slice(0, 7)}-01`, k).slice(0, 7)}-${dom}`, 0);
+}
 export const monthKey = (s) => s.slice(0, 7);
 export const MONTHS = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
 export const MONTHS_GEN = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
@@ -50,10 +56,11 @@ function calc(s) {
   if (s.length > 200) return NaN;
   const v = sum(); return i === s.length ? v : NaN;
 }
-export function parseAmount(v) {
+/** «1,5» = «1.5» · «1.500» = «1.500,00» = 1500 (τελεία με τρία ψηφία μετά: χιλιάδες). dec: για λίτρα, κιλά, ώρες και ποσοστά, όπου το «35.125» είναι δεκαδικό */
+export function parseAmount(v, dec = false) {
   if (v == null) return null;
   let s = String(v).trim().replace(/\s/g, '').replace(/€/g, '').replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[+\-*/]+$/, '')
-    .replace(/\d{1,3}(?:\.\d{3})+(?=,)/g, (m) => m.replace(/\./g, ''));      // «1.234,56»: οι τελείες χωρίζουν χιλιάδες
+    .replace(dec ? /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?=,)/g : /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g, (m) => m.replace(/\./g, ''));
   if (!s) return null;
   if (/^[\d.,+\-*/()]+$/.test(s)) { const r = calc(s.replace(/,/g, '.')); if (isFinite(r)) return round2(r); }
   return null;

@@ -103,9 +103,11 @@ export const norm = (s) => nrm(String(s ?? ''));
 export function num(v) {
   v = String(v ?? '').trim(); if (!v) return NaN;
   if (v.includes(',')) return parseFloat(v.replace(/\./g, '').replace(',', '.'));
-  if (/^\d{1,3}(\.\d{3})+$/.test(v)) return parseFloat(v.replace(/\./g, ''));
+  if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(v)) return parseFloat(v.replace(/\./g, ''));
   return parseFloat(v);
 }
+/** ό,τι γράφεις με το χέρι σε θερμοκρασία, ml, βάρος, ύψος: η τελεία είναι πάντα δεκαδικά («8.350» κιλά = 8,35) */
+export const dec = (v) => parseFloat(String(v ?? '').trim().replace(',', '.'));
 export function parseRef(ref) {
   ref = String(ref || '').trim(); if (!ref || ref === '!') return {};
   if (ref.startsWith('<')) return { hi: num(ref.slice(1)) };

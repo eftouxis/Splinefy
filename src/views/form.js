@@ -1,6 +1,6 @@
 import { PA, PB, KID, AB, oN, ON, ston, tou } from '../who.js';
 import { esc, eur, today, parseAmount, norm, MONTHS, MONTHS_GEN, addMonths, dFull, latin, monthLabel } from '../util.js';
-import { categories, memory, billType, recurringMovements, efkaMonth, installments } from '../ledger.js';
+import { categories, memory, billType, recurringMovements, efkaMonth, installments, splitRec } from '../ledger.js';
 import { addDays } from '../util.js';
 import * as store from '../store.js';
 import * as LS from '../lessons.js';
@@ -313,7 +313,7 @@ export default {
       ${k === 'Μεταφορά' ? `
         <label class="f"><span>Έδωσε</span>${seg('payer', [...people, KID].map((p) => [p, p]), f.payer)}</label>
         <label class="f"><span>Πήρε</span>${seg('for', [...people, KID].map((p) => [p, p]), f.for)}</label>
-        <div class="note small">${KID} = ο λογαριασμός του (κατάθεση ή ανάληψη).<br>Με άλλους (μαμά, αδερφή, φίλοι): <a href="#/debts">Οφειλές</a> → το άτομο → «Μου έδωσε» / «Της έδωσα».</div>`
+        <div class="note small">${KID} = ο λογαριασμός του (κατάθεση ή ανάληψη). Ό,τι παίρνει ${oN(PB)} από εκεί, το χρωστάει ${ston(PA)}, που κρατάει τον κουμπαρά.<br>Με άλλους (μαμά, αδερφή, φίλοι): <a href="#/debts">Οφειλές</a> → το άτομο → «Μου έδωσε» / «Της έδωσα».</div>`
       : lesPay ? (f.stu ? `<label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp" value="${esc(f.nimp || '')}"></label>
         <label class="f"><span>📝 Σημείωση</span><input name="nnote" value="${esc(f.nnote || '')}"></label>` : '')
       : `${k === 'Έσοδο' && (!f.id || f.payer === me) ? '' : `<label class="f"><span>${k === 'Έσοδο' ? 'Πήρε' : 'Πλήρωσε'}</span>${seg('payer', (k === 'Έξοδο' ? [...people, 'Και οι 2'] : people).map((p) => [p, p]), f.payer)}</label>`}
@@ -556,7 +556,7 @@ export default {
       }
       if (f.kind !== 'Μεταφορά' && !f.cat) { ui.toast('Διάλεξε κατηγορία'); return; }
       if (f.kind === 'Έξοδο' && vehCat(f) && K.cars().length && !K.isFuelText(f.desc) && !f.car) { ui.toast('Διάλεξε όχημα'); return; }
-      { const kmv = f.car ? parseAmount(String(f.km ?? '').replace(/\./g, '')) : null; const pr = kmv ? K.kmProblem(f.car, f.d, kmv, f.id) : ''; if (pr) { ui.toast(pr, 5000); return; } }
+      { const kmv = f.car ? parseAmount(f.km) : null; const pr = kmv ? K.kmProblem(f.car, f.d, kmv, f.id) : ''; if (pr) { ui.toast(pr, 5000); return; } }
       if (f.payer === 'Και οι 2') {
         const al = parseAmount(f.both), ch = parseAmount(f.bothX);
         if (al == null && ch == null) { ui.toast('Γράψε πόσα έδωσε ο καθένας'); return; }
@@ -578,7 +578,7 @@ export default {
         stu: f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' ? f.stu || null : null, md: null, ...(f.id && f.inst && typeof f.inst === 'object' ? { inst: f.inst } : {}),
         extra: f.kind === 'Έσοδο' && f.cat === 'Μισθός' && (f.extra === true || f.extra === 'on') ? true : null,
         car: f.kind === 'Έξοδο' && f.car && (K.isFuelText(f.desc) || vehCat(f)) ? f.car : null,
-        km: f.car && (K.isFuelText(f.desc) || vehCat(f)) ? parseAmount(String(f.km ?? '').replace(/\./g, '')) : null, q: f.car && K.isFuelText(f.desc) ? parseAmount(f.q) : null,
+        km: f.car && (K.isFuelText(f.desc) || vehCat(f)) ? parseAmount(f.km) : null, q: f.car && K.isFuelText(f.desc) ? parseAmount(f.q, true) : null,
         ft: f.car && f.cat !== 'Αυτοκίνητο' && K.isFuelText(f.desc) ? ftOf(f) : null,
         oth: f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null,
         ofc: f.kind === 'Έξοδο' && f.for === PB && (f.ofc === true || f.ofc === 'on') ? 1 : null };
@@ -616,7 +616,7 @@ export default {
         if (nInst >= 2) { /* οι δόσεις δεν γίνονται και επαναλαμβανόμενο */ } else if (f.rep && (f.rep === true || f.rep === 'on')) {        // from now on it is a recurring item (starts at the next time)
           const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 }; const [u, e] = [fr.unit, fr.every];
           const next = u === 'd' ? addDays(f.d, e) : addMonths(f.d, e);
-          await store.put(tsp, null, { type: 'rec', name: rec.desc || rec.cat, a: rec.a, cat: rec.cat, kind: rec.kind, payer: rec.payer, for: rec.for, unit: u, every: e, start: next, oth: rec.oth || null, both: null });
+          await store.put(tsp, null, { type: 'rec', name: rec.desc || rec.cat, a: rec.a, cat: rec.cat, kind: rec.kind, payer: rec.payer, for: rec.for, unit: u, every: e, start: next, dom: u === 'm' && Number(f.d.slice(8)) > Number(next.slice(8)) ? Number(f.d.slice(8)) : null, oth: rec.oth || null, both: null, ...splitRec(rec) });
           await RO.adoptFirst();        // this movement is its first time
           ui.toast('Καταχωρίστηκε ✓ και μπήκε στα επαναλαμβανόμενα');
         } else if (nInst < 2) ui.toast('Καταχωρίστηκε ✓');

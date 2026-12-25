@@ -104,7 +104,7 @@ export default {
     root.querySelectorAll('[data-shop]').forEach((c) => c.addEventListener('change', () => { const s = shopGet(); s[c.dataset.shop] = c.checked ? 1 : 0; try { localStorage.setItem(shopKey, JSON.stringify(s)); } catch { /* */ } ui.render(); }));
     root.querySelector('[data-shopclr]')?.addEventListener('click', () => { try { localStorage.removeItem(shopKey); } catch { /* */ } ui.render(); });
     root.querySelector('[data-wsave]')?.addEventListener('click', async () => {
-      const w = parseAmount(root.querySelector('[name=fw]').value), fat = parseAmount(root.querySelector('[name=ffat]').value || '');
+      const w = parseAmount(root.querySelector('[name=fw]').value, true), fat = parseAmount(root.querySelector('[name=ffat]').value || '', true);
       const d = root.querySelector('[name=fwd]').value || today();
       if (!(w > 20 && w < 300)) { ui.toast('Γράψε βάρος σε κιλά'); return; }
       await F.addWeight(d, w, fat > 0 && fat < 70 ? fat : null); ui.toast('Καταχωρίστηκε ✓');

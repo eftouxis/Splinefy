@@ -1,6 +1,6 @@
 // «🧾 Για πληρωμή»: recurring items marked «Πληρώνω εγώ» whose day came. They count only after ✓,
 // on the day of the ✓ (or the day written with the pencil). Used on the home page and in the office.
-import { esc, eur, today, dShort, addDays, addMonths, parseAmount } from '../util.js';
+import { esc, eur, today, dShort, nth, parseAmount } from '../util.js';
 import * as store from '../store.js';
 import * as RO from '../recops.js';
 import { sheet } from './lessons/ui.js';
@@ -46,7 +46,7 @@ export function bindDue(root, ui, getList) {
         await put(r, { a, ok: 1, ...(d !== od ? { d } : {}) });
         if (btn.dataset.ok === 'fwd') {           // τα επόμενα με το νέο ποσό (οι προηγούμενες φορές μένουν όπως ήταν)
           const def = store.records('rec').find((x) => x.id === r.rec);
-          if (def) { const nx = def.unit === 'd' ? addDays(od, def.every || 1) : addMonths(od, def.every || 1); await RO.fromHere(def, nx, { a, start: nx }); }
+          if (def) { let n = 0; while (nth(def, n) <= od && n < 20000) n++; const nx = nth(def, n); await RO.fromHere(def, nx, { a, start: nx }); }
         }
         close(); ui.toast(btn.dataset.ok === 'fwd' ? 'Πληρώθηκε · νέο ποσό και για τα επόμενα ✓' : 'Πληρώθηκε ✓');
       }; });

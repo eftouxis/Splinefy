@@ -138,7 +138,7 @@ export function lessonSheet(stu, d, ui) {
     const val = () => { el.querySelector("[data-valtxt]").textContent = h ? `Αξία: ${eur(L.valueOf(st, d, h))}` : 'Δεν χρεώνεται'; };
     val();
     bindSeg(el, (n, v) => { h = Number(v); el.querySelector('[name=hx]').value = ''; val(); });
-    el.querySelector('[name=hx]').addEventListener('input', (e) => { const x = parseAmount(e.target.value.replace(/(\d+):(\d+)/, '$1+$2/60')); if (x != null) { h = x; el.querySelectorAll('[data-seg] button').forEach((b) => b.classList.remove('on')); val(); } });
+    el.querySelector('[name=hx]').addEventListener('input', (e) => { const x = parseAmount(e.target.value.replace(/(\d+):(\d+)/, '$1+$2/60'), true); if (x != null) { h = x; el.querySelectorAll('[data-seg] button').forEach((b) => b.classList.remove('on')); val(); } });
     el.querySelector('[data-no]').onclick = close;
     el.querySelectorAll('[data-ndone]').forEach((b) => b.addEventListener('click', async () => { await store.put(L.LSP, b.dataset.ndone, { done: 1 }); b.closest('.row').firstElementChild.textContent = '✓ ' + b.closest('.row').firstElementChild.textContent.replace(/^📌 /, ''); b.remove(); }));
     const saveNotes = async () => {
@@ -208,7 +208,7 @@ export function addLessonSheet(ui, stu0 = null, d0 = today()) {
     bindChips(el, 'stu', (id) => { stu = id; el.querySelector('[name=h]').value = fmtH(L.student(id).dur || 1); });
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
-      d = el.querySelector('[name=d]').value; const h = parseAmount(el.querySelector('[name=h]').value.replace(/(\d+):(\d+)/, '$1+$2/60'));
+      d = el.querySelector('[name=d]').value; const h = parseAmount(el.querySelector('[name=h]').value.replace(/(\d+):(\d+)/, '$1+$2/60'), true);
       if (!d || !h) { ui.toast('Ημερομηνία και ώρες'); return; }
       const t0 = el.querySelector('[name=t0]').value; if (!t0) { ui.toast('Βάλε και ώρα έναρξης'); return; }
       const ex = L.lessons({ stu, from: d, to: d, all: true })[0];
@@ -325,7 +325,7 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
     el.querySelector('[data-no]').onclick = close;
     const q = (n) => el.querySelector(`[name=${n}]`);
     const sub = esc(L.label(st)); const prog = { one: '', fwd: `Από το επόμενο (${next ? dShort(next) : ''}) και πέρα` };
-    const hOf = () => parseAmount(q('h').value.replace(/(\d+):(\d+)/, '$1+$2/60'));
+    const hOf = () => parseAmount(q('h').value.replace(/(\d+):(\d+)/, '$1+$2/60'), true);
     const vals = () => ({ wd, h: hOf(), time: q('time').value ? spanOf(q('time').value, hOf()) : null });
     const tend = () => { const x = q('time').value && spanOf(q('time').value, hOf()); el.querySelector('[data-tend]').textContent = x ? `Μάθημα ${x}` : ''; };
     q('time').addEventListener('input', tend); q('h').addEventListener('input', tend); tend();

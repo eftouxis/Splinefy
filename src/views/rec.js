@@ -1,6 +1,6 @@
 // #/rec — recurring items (πάγια): list, add, change from a date, stop
 import { PA, PB, KID, AB, oN, tou } from '../who.js';
-import { esc, eur, today, addDays, addMonths, dFull, dShort, parseAmount } from '../util.js';
+import { esc, eur, today, addDays, addMonths, dFull, dShort, parseAmount, nth, domOf } from '../util.js';
 import * as store from '../store.js';
 import { categories, recurringMovements, billType, isManual } from '../ledger.js';
 import { norm } from '../util.js';
@@ -19,7 +19,7 @@ const personalSpace = () => store.state.spaces.find((s) => s.owner === store.sta
 /** the last time it happened on or before a day */
 function lastDate(r, upto = today()) {
   if (!r.start) return null; let last = null;
-  for (let n = 0; n < 2000; n++) { const d = r.unit === 'd' ? addDays(r.start, n * (r.every || 1)) : addMonths(r.start, n * (r.every || 1)); if (d > upto || (r.end && d > r.end)) break; last = d; }
+  for (let n = 0; n < 2000; n++) { const d = nth(r, n); if (d > upto || (r.end && d > r.end)) break; last = d; }
   return last;
 }
 const stepFrom = (d, fr) => (fr.unit === 'd' ? addDays(d, fr.every) : addMonths(d, fr.every));
@@ -29,7 +29,7 @@ function nextDate(r, from = today()) {
   const gap = r.unit === 'd' ? Math.floor((Date.parse(from) - Date.parse(r.start)) / 864e5) : (Number(from.slice(0, 4)) - Number(r.start.slice(0, 4))) * 12 + Number(from.slice(5, 7)) - Number(r.start.slice(5, 7));
   const n0 = Math.max(0, Math.floor(gap / ev) - 1) || 0;
   for (let n = n0; n < n0 + 2000; n++) {
-    const d = r.unit === 'd' ? addDays(r.start, n * (r.every || 1)) : addMonths(r.start, n * (r.every || 1));
+    const d = nth(r, n);
     if (r.end && d > r.end) return null;
     if (d >= from) return d;
   }
@@ -55,9 +55,11 @@ function domStart(nx, dom, every) {
 }
 /** «Τελειώνει μετά από N φορές»: μετράνε από την πρώτη φορά (και των παλιότερων κομματιών του ίδιου επαναλαμβανόμενου) */
 const firstOf = (cur, f) => (cur ? chain(cur).reduce((m, p) => (p.start && p.start < m ? p.start : m), cur.start || f.start) : f.start) || today();
+/** η κανονική μέρα του μήνα (31 και όταν η επόμενη φορά πέφτει 28/2) */
+const dayOfRec = (cur) => (cur?.start ? domOf(cur) : 0);
 function endOf(cur, f, n) {
   const fr = FQ.toRec({ fq: f.fq, cn: f.cn ?? f.fqn, cu: f.cu ?? f.fqu }) || { unit: 'm', every: 1 }; const { unit, every } = fr; const s = firstOf(cur, f);
-  return unit === 'd' ? addDays(s, (n - 1) * (every || 1)) : addMonths(s, (n - 1) * (every || 1));
+  return nth({ start: s, unit, every, dom: dayOfRec(cur) || null }, n - 1);
 }
 
 const listView = {
@@ -71,10 +73,10 @@ const listView = {
       const nx = nextDate(r);
       return `<div class="item" data-go="#/rec/${esc(r._sp)}/${esc(r.id)}"><div class="dot">${ICON[r.cat] || '📄'}</div>
         <div class="grow"><div class="t">${r.kind === 'Έξοδο' ? (isManual(r) ? '🧾 ' : '🔁 ') : ''}${esc(r.name)}${r.biz ? ' <span class="space-tag">🏢 Γραφείο</span>' : ''}</div>
-        <div class="s">${r.start && r.start > t && nx ? 'ξεκινά ' + dFull(r.start) + ' · ' : ''}${freqLabel(r)} · ${r.start ? (nx ? 'επόμενο ' + dShort(nx) : 'τελείωσε') : '<span class="neg">⚠ χωρίς ημερομηνία έναρξης</span>'}${r.for === 'Κοινό' ? ` · ${AB}` : ''}${r.oth ? ' · μοιράζεται' : ''}${r.end && r.end >= t ? ' · έως ' + dFull(r.end) : ''}</div></div>
+        <div class="s">${r.start && r.start > t && nx ? 'ξεκινά ' + dFull(r.start) + ' · ' : ''}${freqLabel(r)} · ${r.start ? (nx ? 'επόμενο ' + dShort(nx) : 'τελείωσε') : '<span class="neg">⚠ χωρίς ημερομηνία έναρξης</span>'}${r.for === 'Κοινό' ? ` · ${r.shf != null ? `${PA} ${Math.round(r.shf * 100)}%, ${PB} ${100 - Math.round(r.shf * 100)}%` : AB}` : ''}${r.oth ? ' · μοιράζεται' : ''}${r.end && r.end >= t ? ' · έως ' + dFull(r.end) : ''}</div></div>
         <div class="amt ${r.kind === 'Έσοδο' ? 'pos' : ''}">${eur(r.a)}</div></div>`;
     };
-    const sum = (l) => l.filter((r) => !r.start || r.start <= addMonths(t, 1)).reduce((s, r) => s + monthly(r) * (r.for === 'Κοινό' ? 0.5 : 1), 0);
+    const sum = (l) => l.filter((r) => !r.start || r.start <= addMonths(t, 1)).reduce((s, r) => s + monthly(r) * (r.for !== 'Κοινό' ? 1 : r.shf == null ? 0.5 : store.state.user === PB ? 1 - r.shf : r.shf), 0);
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><span class="grow"></span><a class="btn sm primary" href="#/rec/new">+ Νέο</a></div>
     <div class="card small muted">🔁 Αυτόματα: μπαίνουν μόνα τους την ημέρα τους. 🧾 Πληρώνω εγώ: περιμένουν ✓ στην αρχική και μπαίνουν την ημέρα που πλήρωσες.
       <div style="margin-top:6px">Περίπου <b>${eur(sum(act))}</b> τον μήνα (το δικό σου μερίδιο).</div></div>
@@ -105,7 +107,7 @@ const formView = {
     const cur = id ? store.state.data[sp]?.recs.get(id) : null;
     const key = id ? `${sp}/${id}` : 'new';
     if (!f || f.key !== key) {
-      f = cur ? { ...cur, withOth: cur.oth && cur.oth.length ? 1 : 0, key, sp, a: String(cur.a ?? '').replace('.', ','), ...FQ.fromRec(cur.unit, cur.every), from: t }
+      f = cur ? { ...cur, withOth: cur.oth && cur.oth.length ? 1 : 0, key, sp, a: String(cur.a ?? '').replace('.', ','), share: cur.shf != null && cur.a ? String(Math.round(cur.a * (me === PB ? 1 - cur.shf : cur.shf) * 100) / 100).replace('.', ',') : '', ...FQ.fromRec(cur.unit, cur.every), from: t }
         : { key, kind: 'Έξοδο', name: '', a: '', cat: 'Πάγια έξοδα', payer: me, for: 'Κοινό', fq: 'm1', start: t, end: '' };
       f.endMode = cur?.end ? (cur.endN ? 'n' : 'd') : 'never'; f.endN = cur?.endN ? String(cur.endN) : '';
     }
@@ -120,15 +122,15 @@ const formView = {
       <label class="f"><span>Κατηγορία</span><select name="cat">${categories(f.kind).map((c) => `<option ${c === f.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
       ${(() => { const mon = cur && (FQ.toRec({ fq: f.fq, cn: f.cn ?? f.fqn, cu: f.cu ?? f.fqu }) || {}).unit === 'm'; const nx = cur ? nextDate(cur) : null;
         if (!mon || !nx) return `<label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>`;
-        const dom = Number(f.dom || nx.slice(8));
+        const dom = Number(f.dom || dayOfRec(cur));
         return `<div class="grid2"><label class="f"><span>Κάθε πότε</span>${FQ.freqHtml('fq', f)}</label>
           <label class="f"><span>Ημέρα του μήνα</span><select name="dom">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === dom ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
-          ${dom !== Number(nx.slice(8)) ? `<div class="small muted" style="margin:-6px 2px 10px">Από την επόμενη φορά: <b>${dFull(domStart(nx, dom, cur.every || 1))}</b> και μετά κάθε ${dom} του μήνα (οι προηγούμενες μένουν ίδιες).</div>` : ''}`; })()}
+          ${dom !== dayOfRec(cur) ? `<div class="small muted" style="margin:-6px 2px 10px">Από την επόμενη φορά: <b>${dFull(domStart(nx, dom, cur.every || 1))}</b> και μετά κάθε ${dom} του μήνα (οι προηγούμενες μένουν ίδιες).</div>` : ''}`; })()}
       <label class="f"><span>Τελειώνει</span>${seg('endMode', [['never', 'Ποτέ'], ['n', 'Μετά από … φορές'], ['d', 'Σε ημερομηνία']], f.endMode || 'never', 'fit')}</label>
       ${f.endMode === 'n' ? `<div class="row" style="gap:8px;margin:-4px 0 10px"><input name="endN" inputmode="numeric" value="${esc(f.endN || '')}" style="width:90px"><span class="small muted grow">${(() => { const n = parseInt(f.endN, 10); const e = n > 0 ? endOf(cur, f, n) : null; return e ? `φορές συνολικά (από ${dFull(firstOf(cur, f))}) · τελευταία <b>${dFull(e)}</b>${e < t ? ' — έχει ήδη τελειώσει' : ''}` : 'φορές συνολικά, μαζί με όσες έγιναν'; })()}</span></div>`
         : f.endMode === 'd' ? `<label class="f" style="margin-top:-4px"><span>Τελευταία φορά έως</span><input type="date" name="end" value="${esc(f.end || '')}"></label>` : ''}
-      <label class="f"><span>${f.kind === 'Έσοδο' ? 'Τα παίρνει' : 'Πληρώνει'}</span>${seg('payer', [[PA, PA], [PB, PB]], f.payer)}</label>
-      ${f.kind === 'Έξοδο' ? forHtml(f, seg)
+      <label class="f"><span>${f.kind === 'Έσοδο' ? 'Τα παίρνει' : 'Πληρώνει'}</span>${seg('payer', [[PA, PA], [PB, PB], ...(cur?.payer === 'Και οι 2' ? [['Και οι 2', 'Και οι 2']] : [])], f.payer)}</label>
+      ${f.kind === 'Έξοδο' ? forHtml(f, seg) + (f.for === 'Κοινό' ? `<label class="f"><span>Όχι μισό-μισό: πόσα είναι ${tou(store.state.user)}</span><input name="share" inputmode="decimal" value="${esc(f.share ?? '')}"></label>` : '')
         : `<label class="f"><span>Για ποιον</span>${seg('for', [['', f.payer || PA], ['Κοινό', AB], [KID, KID]], f.for || '', 'fit')}</label>`}
       ${f.kind === 'Έξοδο' ? `<label class="f"><span>Πληρωμή</span>${seg('pay', [['auto', '🔁 Αυτόματα'], ['manual', '🧾 Πληρώνω εγώ']], f.pay || (f.biz ? 'manual' : 'auto'), 'fit')}</label>
         <div class="small muted" style="margin:-6px 2px 10px">${(f.pay || (f.biz ? 'manual' : 'auto')) === 'manual' ? 'Περιμένει ✓ στην αρχική και μετράει την ημέρα που πλήρωσες.' : 'Χρεώνεται μόνο του και μετράει την ημέρα του.'}</div>` : ''}
@@ -176,7 +178,11 @@ const formView = {
       { const n = parseInt(f.endN, 10);
         if (f.endMode === 'n') { if (!(n > 0)) { ui.toast('Γράψε πόσες φορές'); return; } rec.end = endOf(cur, { ...f, fq: f.fq, cn: f.fqn, cu: f.fqu, start: rec.start }, n); rec.endN = n; }
         else { rec.endN = null; if (f.endMode !== 'd') rec.end = null; } }
-      { const tv = parseAmount(String(f.taxS ?? (f.tax ? f.tax * 100 : '')).replace('%', '')); rec.tax = f.kind === 'Έσοδο' && tv ? tv / 100 : null; }
+      { const sv = f.kind === 'Έξοδο' && f.for === 'Κοινό' ? parseAmount(f.share) : null;       // γράφεται ως μέρος του ποσού, για να ακολουθεί κάθε αλλαγή του
+        if (sv != null && (sv < 0 || sv > a)) { ui.toast('Το μέρος δεν μπορεί να είναι μεγαλύτερο από το ποσό'); return; }
+        const same = sv != null && cur?.shf != null && Math.abs(sv - Math.round(cur.a * (store.state.user === PB ? 1 - cur.shf : cur.shf) * 100) / 100) < 0.005;
+        rec.shf = same ? cur.shf : sv == null || !a ? null : (store.state.user === PB ? a - sv : sv) / a; rec.bof = f.payer === 'Και οι 2' ? cur?.bof ?? null : null; }
+      { const tv = parseAmount(String(f.taxS ?? (f.tax ? f.tax * 100 : '')).replace('%', ''), true); rec.tax = f.kind === 'Έσοδο' && tv ? tv / 100 : null; }
       if (rec.tax && !store.records('person').some((p) => p.tax)) await store.put('shared', null, { type: 'person', name: 'Εφορία (φόρος ενοικίων)', tax: 1, note: 'ο φόρος που μαζεύεται για την εκκαθάριση' });
       { const pv = f.kind === 'Έξοδο' ? f.pay || (cur?.biz ? 'manual' : 'auto') : null; rec.pay = pv;
         // switched to «Πληρώνω εγώ» now: the earlier times stay as they were (already counted)
@@ -185,27 +191,28 @@ const formView = {
       const personal = personalSpace();
       const target = personal && f.payer === store.state.user && (rec.for === store.state.user || (f.kind === 'Έσοδο' && !rec.for)) ? personal.id : 'shared';
       if (!cur) { await store.put(target, null, rec); f = null; ui.toast('Προστέθηκε ✓'); ui.go('#/rec'); return; }
-      const money = ['a', 'payer', 'for', 'unit', 'every', 'kind', 'ofc', 'ooff', 'tax'].some((k) => String(cur[k] ?? '') !== String(rec[k] ?? '')) || JSON.stringify(cur.oth || null) !== JSON.stringify(rec.oth || null);
+      const money = ['a', 'payer', 'for', 'shf', 'unit', 'every', 'kind', 'ofc', 'ooff', 'tax'].some((k) => String(cur[k] ?? '') !== String(rec[k] ?? '')) || JSON.stringify(cur.oth || null) !== JSON.stringify(rec.oth || null);
       const freqCh = unit !== (cur.unit || 'm') || Number(every) !== Number(cur.every || 1);
       const nx = nextDate(cur, today());
       // άλλαξε η ημέρα του μήνα: από την επόμενη φορά και μετά, οι προηγούμενες μένουν (όλες οι άλλες αλλαγές μαζί)
-      if (nx && unit === 'm' && f.dom && Number(f.dom) !== Number(nx.slice(8))) {
+      if (nx && unit === 'm' && f.dom && Number(f.dom) !== dayOfRec(cur)) {
+        rec.dom = Number(f.dom);
         const ns = domStart(nx, Number(f.dom), every);
         if (rec.endN && rec.end) { const [y, m] = rec.end.split('-').map(Number); rec.end = `${rec.end.slice(0, 7)}-${String(Math.min(Number(f.dom), new Date(y, m, 0).getDate())).padStart(2, '0')}`; }   // η Ν-οστή φορά στη νέα ημέρα
         if (cur.start < nx) { await store.put(sp, cur.id, { end: addDays(nx, -1) }); await store.put(target, null, { ...rec, start: ns, end: rec.end && rec.end >= ns ? rec.end : null }); }
         else if (target !== sp) await store.move(sp, target, { ...cur, ...rec, start: ns }); else await store.put(sp, cur.id, { ...rec, start: ns });
         if (cur.cat !== rec.cat || cur.name !== rec.name || (cur.pay || null) !== rec.pay) for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { cat: rec.cat, name: rec.name, pay: rec.pay, payFrom: rec.payFrom });
-        f = null; ui.toast(`Από ${dShort(ns)} κάθε ${ns.slice(8).replace(/^0/, '')} του μήνα ✓`); ui.go('#/rec'); return;
+        f = null; ui.toast(`Από ${dShort(ns)} κάθε ${rec.dom} του μήνα ✓`); ui.go('#/rec'); return;
       }
       // the same question as everywhere: «this time» = the next time
       const ans = !money ? 'all' : !nx ? 'all' : await askScope('Αποθήκευση αλλαγής', esc(cur.name), { one: '', fwd: `Από την επόμενη (${dShort(nx)}) και πέρα` });
       if (!ans) return;
       if (ans === 'fwd' && cur.start < nx) {          // the earlier times stay: the old part ends the day before, the new one starts at the next time
         await store.put(sp, cur.id, { end: addDays(nx, -1) });
-        await store.put(target, null, { ...rec, start: nx, end: rec.end && rec.end >= nx ? rec.end : null });
+        await store.put(target, null, { ...rec, start: nx, dom: unit === 'm' && dayOfRec(cur) > Number(nx.slice(8)) ? dayOfRec(cur) : null, end: rec.end && rec.end >= nx ? rec.end : null });
       } else {                                            // all (also the past), or nothing happened yet
         if (target !== sp) await store.move(sp, target, { ...cur, ...rec }); else await store.put(sp, cur.id, rec);
-        if (ans === 'all') for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { a: rec.a, payer: rec.payer, for: rec.for, oth: rec.oth, ofc: rec.ofc, ooff: rec.ooff, tax: rec.tax, unit, every });
+        if (ans === 'all') for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { a: rec.a, payer: rec.payer, for: rec.for, oth: rec.oth, ofc: rec.ofc, ooff: rec.ooff, tax: rec.tax, shf: rec.shf, bof: rec.bof, unit, every });
       }
       // name / category are labels: give them to the earlier and later parts of the same item too (parts made by «from a date» changes)
       if (cur.cat !== rec.cat || cur.name !== rec.name || (cur.pay || null) !== rec.pay) {

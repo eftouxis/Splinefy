@@ -124,7 +124,7 @@ export function odoSheet(ui, id) {
     el.querySelector('[name=km]').focus();
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
-      const d = el.querySelector('[name=d]').value || today(); const k = parseAmount(el.querySelector('[name=km]').value.replace(/\./g, '')); if (!k) return;
+      const d = el.querySelector('[name=d]').value || today(); const k = parseAmount(el.querySelector('[name=km]').value); if (!k) return;
       const pr = K.kmProblem(id, d, k); if (pr) { ui.toast(pr, 5000); return; }
       await store.put('shared', null, { type: 'odo', car: id, d, km: k }); close();
       const next = K.reminders(id).filter((r) => r.kmLeft != null && !r.period).sort((a, b) => a.kmLeft - b.kmLeft)[0];
@@ -137,7 +137,7 @@ const remFull = (id) => K.reminders().find((x) => x.id === id);
 /** ✓ — περίοδος ισχύος: νέα περίοδος από τη λήξη της τρέχουσας (όχι από την πληρωμή) · αλλιώς: πότε έγινε και στα πόσα km */
 export function remDone(ui, id) {
   const r = remFull(id); if (!r) return;
-  const num = (x) => (x ? parseAmount(String(x).replace(/\./g, '')) : null);
+  const num = (x) => (x ? parseAmount(x) : null);
   if (r.period) {
     const p = K.nextPeriod(r);
     sheet(`<div class="mid">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')}</div><div class="small muted" style="margin-bottom:10px">Νέα περίοδος ισχύος</div>
@@ -213,7 +213,7 @@ function remSheet(ui, r) {
     el.querySelector('[data-del]')?.addEventListener('click', async () => { await store.del('shared', r.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       if (!g('what')) { ui.toast('Γράψε τι'); return; }
-      const num = (x) => (x ? parseAmount(x.replace(/\./g, '')) : null);
+      const num = (x) => (x ? parseAmount(x) : null);
       const P = kind === 'period';
       await store.put('shared', r?.id || null, { type: 'crem', kind, car: g('car'), what: g('what'), last: g('last') || null, lastKm: P ? null : num(g('lastKm')), months: num(g('months')), km: P ? null : num(g('km')), until: (P ? g('until2') : g('until')) || null });
       close(); ui.toast('Αποθηκεύτηκε ✓');

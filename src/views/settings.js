@@ -6,7 +6,7 @@ import { CONFIG, VERSION, VDATE } from '../config.js';
 import * as EX from '../export.js';
 import { startBal, mySpace } from './list.js';
 import { askGone } from './common.js';
-import { eur, dFull } from '../util.js';
+import { eur, dFull, parseAmount } from '../util.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
 import * as RM from '../remind.js';
@@ -57,8 +57,8 @@ function sbalSheet(ui) {
     <button class="btn ghost" data-no style="width:100%;margin-top:8px">Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
-      const d = el.querySelector('[data-d]').value; const a = Number(el.querySelector('[data-a]').value.replace(/\./g, '').replace(',', '.'));
-      if (!d || !Number.isFinite(a)) { ui.toast('Βάλε ημερομηνία και ποσό'); return; }
+      const d = el.querySelector('[data-d]').value; const a = parseAmount(el.querySelector('[data-a]').value);
+      if (!d || a == null) { ui.toast('Βάλε ημερομηνία και ποσό'); return; }
       await store.put(mySpace(), 'balstart', { type: 'pref', d, a }); close(); ui.render(); ui.toast('Αποθηκεύτηκε ✓');
     };
     el.querySelector('[data-clr]')?.addEventListener('click', async () => { await store.del(mySpace(), 'balstart', { quiet: true }); close(); ui.render(); });
