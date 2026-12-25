@@ -91,7 +91,6 @@ export default {
         }).join('');
         return rows ? `<div style="margin-top:10px">${rows}</div>` : '';
       })()}
-      <div class="small muted" style="margin-top:6px">Πάτα μια μέρα για να αλλάξεις ώρες, να το διαγράψεις (αν δεν έγινε) ή να προσθέσεις μάθημα.</div>
     </div>
     <div class="row" style="margin:16px 2px 6px"><h2 class="grow" style="margin:0">Σημειώσεις</h2><button class="btn sm" data-newnote>+ Σημείωση</button></div>
     <div class="list">${L.notes(id).slice(0, 30).map((n) => `<div class="item" data-note="${esc(n.id)}"><div class="dot">${n.imp ? (n.done ? '✓' : '📌') : '📝'}</div><div class="grow"><div class="t" style="${n.done ? 'opacity:.6' : ''}">${esc(n.text)}</div><div class="s">${dFull(n.d)}${n.imp && !n.done ? ' · θα σου το θυμίσει' : ''}</div></div></div>`).join('') || '<div class="item muted">Καμία ακόμα — γράφεις και από κάθε μάθημα</div>'}</div>
