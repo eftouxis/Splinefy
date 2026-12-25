@@ -26,6 +26,7 @@ let viewSel = null, monthOff = 0, allCats = false;
 const LS_KEY = 'homePer';
 let per = (() => { try { return localStorage.getItem(LS_KEY) || 'm'; } catch (_) { return 'm'; } })();
 let rFrom = null, rTo = null;
+const RECENT = 5;
 const PERS = [['d', 'Μέρα'], ['w', 'Εβδομάδα'], ['m', 'Μήνας'], ['y', 'Έτος'], ['r', 'Διάστημα']];
 const dd = (s) => `${s.slice(8)}/${s.slice(5, 7)}`;
 /** the chosen period: {from, to, label, cur(=includes today)} */
@@ -40,6 +41,13 @@ function period(t) {
 }
 /** Έσοδα / Έξοδα / Διαφορά της περιόδου → Κινήσεις με το ίδιο διάστημα (και μόνο έσοδα ή μόνο έξοδα) */
 const hl = (from, to, kind) => lst({ q: '', from, to, ...(kind ? { kind } : {}), view: viewSel === 'Κοινά' ? 'home' : 'mine' });
+/** μία κατηγορία: ποσό, διαφορά από πέρσι, μπάρα. Περισσότερα έξοδα = κόκκινο, περισσότερα έσοδα = πράσινο */
+function catRow(kind, c, v, pv, max) {
+  const dlt = v - pv, up = dlt > 0, sg = up ? '+' : '−';
+  return `<div style="margin:8px 0;cursor:pointer" data-hcat="${kind}|${esc(c)}"><div class="row"><span>${ICON[c] || '•'}</span><span class="grow">${esc(c)}</span><b>${eur(v)}</b>
+    <span class="small ${up === (kind === 'Έσοδο') ? 'pos' : 'neg'}" style="width:92px;text-align:right;line-height:1.2">${!pv ? '<span class="muted">νέο</span>' : Math.abs(dlt) < 0.005 ? '<span class="muted">ίδιο</span>' : `${up ? '▲' : '▼'} ${sg}${eur(Math.abs(dlt))}<br><span style="opacity:.8">${sg}${Math.round(Math.abs(dlt) / pv * 100)}%</span>`}</span></div>
+    <div class="bar" style="margin-top:4px"><i style="width:${Math.round((v / max) * 100)}%"></i></div></div>`;
+}
 const yb = (s) => `${Number(s.slice(0, 4)) - 1}${s.slice(4)}`;
 
 export default {
@@ -66,7 +74,8 @@ export default {
     const up = list.filter((r) => !r.skipped && r.d > t && r.d <= addDays(t, 14)).sort((a, b) => (a.d < b.d ? -1 : 1));
     // everything I take part in: I paid, it was for me, shared, «Και οι 2», παιδί (Α keeps his money) — also recurring ones that came today
     const mine = (r) => r.payer === me || r.for === me || r.for === 'Κοινό' || r.payer === 'Και οι 2' || (me === PA && (r.for === KID || r.payer === KID)) || (r.kind === 'Έσοδο' && !r.for && r.payer === me);
-    const recent = list.filter((r) => !r.skipped && r.d <= t && mine(r)).sort(newest).slice(0, 8);
+    // μέσα στην κάρτα της περιόδου: τώρα = οι πιο πρόσφατες, παλιότερη περίοδος = οι τελευταίες της· «Κοινά» = μόνο κοινές
+    const recent = list.filter((r) => !r.skipped && r.d <= t && (P.cur || (r.d >= from && r.d <= to)) && (viewSel === 'Κοινά' ? r.kind !== 'Μεταφορά' && fx(r).O === 'Κοινό' : mine(r))).sort(newest).slice(0, RECENT);
     const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === PA));
     const lessonSum = lessons.reduce((s, r) => s + (r.a || 0), 0);
     return `
@@ -75,7 +84,7 @@ export default {
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
     ${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
-    <div class="card">
+    <div class="card" data-range="${from}|${to}">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
         : `<div class="row"><button class="btn sm ghost" data-m="-1">◀</button><div class="grow center mid">${P.label}${P.cur && per !== 'd' ? ' <span class="small muted">ως σήμερα</span>' : ''}</div>
@@ -86,22 +95,15 @@ export default {
         <div ${hl(from, to, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div></div>
         <div ${hl(from, to)}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div></div>
       </div>
-      <div class="small muted center" style="margin-top:6px">${nDays > 1 ? `${nDays} μέρες · έξοδα ${eur(cur.exp / nDays)} τη μέρα<br>` : ''}Ίδια περίοδος πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}${cats.length ? '<br>▲▼ = σε σχέση με πέρσι' : ''}</div>
-      <div class="center" style="margin-top:8px"><button class="btn sm" data-plist="${from}|${to}">Κινήσεις περιόδου ›</button></div>
-      ${cats.length ? `<h2 style="margin-top:14px">Πού πήγαν</h2>` + cats.map(([c, v]) => {
-        const pv = ly.byCat.get(c) || 0; const dlt = v - pv;
-        return `<div style="margin:8px 0;cursor:pointer" data-hcat="Έξοδο|${esc(c)}"><div class="row"><span>${ICON[c] || '•'}</span><span class="grow">${esc(c)}</span><b>${eur(v)}</b>
-          <span class="small ${dlt > 0 ? 'neg' : 'pos'}" style="width:92px;text-align:right;line-height:1.2">${pv ? `${dlt > 0 ? '▲ +' : '▼ −'}${eur(Math.abs(dlt))}<br><span style="opacity:.8">${dlt > 0 ? '+' : '−'}${Math.round(Math.abs(dlt) / pv * 100)}%</span>` : '<span class="muted">νέο</span>'}</span></div>
-          <div class="bar" style="margin-top:4px"><i style="width:${Math.round((v / maxc) * 100)}%"></i></div></div>`;
-      }).join('') + (catsAll.length > 5 ? `<div class="center"><button class="btn sm ghost" data-allcats>${allCats ? 'Λιγότερες ▴' : `Όλες οι κατηγορίες (${catsAll.length}) ▾`}</button></div>` : '') : ''}
-      ${incs.length ? `<h2 style="margin-top:14px">Από πού ήρθαν</h2>` + incs.map(([c, v]) => `<div class="row" style="margin:6px 0;cursor:pointer" data-hcat="Έσοδο|${esc(c)}"><span>${ICON[c] || '•'}</span><span class="grow">${esc(c)}</span><b class="pos">${eur(v)}</b><span class="muted">›</span></div>`).join('') : ''}
+      <div class="small muted center" style="margin-top:6px">${nDays > 1 ? `${nDays} μέρες · έξοδα ${eur(cur.exp / nDays)} τη μέρα<br>` : ''}Ίδια περίοδος πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}${cats.length || incs.length ? '<br>▲▼ = σε σχέση με πέρσι' : ''}</div>
+      <div class="row" style="margin:16px 0 2px"><h2 class="grow" style="margin:0 2px">Τελευταίες κινήσεις</h2><a class="h-lnk" href="#/list">όλες ›</a></div>
+      <div style="margin:0 -14px">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία</div>'}</div>
+      ${cats.length ? `<h2 style="margin-top:14px">Πού πήγαν</h2>` + cats.map(([c, v]) => catRow('Έξοδο', c, v, ly.byCat.get(c) || 0, maxc)).join('') + (catsAll.length > 5 ? `<div class="center"><button class="btn sm ghost" data-allcats>${allCats ? 'Λιγότερες ▴' : `Όλες οι κατηγορίες (${catsAll.length}) ▾`}</button></div>` : '') : ''}
+      ${incs.length ? `<h2 style="margin-top:14px">Από πού ήρθαν</h2>` + incs.map(([c, v]) => catRow('Έσοδο', c, v, ly.byInc.get(c) || 0, incs[0][1])).join('') : ''}
     </div>
-    ${LS.hasLessons() ? lessonsCard(lessonSum) : ''}
-    <h2>Τελευταίες κινήσεις</h2>
-    <div class="list">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία ακόμα</div>'}</div>
-    <div class="center" style="margin-top:10px"><a class="btn sm" href="#/list">Όλες οι κινήσεις ›</a></div>
     <h2>Έρχονται τις επόμενες 14 μέρες</h2>
-    <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>`;
+    <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>
+    ${LS.hasLessons() ? `<div style="margin-top:14px">${lessonsCard(lessonSum)}</div>` : ''}`;
   },
   mount(root, p, ui) {
     H.linkMedLogs();                                   // «💊 Φάρμακο» για αγωγή που τρέχει → ✓ στη δόση της
@@ -111,10 +113,9 @@ export default {
     root.querySelectorAll('[name=rf],[name=rt]').forEach((el) => el.addEventListener('change', () => { if (!el.value) return; if (el.name === 'rf') rFrom = el.value; else rTo = el.value; ui.render(); }));
     const lview = () => (viewSel === 'Κοινά' ? 'home' : viewSel === KID ? 'phil' : 'mine');
     root.querySelectorAll('[data-hcat]').forEach((el) => el.addEventListener('click', () => {
-      const [kind, cat] = el.dataset.hcat.split('|'); const [a, b] = root.querySelector('[data-plist]').dataset.plist.split('|');
+      const [kind, cat] = el.dataset.hcat.split('|'); const [a, b] = root.querySelector('[data-range]').dataset.range.split('|');
       window.__listSet?.({ from: a, to: b, q: '', cat, kind, view: lview() }); ui.go('#/list');
     }));
-    root.querySelector('[data-plist]')?.addEventListener('click', (e) => { const [a, b] = e.target.dataset.plist.split('|'); window.__listSet?.({ from: a, to: b, q: '', view: lview() }); ui.go('#/list'); });
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
     root.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { viewSel = b.dataset.v; ui.render(); }));
     root.querySelector('[data-seeno]')?.addEventListener('click', async () => { await setSeen(SEEN_O, String(Date.now())); await setSeen(`${SEEN_O}_x`, ''); ui.render(); });
