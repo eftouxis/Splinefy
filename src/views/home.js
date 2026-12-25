@@ -22,7 +22,7 @@ import * as H from '../health.js';
 import { weatherTop, bindWeather } from './weather.js';
 import { homeCard as calExpCard, bindPay as bindCalExp } from './calexp.js';
 
-let viewSel = null, monthOff = 0, allCats = false;
+let viewSel = null, monthOff = 0, allCats = {};
 const LS_KEY = 'homePer';
 let per = (() => { try { return localStorage.getItem(LS_KEY) || 'm'; } catch (_) { return 'm'; } })();
 let rFrom = null, rTo = null;
@@ -41,12 +41,25 @@ function period(t) {
 }
 /** Έσοδα / Έξοδα / Διαφορά της περιόδου → Κινήσεις με το ίδιο διάστημα (και μόνο έσοδα ή μόνο έξοδα) */
 const hl = (from, to, kind) => lst({ q: '', from, to, ...(kind ? { kind } : {}), view: viewSel === 'Κοινά' ? 'home' : 'mine' });
-/** μία κατηγορία: ποσό, διαφορά από πέρσι, μπάρα. Περισσότερα έξοδα = κόκκινο, περισσότερα έσοδα = πράσινο */
-function catRow(kind, c, v, pv, max) {
-  const dlt = v - pv, up = dlt > 0, sg = up ? '+' : '−';
-  return `<div style="margin:8px 0;cursor:pointer" data-hcat="${kind}|${esc(c)}"><div class="row"><span>${ICON[c] || '•'}</span><span class="grow">${esc(c)}</span><b>${eur(v)}</b>
-    <span class="small ${up === (kind === 'Έσοδο') ? 'pos' : 'neg'}" style="width:92px;text-align:right;line-height:1.2">${!pv ? '<span class="muted">νέο</span>' : Math.abs(dlt) < 0.005 ? '<span class="muted">ίδιο</span>' : `${up ? '▲' : '▼'} ${sg}${eur(Math.abs(dlt))}<br><span style="opacity:.8">${sg}${Math.round(Math.abs(dlt) / pv * 100)}%</span>`}</span></div>
-    <div class="bar" style="margin-top:4px"><i style="width:${Math.round((v / max) * 100)}%"></i></div></div>`;
+/**
+ * «Πού πήγαν» / «Από πού ήρθαν»: μία λωρίδα για όλο το ποσό και από κάτω οι κατηγορίες με ποσοστό και διαφορά από πέρσι.
+ * Χρώμα παίρνουν οι 5 μεγαλύτερες, οι άλλες είναι γκρι και μαζεμένες στα «Υπόλοιπα» (πάτημα = ανοίγουν).
+ * Περισσότερα έξοδα από πέρσι = κόκκινο, περισσότερα έσοδα = πράσινο.
+ */
+function splitHtml(kind, all, prev, open) {
+  const TOP = 5, sum = all.reduce((a, [, v]) => a + v, 0), fold = all.length > TOP + 1;
+  const col = (i) => `var(--${i < TOP ? `c${i + 1}` : 'c0'})`;
+  const rest = all.slice(TOP), restSum = rest.reduce((a, [, v]) => a + v, 0);
+  const row = (attr, ic, name, v, pv, i) => {
+    const dlt = v - pv, up = dlt > 0, sg = up ? '+' : '−';
+    return `<div class="row sp-row" ${attr}><span class="sp-ic" style="background:${col(i)}">${ic}</span><span class="grow">${name}</span><span class="sp-a"><span class="small muted">${Math.round((v / sum) * 100)}%</span><b>${eur(v)}</b></span>
+      <span class="small sp-d ${up === (kind === 'Έσοδο') ? 'pos' : 'neg'}">${!pv ? '<span class="muted">νέο</span>' : Math.abs(dlt) < 0.005 ? '<span class="muted">ίδιο</span>' : `${up ? '▲' : '▼'} ${sg}${eur(Math.abs(dlt))}<br><span style="opacity:.8">${sg}${Math.round(Math.abs(dlt) / pv * 100)}%</span>`}</span></div>`;
+  };
+  const parts = [...all.slice(0, TOP).map(([, v]) => v), ...(restSum ? [restSum] : [])];
+  return `<div class="sp-bar">${parts.map((v, i) => `<i style="flex:${(v / sum).toFixed(4)} 0 0;background:${col(i)}"></i>`).join('')}</div>`
+    + (fold && !open ? all.slice(0, TOP) : all).map(([c, v], i) => row(`data-hcat="${kind}|${esc(c)}"`, ICON[c] || '•', esc(c), v, prev.get(c) || 0, i)).join('')
+    + (!fold ? '' : open ? `<div class="center"><button class="btn sm ghost" data-allcats="${kind}">Λιγότερες ▴</button></div>`
+      : row(`data-allcats="${kind}"`, '⋯', `Υπόλοιπα (${rest.length}) ▾`, restSum, rest.reduce((a, [c]) => a + (prev.get(c) || 0), 0), TOP));
 }
 const yb = (s) => `${Number(s.slice(0, 4)) - 1}${s.slice(4)}`;
 
@@ -65,10 +78,8 @@ export default {
     const cur = totals(list, viewSel, from, to);
     const lyFrom = yb(from), lyTo = yb(to);
     const ly = totals(list, viewSel, lyFrom, lyTo);
-    const catsAll = [...cur.byCat.entries()].filter(([c, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-    const cats = allCats ? catsAll : catsAll.slice(0, 5);
+    const cats = [...cur.byCat.entries()].filter(([c, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const incs = [...cur.byInc.entries()].filter(([c, v]) => v > 0.004).sort((a, b) => b[1] - a[1]);
-    const maxc = cats.length ? cats[0][1] : 1;
     const views = [me, 'Κοινά'];
     // upcoming (14 days): recurring + one-off entries with a future date
     const up = list.filter((r) => !r.skipped && r.d > t && r.d <= addDays(t, 14)).sort((a, b) => (a.d < b.d ? -1 : 1));
@@ -101,8 +112,8 @@ export default {
     </div>
     ${LS.hasLessons() ? lessonsCard(lessonSum) : ''}
     ${cats.length || incs.length ? `<div class="card">
-      ${cats.length ? `<h2 style="margin-top:2px">Πού πήγαν</h2>` + cats.map(([c, v]) => catRow('Έξοδο', c, v, ly.byCat.get(c) || 0, maxc)).join('') + (catsAll.length > 5 ? `<div class="center"><button class="btn sm ghost" data-allcats>${allCats ? 'Λιγότερες ▴' : `Όλες οι κατηγορίες (${catsAll.length}) ▾`}</button></div>` : '') : ''}
-      ${incs.length ? `<h2 style="margin-top:${cats.length ? 14 : 2}px">Από πού ήρθαν</h2>` + incs.map(([c, v]) => catRow('Έσοδο', c, v, ly.byInc.get(c) || 0, incs[0][1])).join('') : ''}
+      ${cats.length ? `<h2 style="margin-top:2px">Πού πήγαν</h2>${splitHtml('Έξοδο', cats, ly.byCat, allCats['Έξοδο'])}` : ''}
+      ${incs.length ? `<h2 style="margin-top:${cats.length ? 14 : 2}px">Από πού ήρθαν</h2>${splitHtml('Έσοδο', incs, ly.byInc, allCats['Έσοδο'])}` : ''}
     </div>` : ''}
     <h2>Έρχονται τις επόμενες 14 μέρες</h2>
     <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>`;
@@ -111,7 +122,7 @@ export default {
     H.linkMedLogs();                                   // «💊 Φάρμακο» για αγωγή που τρέχει → ✓ στη δόση της
     bindConfirm(root, ui); bindWeather(root, ui);
     root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; monthOff = 0; try { localStorage.setItem(LS_KEY, per); } catch (_) { /* private mode */ } ui.render(); }));
-    root.querySelector('[data-allcats]')?.addEventListener('click', () => { allCats = !allCats; ui.render(); });
+    root.querySelectorAll('[data-allcats]').forEach((el) => el.addEventListener('click', () => { const k = el.dataset.allcats; allCats[k] = !allCats[k]; ui.render(); }));
     root.querySelectorAll('[name=rf],[name=rt]').forEach((el) => el.addEventListener('change', () => { if (!el.value) return; if (el.name === 'rf') rFrom = el.value; else rTo = el.value; ui.render(); }));
     const lview = () => (viewSel === 'Κοινά' ? 'home' : viewSel === KID ? 'phil' : 'mine');
     root.querySelectorAll('[data-hcat]').forEach((el) => el.addEventListener('click', () => {
