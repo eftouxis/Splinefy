@@ -155,7 +155,7 @@ export async function init() {
   S.user = (await idb.kvGet('user')) || null;
   S.spaces = (await idb.kvGet('spaces')) || DEFAULT_SPACES;
   for (const d of DEFAULT_SPACES) if (!S.spaces.some((x) => x.id === d.id)) S.spaces = [...S.spaces, d];   // new spaces in later versions
-  S.data = {};
+  S.data = {}; epoch++;
   for (const sp of S.spaces) {
     S.data[sp.id] = emptySpace();
     const b = await idb.baseGet(sp.id);

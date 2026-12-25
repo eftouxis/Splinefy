@@ -2,7 +2,7 @@
 // weekly schedule → lessons (not on «αργία» days) · per-day overrides (extra / cancelled / other hours)
 // value = hours × price per hour · balance = opening + lessons up to today − payments.
 import { PA, spaceId } from './who.js';
-import { records, state } from './store.js';
+import { records, state, typeVersion } from './store.js';
 import { today, addDays, parseISO, iso, pad, eur } from './util.js';
 
 export const LSP = spaceId(PA);              // private space of Α
@@ -64,9 +64,17 @@ const endMin = (l) => {
 const RANK = { 'αργία': 3, 'γιορτή': 2, 'ειδική': 1 };
 
 // ---- cached computation (rebuilt when the data changes) ----
-let cache = { v: -1 };
+let cache = { v: -1 }, pays0 = '', at = -1, day = '';
 function build() {
-  const v0 = `${state.version}|${today()}`; if (cache.v === v0) return cache;
+  if (at === state.version && day === today()) return cache;
+  // το πρόγραμμα και τα μαθήματα ξαναβγαίνουν μόνο όταν αλλάξουν τα ίδια· μια νέα κίνηση αλλάζει μόνο τις πληρωμές
+  const v0 = `${typeVersion('student', 'sched', 'lx', 'hol', 'holoff')}|${today()}`, p0 = typeVersion('tx', 'lpay');
+  if (cache.v !== v0) { cache = plan(v0); pays0 = ''; }
+  if (pays0 !== p0) { pays0 = p0; const { byId } = cache; cache.pays = records('tx', [LSP]).filter((r) => r.stu && byId.has(r.stu)).concat(records('lpay', [LSP]).filter((r) => byId.has(r.stu))); cache.payBy = group(cache.pays); }
+  at = state.version; day = today(); return cache;
+}
+const group = (l) => { const m = new Map(); for (const x of l) (m.get(x.stu) || m.set(x.stu, []).get(x.stu)).push(x); return m; };
+function plan(v0) {
   const all = records('student', [LSP]).sort((a, b) => a.name.localeCompare(b.name, 'el'));
   const byId = new Map(all.map((s) => [s.id, s]));
   const students = all.filter((s) => !s.archived);               // archived = old school years (from the old Excel files)
@@ -118,9 +126,7 @@ function build() {
   }
   const lessons = [...L.values()].map((l) => ({ ...l, v: l.fv != null ? l.fv : valueOf(byId.get(l.stu), l.d, l.h) }))
     .sort((a, b) => (a.d === b.d ? (a.time < b.time ? -1 : 1) : a.d < b.d ? -1 : 1));
-  const pays = records('tx', [LSP]).filter((r) => r.stu && byId.has(r.stu)).concat(records('lpay', [LSP]).filter((r) => byId.has(r.stu)));
-  cache = { v: v0, students, archive, byId, slots, lx, hol, lessons, pays, cancelled, labels: null };
-  return cache;
+  return { v: v0, students, archive, byId, slots, lx, hol, lessons, by: group(lessons), pays: [], payBy: new Map(), cancelled, labels: null };
 }
 export const students = () => build().students;
 export const archive = () => build().archive;
@@ -146,12 +152,12 @@ export const slots = (stu) => build().slots.filter((s) => !stu || s.stu === stu)
 export const holidayOn = (d) => build().hol.get(d);
 /** lessons (only those with hours > 0 unless all=true) */
 export function lessons({ stu, from = '0000', to = '9999', all = false } = {}) {
-  return build().lessons.filter((l) => (!stu || l.stu === stu) && l.d >= from && l.d <= to && (all || l.h > 0));
+  const c = build(); return (stu ? c.by.get(stu) || [] : c.lessons).filter((l) => l.d >= from && l.d <= to && (all || l.h > 0));
 }
 /** μαθήματα του προγράμματος που ακυρώθηκαν (για να φαίνονται διαγραμμένα στην εβδομάδα) */
 export const cancelledIn = (from, to) => build().cancelled.filter((c) => c.d >= from && c.d <= to && cache.byId.get(c.stu));
 export function payments(stu) {
-  return build().pays.filter((p) => !stu || p.stu === stu).sort((a, b) => (a.d < b.d ? 1 : -1));
+  const c = build(); return (stu ? c.payBy.get(stu) || [] : c.pays).slice().sort((a, b) => (a.d < b.d ? 1 : -1));
 }
 
 /** πληρωμή με ίδιο ποσό την ίδια μέρα για τον ίδιο μαθητή (έλεγχος πριν την καταχώριση — να μη μπει κατά λάθος δύο φορές) */

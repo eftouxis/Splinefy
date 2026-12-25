@@ -27,15 +27,24 @@ export function lastDay(m) {
 }
 const isTimes = (m) => m.mode === 'times';
 /** every dose: [{k, at (ms), given (ms|null), h, phase, missed}] — for open-ended medicines up to a few days ahead */
-export function doses(m, horizon = Date.now() + 10 * 24 * H) {
+// κρατιούνται ώσπου να αλλάξει κάποιο φάρμακο ή το λεπτό: μια σελίδα ζητάει τις ίδιες δόσεις πολλές φορές, και μια αγωγή χωρίς τέλος έχει εκατοντάδες
+let DC = new Map(), dcV = '';
+export function doses(m, horizon) {
+  if (!m._sp || store.anyRecord(m._sp, m.id) !== m) return listDoses(m, horizon);       // πρόχειρο της φόρμας: πάντα από την αρχή
+  const v = `${store.typeVersion('med')}|${Math.floor(Date.now() / 60000)}`; if (v !== dcV) { dcV = v; DC = new Map(); }
+  const k = `${m._sp}|${m.id}|${horizon == null ? '' : isTimes(m) && lastDay(m) ? 'x' : Math.floor(horizon / 60000)}`;
+  let l = DC.get(k); if (!l) DC.set(k, (l = listDoses(m, horizon)));
+  return l.slice();
+}
+function listDoses(m, horizon = Date.now() + 10 * 24 * H) {
   if (isTimes(m)) {
     const times = (m.times || []).filter(Boolean).slice().sort(); if (!m.start || !times.length) return [];
     const last = lastDay(m); const wd = (m.wd || []).map(Number); const st = ms(m.start) - 60000; const tk = m.taken || {}; const tf = m.trackFrom ? ms(m.trackFrom) : 0;
-    const out = []; let d = m.start.slice(0, 10);
+    const out = []; let d = m.start.slice(0, 10); const hms = times.map((x) => x.split(':').map(Number));
     for (let i = 0; i < 4000; i++) {
       if (last && d > last) break;
-      const day = new Date(d + 'T12:00'); if (!last && day.getTime() > horizon) break;
-      if (!wd.length || wd.includes(day.getDay())) for (const t of times) { const at = ms(`${d}T${t}`); if (at >= st && (at >= tf || tk[local(at)])) out.push({ k: out.length, at, given: tk[local(at)] ? ms(tk[local(at)]) : null, h: 0, phase: 0 }); }
+      const [y, mo, dd] = d.split('-').map(Number), day = new Date(y, mo - 1, dd, 12); if (!last && day.getTime() > horizon) break;
+      if (!wd.length || wd.includes(day.getDay())) for (const [hh, mi] of hms) { const at = new Date(y, mo - 1, dd, hh, mi || 0).getTime(), g = tk[local(at)]; if (at >= st && (at >= tf || g)) out.push({ k: out.length, at, given: g ? ms(g) : null, h: 0, phase: 0 }); }
       d = addDays(d, 1);
     }
     const now = Date.now(); let lp = -1; out.forEach((x, i) => { if (x.at <= now + SHOW) lp = i; });

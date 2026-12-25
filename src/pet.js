@@ -3,13 +3,14 @@
 // Τα αρχεία (PDF, φωτογραφίες) πάνε στο OneDrive, στον φάκελο «<κοινός φάκελος>/Υγεία <όνομα>».
 import * as store from './store.js';
 import { provider, freeName } from './sync.js';
-import { parseISO, today, addMonths, docBlob } from './util.js';
+import { parseISO, today, addMonths, docBlob, memo } from './util.js';
 import * as C from './chores.js';
 
 export const SP = 'shared';
 export const KINDS = ['Επίσκεψη', 'Εμβόλιο', 'Περιστατικό', 'Ζύγισμα', 'Εξέταση', 'Επέμβαση', 'Αποπαρασίτωση', 'Αδένες', 'Περιποίηση'];
 export const TONE = { Περιστατικό: 'red', Εμβόλιο: 'teal', Αποπαρασίτωση: 'teal', Επέμβαση: 'amber' };
-export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ς/g, 'σ');
+const nrm = memo((s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ς/g, 'σ'));
+export const norm = (s) => nrm(String(s ?? ''));
 export function num(v) { v = String(v ?? '').trim().replace(',', '.'); const n = parseFloat(v); return isNaN(n) ? null : n; }
 
 // ---- data ----

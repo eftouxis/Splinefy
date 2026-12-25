@@ -27,7 +27,9 @@ export const monthLabel = (k) => { const [y, m] = k.split('-').map(Number); retu
 export const dShort = (s) => { const d = parseISO(s); return `${DAYS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
 export const dFull = (s) => { const d = parseISO(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, '').slice(0, 20);
-export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+/** ίδιο κείμενο → ίδιο αποτέλεσμα: κρατιέται, γιατί οι σελίδες ζητούν τα ίδια ονόματα και περιγραφές χιλιάδες φορές (ως 20.000 κείμενα) */
+export const memo = (fn, max = 20000) => { const m = new Map(); return (s) => { const k = String(s || ''); let v = m.get(k); if (v === undefined) { v = fn(k); if (m.size >= max) m.clear(); if (k.length < 200) m.set(k, v); } return v; }; };
+export const norm = memo((s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''));
 /** ελληνικά και greeklish στην ίδια μορφή, για αναζήτηση («magk» ≈ «μαγκ») */
 const GRL = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: '8', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'i', φ: 'f', χ: 'x', ψ: '4', ω: 'o' };
 export const latin = (s) => norm(s).replace(/ου/g, 'u').replace(/[α-ω]/g, (c) => GRL[c] || c)

@@ -11,6 +11,7 @@ import { itemHtml, bindEdit, ICON, newest } from './common.js';
 
 let per = 'm', anc = null; if (per === 'w') per = 'm';     // περίοδος: μέρα / εβδομάδα / μήνας / χρόνος / όλα — και η μέρα που την ορίζει
 let q = '', month = null, shown = 150, rng = null, view = 'mine', catF = null, group = 'day', kindF = null, carF = null;     // carF: έξοδα ενός οχήματος (καύσιμα / συνεργεία / όλα)     // kindF: μόνο έξοδα / μόνο έσοδα
+let catRows = new Map();      // οι κινήσεις κάθε κατηγορίας: γράφονται στη σελίδα μόνο όταν ανοίξει (με «Όλα» είναι χιλιάδες)
 const openCats = new Set();      // ανοιχτές κατηγορίες στην προβολή «ανά κατηγορία»
 window.__listSet = (o) => { if (o.clear) rng = null; if (o.q !== undefined) q = o.q; if (o.month) { month = o.month; per = 'm'; anc = `${o.month}-01`; rng = null; } if (o.year) { per = 'y'; anc = `${o.year}-01-01`; rng = null; } if (o.from) rng = [o.from, o.to]; if (o.view) view = o.view; catF = o.cat ? { cat: o.cat, kind: o.kind } : null; kindF = !o.cat && o.kind ? o.kind : null; carF = o.car ? { id: o.car, k: o.ck || 'all' } : null; shown = 150; };
 // με τα ονόματα, όπως το «Για ποιον» στη φόρμα· τα ονόματα έρχονται από τον χρήστη και τα μέλη του κοινού χώρου
@@ -67,7 +68,7 @@ export default {
       html += itemHtml(r, { today: t, amt: view === 'mine' ? val(r) : null });
     }
     // ανά κατηγορία: έσοδα, έξοδα, στην άκρη, μεταφορές — η κάθε κατηγορία ανοίγει με τις κινήσεις της
-    let catHtml = '';
+    let catHtml = ''; catRows = new Map();
     if (group === 'cat') {
       const G = new Map();
       for (const r of list) {
@@ -80,10 +81,10 @@ export default {
       for (let sec = 0; sec < 4; sec++) {
         const gs = [...G.values()].filter((g) => g.sec === sec).sort((a, b) => b.s - a.s);
         if (!gs.length) continue;
-        catHtml += `<div class="day">${SECS[sec]}</div>` + gs.map((g) => { const key = `${g.sec}|${g.name}`;
+        catHtml += `<div class="day">${SECS[sec]}</div>` + gs.map((g) => { const key = `${g.sec}|${g.name}`; catRows.set(key, () => g.rs.map((r) => itemHtml(r, { today: t, showDate: true, amt: view === 'mine' ? val(r) : null })).join(''));
           return `<details class="catgrp" data-ck="${esc(key)}" ${openCats.has(key) ? 'open' : ''}><summary class="item"><div class="dot">${ICON[g.name] || (sec === 3 ? '⇄' : '•')}</div>
             <div class="grow t">${esc(g.name)} <span class="cnt">${g.n}</span></div><div class="amt ${sec === 0 ? 'pos' : ''}">${eur(g.s)}</div></summary>
-            <div class="list" style="margin:0 0 6px 14px">${g.rs.map((r) => itemHtml(r, { today: t, showDate: true, amt: view === 'mine' ? val(r) : null })).join('')}</div></details>`; }).join('');
+            <div class="list" style="margin:0 0 6px 14px">${openCats.has(key) ? catRows.get(key)() : ''}</div></details>`; }).join('');
       }
     }
     const note = { mine: 'Μόνο ό,τι σε βαραίνει και μόνο το μερίδιό σου (όπως η αρχική)', home: 'Κοινά έξοδα και έσοδα του σπιτιού — ολόκληρα ποσά', phil: `Κινήσεις ${tou(KID)}`, all: 'Όλες οι κινήσεις — ολόκληρα ποσά' }[view];
@@ -132,7 +133,7 @@ export default {
       per = k; rng = null; ui.render();
     }));
     root.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; ui.render(); }));
-    root.querySelectorAll('details[data-ck]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) openCats.add(d.dataset.ck); else openCats.delete(d.dataset.ck); }));
+    root.querySelectorAll('details[data-ck]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) { openCats.add(d.dataset.ck); const l = d.querySelector('.list'); if (!l.firstChild) { l.innerHTML = catRows.get(d.dataset.ck)?.() || ''; bindEdit(l, ui); } } else openCats.delete(d.dataset.ck); }));
     root.querySelector('[data-more]')?.addEventListener('click', () => { shown += 300; ui.render(); });
     root.querySelectorAll('[data-billk]').forEach((b) => b.addEventListener('click', () => ui.go(`#/bills/${encodeURIComponent(b.dataset.billk)}?all`)));
     bindEdit(root, ui);

@@ -4,7 +4,7 @@
 import { KID, genN } from './who.js';
 import * as store from './store.js';
 import { provider, freeName } from './sync.js';
-import { parseISO, today, docBlob } from './util.js';
+import { parseISO, today, docBlob, memo } from './util.js';
 import * as FD from './food.js';
 import * as MD from './meds.js';
 
@@ -97,7 +97,8 @@ export function aKey(name) {
 }
 
 // ---- search helpers (no accents, ς = σ) ----
-export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
+const nrm = memo((s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ'));
+export const norm = (s) => nrm(String(s ?? ''));
 /** «20,1» / «10.300» / «4.98» → number */
 export function num(v) {
   v = String(v ?? '').trim(); if (!v) return NaN;

@@ -117,14 +117,19 @@ function build() {
   const commEx = [...comm.values()].map((x) => { const end = `${x.m}-${String(new Date(Number(x.m.slice(0, 4)), Number(x.m.slice(5)), 0).getDate()).padStart(2, '0')}`;
     return { id: `comm-${x.m}-${x.pay}`, type: 'oex', d: end < t ? end : t, desc: `Προμήθεια ${x.pay} (${x.n} πληρωμές, ${Math.round(x.base)} €)`, cat: COMM_CAT, a: Math.round(x.a * 100) / 100, pay: x.pay, comm: true, _sp: OSP }; });
   const exp = records('oex', sp).concat(recEx, salary, viaShared, commEx);
-  C = { v: v0, parts, pById, inc: inc.sort((a, b) => (a.d < b.d ? 1 : -1)), exp: exp.sort((a, b) => (a.d < b.d ? 1 : -1)), t };
+  inc.sort((a, b) => (a.d < b.d ? 1 : -1)); exp.sort((a, b) => (a.d < b.d ? 1 : -1));
+  // έτοιμα μία φορά ανά αλλαγή: ως σήμερα, και πληρωμές / καρτέλα ανά πελάτη (αλλιώς κάθε πελάτης ξαναδιάβαζε όλες τις πληρωμές)
+  const byCl = new Map(), cards = new Map();
+  for (const r of inc) { const k = norm(r.cl || '').trim(); (byCl.get(k) || byCl.set(k, []).get(k)).push(r); }
+  records('ocl', sp).forEach((c, i) => { const k = norm(c.name).trim(); if (!cards.has(k)) cards.set(k, { c, i }); });
+  C = { v: v0, parts, pById, inc, exp, incT: inc.filter((r) => r.d <= t), expT: exp.filter((r) => r.d <= t), byCl, cards, t };
   return C;
 }
 export const partners = () => build().parts;
 export const partner = (id) => build().pById.get(id);
 /** payments up to today (future recurring items are only «coming») */
-export const incomes = (all = false) => build().inc.filter((r) => all || r.d <= today());
-export const expenses = (all = false) => build().exp.filter((r) => all || r.d <= today());
+export const incomes = (all = false) => (all ? build().inc : build().incT).slice();
+export const expenses = (all = false) => (all ? build().exp : build().expT).slice();
 export const salaryDef = () => records('rec', [OSP]).find((r) => r.salary && !(r.end && r.end < today())) || records('rec', [OSP]).find((r) => r.salary) || null;
 export const pref = () => records('opref', [OSP]).find((r) => r.id === 'office') || { goal: 0, open: 0 };
 /** VAT rate for receipts (setting, default 24%) */
@@ -195,8 +200,8 @@ export function clients() {
   return [...m.values()];
 }
 /** a client's card by name (also with first/last name the other way round) */
-export function clientCard(name) { const k = norm(name).trim(), rev = k.split(/\s+/).reverse().join(' '); return records('ocl', [OSP]).find((c) => { const n = norm(c.name).trim(); return n === k || n === rev; }) || null; }
-export const clientPays = (name) => { const k = norm(name).trim(); return incomes(true).filter((r) => norm(r.cl || '').trim() === k); };
+export function clientCard(name) { const k = norm(name).trim(), rev = k.split(/\s+/).reverse().join(' '); const M = build().cards, a = M.get(k), b = M.get(rev); return (a && b ? (a.i <= b.i ? a : b) : a || b)?.c || null; }
+export const clientPays = (name) => { const k = norm(name).trim(); return (build().byCl.get(k) || []).slice(); };
 /** τιμοκατάλογος: οι υπηρεσίες με την τιμή τους (Β τις ορίζει στο «💶 Τιμές») */
 export const priceList = () => (Array.isArray(pref().prices) ? pref().prices : []);
 const cpKey = (cl, svc) => `${norm(cl || '').trim()}|${svcGroup(svc || '')}`;
