@@ -48,11 +48,11 @@ function formHtml() {
   const ix = [...Array(F.n).keys()], pl = W.players(), used = ix.map((i) => F.names[i].trim()), full = used.every(Boolean);
   return `<div class="card">
     ${F.id ? '' : `<label class="f"><span>Πόσοι παίζουν</span></label><div class="seg" style="margin:-8px 0 12px">${W.NUM.map((n) => `<button data-n="${n}" class="${F.n === n ? 'on' : ''}">${n}</button>`).join('')}</div>`}
+    <div class="small muted" style="margin:0 0 8px 2px">Παίκτες με τη σειρά που κάθεστε, δεξιόστροφα</div>
     <div class="grid2">${ix.map((i) => `<label class="f"><span>${dot(i)} Παίκτης ${i + 1}</span><input name="wn${i}" data-nm="${i}" maxlength="16" autocomplete="off" value="${esc(F.names[i])}"></label>`).join('')}</div>
+    <label class="f"><span>Ποιος μοιράζει στον 1ο γύρο</span></label><div class="chips" style="margin:-6px 0 12px">${ix.map((i) => `<button class="chip ${F.dealer === i ? 'on' : ''}" data-dl="${i}">${esc(nm(i))}</button>`).join('')}</div>
     ${pl.length ? `<div class="row"><span class="small muted grow" style="font-weight:600">Αποθηκευμένοι παίκτες</span><button class="btn sm ghost" data-tidy>${F.tidy ? 'Τέλος' : 'Αφαίρεση'}</button></div>
     <div class="chips" style="margin-bottom:8px">${pl.map((x, i) => (F.tidy ? `<button class="chip" data-forget="${i}">${esc(x)} ✕</button>` : `<button class="chip ${used.includes(x) ? 'on' : ''}" data-pick="${i}" ${!used.includes(x) && full ? 'disabled style="opacity:.45"' : ''}>${esc(x)}</button>`)).join('')}</div>` : ''}
-    <div class="small muted" style="margin-bottom:12px">Με τη σειρά που κάθεστε, δεξιόστροφα.</div>
-    <label class="f"><span>Ποιος μοιράζει στον 1ο γύρο</span></label><div class="chips" style="margin:-6px 0 12px">${ix.map((i) => `<button class="chip ${F.dealer === i ? 'on' : ''}" data-dl="${i}">${esc(nm(i))}</button>`).join('')}</div>
     <div class="row" style="margin-bottom:10px"><div class="grow"><b>Γύροι</b><div class="small muted">Μέχρι ${W.maxRounds(F.n)} για ${F.n} παίκτες</div></div>${step('r', 0, F.rounds, Math.max(1, F.min || 0), W.maxRounds(F.n), 'Γύροι')}</div>
     <label class="row" style="gap:10px;margin-bottom:14px"><input type="checkbox" name="wrule" style="width:22px;height:22px;flex:none" ${F.rule ? 'checked' : ''}><span>Κανόνας ±1: οι προβλέψεις δεν βγαίνουν ίσες με τις μπάζες</span></label>
     <button class="btn primary" style="width:100%" data-start>${F.id ? 'Αποθήκευση' : 'Ξεκινάμε'}</button>
