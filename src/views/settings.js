@@ -13,6 +13,8 @@ import * as RM from '../remind.js';
 import { isApp, clearPhone } from '../native.js';
 import * as idb from '../idb.js';
 import { hasLessons } from '../lessons.js';
+import { weatherSheet } from './weather.js';
+import * as WX from '../weather.js';
 import { sheet, gcalRun } from './lessons/ui.js';
 let bkInfo = null;
 
@@ -75,6 +77,7 @@ export default {
     return `<div class="list"><a class="item" href="#/rec" style="text-decoration:none;color:inherit"><div class="dot">↻</div><div class="grow t">Επαναλαμβανόμενα έσοδα / έξοδα</div><div class="muted">›</div></a>
       <a class="item" href="#/cats" style="text-decoration:none;color:inherit"><div class="dot">🏷️</div><div class="grow t">Κατηγορίες και «Είδος»</div><div class="muted">›</div></a>
       ${(() => { const sb = startBal(); return `<div class="item click" data-sbal><div class="dot">🏁</div><div class="grow t">Αρχικό υπόλοιπο <span class="small muted">${sb ? `${sb.d.split('-').reverse().join('/')} · ${eur(sb.a)}` : '— δεν έχει οριστεί'}</span></div><div class="muted">›</div></div>`; })()}
+      <div class="item click" data-wxset><div class="dot">🌤️</div><div class="grow t">Καιρός <span class="small muted">${esc(WX.place()?.name && !WX.place().off ? WX.place().name : '')}</span></div><div class="muted">›</div></div>
       <a class="item" href="#/trash" style="text-decoration:none;color:inherit"><div class="dot">🗑</div><div class="grow t">Πρόσφατα διαγραμμένα <span class="small muted">(30 μέρες)</span></div><div class="muted">›</div></a>
       <label class="item"><div class="dot">📥</div><div class="grow t">Εισαγωγή <span class="small muted">(αρχεία .json)</span></div><div class="muted">›</div><input type="file" accept=".json,application/json" multiple data-import hidden></label>
 </div>
@@ -224,6 +227,7 @@ export default {
       }
       ui.render();
     });
+    root.querySelector('[data-wxset]')?.addEventListener('click', () => weatherSheet(ui));
     root.querySelector('[data-sbal]')?.addEventListener('click', () => sbalSheet(ui));
     root.querySelector('[data-xlsx]')?.addEventListener('click', () => exportSheet(ui));
     root.querySelector('[data-json]')?.addEventListener('click', () => { const n = EX.json(); ui.toast(`Αντίγραφο ${n.toLocaleString('el-GR')} εγγραφών ✓`); });

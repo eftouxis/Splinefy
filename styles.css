@@ -341,3 +341,19 @@ html[data-wx] .ssn-fall { display: none; }   /* βρέχει ή χιονίζει
 @media (min-width: 900px) { .ssn-fall { left: 210px; } }
 @media (prefers-reduced-motion: reduce) { .ssn-fall { display: none; } .ssn-top i { animation: none !important; } }
 @media print { .ssn-top, .ssn-fall { display: none; } }
+
+/* Καιρός στην Αρχική (views/weather.js). Η βροχή κινείται μόνο με transform, για να μη βαραίνει το κινητό */
+.wx { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 9px 14px; border: 0; border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow); font: 14px/1.3 system-ui; text-align: left; cursor: pointer; }
+.wx > span { position: relative; } .wx-i { font-size: 26px; line-height: 1; } .wx-m { white-space: nowrap; } .wx-m b { font-size: 24px; letter-spacing: -.3px; } .wx-s { text-align: right; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.wx.rain, .wx.snow { color: #fff; padding-top: 16px; padding-bottom: 16px; } .wx.rain { background: linear-gradient(170deg, #34495a, #4d6b80); } .wx.snow { background: linear-gradient(170deg, #40566a, #5b7488); } .wx.rain .wx-s, .wx.snow .wx-s { color: #e6eef4; }
+.wx-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(#b9c9d5, var(--bg) 70%); }
+html[data-wx] body { background: transparent; }
+.wx-bg > i, .wx-fall { position: absolute; inset: -260px -80px -20px; pointer-events: none; will-change: transform; }
+.rain > i { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='240'%3E%3Cg stroke='%23fff' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M12 20v16M66 6v12M98 52v18M38 84v14M82 118v16M18 150v13M108 172v15M54 196v17' opacity='.6'/%3E%3C/g%3E%3C/svg%3E"); rotate: 9deg; animation: wxfall .9s linear infinite; }
+.snow > i { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='240'%3E%3Cg fill='%23fff' opacity='.8'%3E%3Ccircle cx='14' cy='24' r='2'/%3E%3Ccircle cx='70' cy='58' r='1.5'/%3E%3Ccircle cx='102' cy='104' r='2.2'/%3E%3Ccircle cx='38' cy='138' r='1.6'/%3E%3Ccircle cx='84' cy='186' r='2'/%3E%3Ccircle cx='24' cy='214' r='1.4'/%3E%3C/g%3E%3C/svg%3E"); animation: wxfall 9s linear infinite; }
+.wx-fall { opacity: .6; }
+.wx-bg.rain > i { filter: brightness(.55); }
+@keyframes wxfall { to { transform: translateY(240px); } }
+:root[data-theme="dark"] .wx-bg { background: linear-gradient(#25333f, var(--bg) 70%); } :root[data-theme="dark"] .wx-bg > i { filter: none; opacity: .4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wx-bg { background: linear-gradient(#25333f, var(--bg) 70%); } :root:not([data-theme="light"]) .wx-bg > i { filter: none; opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .wx-bg > i, .wx-fall { animation: none; } }

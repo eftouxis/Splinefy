@@ -19,6 +19,7 @@ import * as TR from '../trash.js';
 import * as O2 from '../office.js';
 import { tsOf } from '../hlc.js';
 import * as H from '../health.js';
+import { weatherTop, bindWeather } from './weather.js';
 import { homeCard as calExpCard, bindPay as bindCalExp } from './calexp.js';
 
 let viewSel = null, monthOff = 0, allCats = false;
@@ -69,7 +70,7 @@ export default {
     const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === PA));
     const lessonSum = lessons.reduce((s, r) => s + (r.a || 0), 0);
     return `
-    ${syncBadge()}
+    ${syncBadge()}${weatherTop()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
@@ -104,7 +105,7 @@ export default {
   },
   mount(root, p, ui) {
     H.linkMedLogs();                                   // «💊 Φάρμακο» για αγωγή που τρέχει → ✓ στη δόση της
-    bindConfirm(root, ui);
+    bindConfirm(root, ui); bindWeather(root, ui);
     root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; monthOff = 0; try { localStorage.setItem(LS_KEY, per); } catch (_) { /* private mode */ } ui.render(); }));
     root.querySelector('[data-allcats]')?.addEventListener('click', () => { allCats = !allCats; ui.render(); });
     root.querySelectorAll('[name=rf],[name=rt]').forEach((el) => el.addEventListener('change', () => { if (!el.value) return; if (el.name === 'rf') rFrom = el.value; else rTo = el.value; ui.render(); }));
