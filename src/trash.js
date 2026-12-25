@@ -9,7 +9,7 @@ const TYPES = {
   lnote: 'Σημείωση μαθητή', sal: 'Μισθός', hol: 'Αργία', chore: 'Εργασία', med: 'Αγωγή', car: 'Αυτοκίνητο', crem: 'Υπενθύμιση αυτοκινήτου',
   trip: 'Ταξίδι', goal: 'Στόχος', person: 'Άτομο', pmov: 'Κίνηση με άτομο', orep: 'Επιστροφή', ocl: 'Πελάτης', opart: 'Συνεργάτης',
   oex: 'Έξοδο γραφείου', ofix: 'Πάγιο γραφείου', odo: 'Εργασία γραφείου', hvisit: 'Επίσκεψη γιατρού', hlog: 'Ημερολόγιο υγείας', hguide: 'Οδηγία παιδιάτρου', hfever: 'Οδηγίες πυρετού', hprofile: 'Παιδί (στοιχεία)', hvac: 'Εμβόλιο', hlab: 'Εξετάσεις',
-  hdoc: 'Έγγραφο υγείας', pevent: 'Συμβάν κατοικιδίου', pdoc: 'Έγγραφο κατοικιδίου', gwod: 'Προπόνηση', wiz: 'Παρτίδα Wizard', p10: 'Παρτίδα Phase 10', gpr: 'Ρεκόρ', card: 'Κάρτα',
+  hdoc: 'Έγγραφο υγείας', pevent: 'Συμβάν κατοικιδίου', pdoc: 'Έγγραφο κατοικιδίου', gwod: 'Προπόνηση', wiz: 'Παρτίδα Wizard', duel: 'Παρτίδα 7 Wonders Duel', p10: 'Παρτίδα Phase 10', gpr: 'Ρεκόρ', card: 'Κάρτα',
 };
 const nameOf = (sp, id) => { const r = id && store.anyRecord(sp, id); return r ? (r.name || r.title || '') : ''; };
 const dd = (d) => (/^\d{4}-\d\d-\d\d/.test(d || '') ? dFull(d.slice(0, 10)) : '');
