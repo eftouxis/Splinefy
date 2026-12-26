@@ -66,6 +66,15 @@ export async function pickPhone() {
   return { ns: [...new Set(raw.map(cleanPhone).filter(Boolean))], name: name.replace(/\s+/g, ' ').trim() };
 }
 
+/** 🔗 a whole contact of the phone (apk 25+). op 'pick' = I choose it, 'read' = { uri }, 'find' = { who: [{k, ph, name}] }; quiet = never ask for the permission.
+ *  Answers what ContactCard.java gives, or { err: 'apk' | 'denied' | 'none' | 'gone' } */
+let cardN = 0; const cards = new Map();
+export function askContact(q) {
+  if (!N || typeof N.contact !== 'function') return Promise.resolve({ err: 'apk' });
+  window.__card = (id, json) => { const f = cards.get(id); cards.delete(id); let r; try { r = JSON.parse(json); } catch (_) { r = { err: 'none' }; } f?.(r); };
+  return new Promise((res) => { const id = ++cardN; cards.set(id, res); N.contact(JSON.stringify({ ...q, id })); });
+}
+
 /** «Διαγραφή όλων από αυτή τη συσκευή»: και ό,τι κράτησε το κινητό (ειδοποιήσεις, widget, κλειδί του script) */
 export function clearPhone() {
   if (!N) return; clearTimeout(timer);

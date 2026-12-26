@@ -48,6 +48,10 @@ public class Bridge {
         a.runOnUiThread(() -> a.startActivity(Intent.createChooser(i, null)));
     }
 
+    /** 👤 a student's contact (needs the permission for the contacts, asked the first time unless quiet):
+     *  {id, op: 'pick' | 'read' | 'find', uri?, who?, quiet?} → window.__card(id, result), see ContactCard. {err}: 'denied', 'none' (nothing picked), 'gone' */
+    @JavascriptInterface public void contact(String json) { a.runOnUiThread(() -> a.contact(json)); }
+
     /** 👤 the phone's own contact list: only the number that is tapped and its name go back to the page (window.__contact), "" if none */
     @JavascriptInterface public void pickPhone() { a.runOnUiThread(a::pickPhone); }
 

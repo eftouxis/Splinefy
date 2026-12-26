@@ -29,7 +29,7 @@ import java.util.Arrays;
 /** A thin shell: the live Splinefy site in a WebView, plus a bridge (window.SplinefyApp) for notifications, widget and files. */
 public class MainActivity extends Activity {
     static final String SITE = "https://eftouxis.github.io/Splinefy/";
-    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3, REQ_LOC = 4, REQ_PHONE = 5;
+    private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3, REQ_LOC = 4, REQ_PHONE = 5, REQ_CARD = 21, REQ_CARDPERM = 22;
 
     WebView web;
     /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
@@ -226,6 +226,46 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    /** the student's contact that the page asked for, while Android asks for the permission or shows the list */
+    private org.json.JSONObject card;
+
+    void contact(String json) {
+        org.json.JSONObject q;
+        try { q = new org.json.JSONObject(json); } catch (org.json.JSONException e) { return; }
+        String at = web.getUrl();
+        if (at == null || !at.startsWith(SITE)) return;          // only our own page may ask
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            if (q.optBoolean("quiet")) { cardErr(q, "denied"); return; }
+            if (card != null) cardErr(card, "none");
+            card = q; requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQ_CARDPERM); return;
+        }
+        if (q.optString("op").equals("pick")) {
+            if (card != null && card != q) cardErr(card, "none");
+            card = q;
+            try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), REQ_CARD); }
+            catch (Exception e) { card = null; cardErr(q, "none"); }
+        } else cardRun(q, Uri.parse(q.optString("uri")));
+    }
+
+    private void cardRun(org.json.JSONObject q, Uri u) {
+        new Thread(() -> {
+            try { cardSend(q, q.optString("op").equals("find") ? ContactCard.find(this, q.getJSONArray("who")) : ContactCard.read(this, u)); }
+            catch (Exception e) { cardErr(q, "none"); }
+        }).start();
+    }
+
+    private void cardErr(org.json.JSONObject q, String err) {
+        try { cardSend(q, new org.json.JSONObject().put("err", err)); } catch (org.json.JSONException ignored) { }
+    }
+
+    private void cardSend(org.json.JSONObject q, org.json.JSONObject res) {
+        runOnUiThread(() -> {
+            String at = web.getUrl();
+            if (at == null || !at.startsWith(SITE)) return;
+            web.evaluateJavascript("window.__card&&window.__card(" + q.optInt("id") + "," + org.json.JSONObject.quote(res.toString()) + ")", null);
+        });
+    }
+
     /** Android's contact picker (phone numbers). No permission to read the contacts: Android opens to us only the number that was tapped, with its name */
     void pickPhone() {
         try { startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PHONE); }
@@ -280,6 +320,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_CARD) {
+            org.json.JSONObject q = card; card = null;
+            if (q == null) return;
+            if (res == RESULT_OK && data != null && data.getData() != null) cardRun(q, data.getData()); else cardErr(q, "none");
+            return;
+        }
         if (req == REQ_PHONE) { sendPhone(res == RESULT_OK && data != null ? data.getData() : null); return; }
         if (req != REQ_FILE || fileCb == null) return;
         Uri[] out = null;
@@ -303,6 +349,10 @@ public class MainActivity extends Activity {
         if (req == REQ_LOC && pendingLoc != null) {
             pendingLoc.invoke(locOrigin, res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED, false);
             pendingLoc = null;
+        }
+        if (req == REQ_CARDPERM && card != null) {
+            org.json.JSONObject q = card; card = null;
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) contact(q.toString()); else cardErr(q, "denied");
         }
         if (req == REQ_CAM && pendingPerm != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});

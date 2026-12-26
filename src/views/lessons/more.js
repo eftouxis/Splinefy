@@ -3,6 +3,7 @@ import { esc, eur, eur0, today, addDays, dShort, dFull, MONTHS, MSHORT, MONTHS_G
 import * as store from '../../store.js';
 import * as L from '../../lessons.js';
 import { canPick, pickPhone, getApk, isApp, appVersion } from '../../native.js';
+import { linkHtml, bindLink, linkAllHtml, bindLinkAll } from './contact.js';
 import { lst } from '../../main.js';
 import { bdayTxt, bdayParse } from '../../namedays.js';
 import { sheet, slotSheet, lessonSheet, tr, fmtH, hoursTxt, DSHORT } from './ui.js';
@@ -40,6 +41,7 @@ export const editView = {
     const t = today(); const pr = st ? L.priceAt(st) : {};
     return `<div class="top">${back(st ? `#/lessons/s/${st.id}` : '#/lessons')}<h1>${st ? 'Επεξεργασία μαθητή' : 'Νέος μαθητής'}</h1></div>
     <div class="card">
+      ${linkHtml(st)}
       <label class="f"><span>Ονοματεπώνυμο</span><input name="full" value="${esc(st?.full || st?.name || '')}"></label>
       <div class="small muted" style="margin:-4px 2px 10px">Φαίνεται με το μικρό όνομα· με το επώνυμο μόνο αν δύο ενεργοί μαθητές έχουν το ίδιο όνομα.</div>
       <div class="grid2"><label class="f"><span>Τιμή μαθήματος (€)</span><input name="price" inputmode="decimal" value="${esc(String(pr.price ?? '').replace('.', ','))}"></label>
@@ -48,7 +50,8 @@ export const editView = {
       <div class="grid2"><label class="f"><span>Ξεκίνησε</span><input type="date" name="start" value="${esc(st?.start || t)}"></label>
       <label class="f"><span>Τελευταίο μάθημα (κενό = ως το τέλος της χρονιάς)</span><input type="date" name="end" value="${esc(st?.end || '')}"></label></div>
       <label class="f"><span>📅 Όνομα στο ημερολόγιο (αν διαφέρει)</span><input name="cal" value="${esc(st?.cal || '')}"></label>
-      <label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}"></label>
+      <div class="grid2" style="grid-template-columns:2fr 1fr"><label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}"></label>
+      <label class="f"><span>Όροφος</span><input name="floor" value="${esc(st?.floor || '')}"></label></div>
       <label class="f"><span>🎂 Γενέθλια</span><input name="bday" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(bdayTxt(st?.bday))}"></label>
       <label class="f"><span>Σημειώσεις</span><input name="note" value="${esc(st?.note || '')}"></label>
       <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}"></label>
@@ -74,6 +77,8 @@ export const editView = {
     const sp = (n) => g(n).replace(/\s+/g, ' ') || null;
     const rate = () => { const p = parseAmount(g('price')), d = hrs(g('dur')); root.querySelector('[data-rate]').textContent = p && d ? `Διάρκεια ${hoursTxt(d)} · ${eur(p)} το μάθημα = ${eur(p / d)} την ώρα` : ''; };
     root.querySelectorAll('[data-contact]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); fromContacts(b.parentNode.querySelector('input'), ui); }));
+    const link = bindLink(root, st, ui, () => ({ ...Object.fromEntries(['full', 'ph', 'php', 'phpn', 'php2', 'php2n', 'addr', 'floor', 'ref', 'note'].map((k) => [k, g(k)])), bday: bdayParse(g('bday')) || '' }),
+      (k, v) => { const i = root.querySelector(`[name=${k}]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); const d = i.closest('details'); if (d) d.open = true; });
     let paym = st?.pay || 'none';
     root.querySelectorAll('[data-paym] button').forEach((b) => b.addEventListener('click', () => { paym = b.dataset.val; root.querySelectorAll('[data-paym] button').forEach((x) => x.classList.toggle('on', x === b)); }));
     rate(); root.querySelector('[name=price]').addEventListener('input', rate); root.querySelector('[name=dur]').addEventListener('input', rate);
@@ -88,7 +93,7 @@ export const editView = {
       const full = g('full').replace(/\s+/g, ' '); const name = full.split(' ')[0]; const price = parseAmount(g('price')); const dur = hrs(g('dur'));
       if (!full || !price || !dur) { ui.toast('Ονοματεπώνυμο, τιμή και διάρκεια'); return; }
       const bday = bdayParse(g('bday')); if (bday === null) { ui.toast('Τα γενέθλια δεν είναι σωστή ημερομηνία'); root.querySelector('[name=bday]').focus(); return; }
-      const rec = { type: 'student', name, full, bday: bday || null, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, phpn: sp('phpn'), phpv: sp('phpv'), php2n: sp('php2n'), php2v: sp('php2v'), voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
+      const rec = { type: 'student', name, full, bday: bday || null, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, ...link(), floor: sp('floor'), phpn: sp('phpn'), phpv: sp('phpv'), php2n: sp('php2n'), php2v: sp('php2v'), voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
       if (!st) {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
         ui.toast('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
@@ -324,6 +329,7 @@ export const allView = {
       <div class="grow"><div class="t">${esc(L.label(s))}</div><div class="s">${s.start ? 'από ' + dFull(s.start) : ''}${s.end ? ' έως ' + dFull(s.end) : ''} · ${eur(L.priceAt(s, t).price)}/${hoursTxt(L.priceAt(s, t).dur)}</div></div>
       <div class="amt ${b > 0.005 ? 'neg' : ''}">${Math.abs(b) < 0.005 ? '✓' : eur(b)}</div></div>`; };
     return `<div class="top">${back()}<span class="grow"></span><a class="btn sm" href="#/lessons/edit/new">+ Νέος</a></div>
+    ${linkAllHtml()}
     <h2>Τώρα (${act.length})</h2><div class="list">${act.map(row).join('') || '<div class="item muted">—</div>'}</div>
     ${(() => {   // όσοι σταμάτησαν: ανά σχολική χρονιά (Ιούνιος → Ιούνιος), η πιο πρόσφατη ανοιχτή
       if (!old.length) return '';
@@ -340,7 +346,7 @@ export const allView = {
           <div class="amt muted">${eur(L.lessons({ stu: s.id }).reduce((a, x) => a + x.v, 0))}</div></div>`).join('')}</div></details>`; }).join('');
     })()}`;
   },
-  mount(root, p, ui) { bindBack(root, ui); root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go))); },
+  mount(root, p, ui) { bindBack(root, ui); bindLinkAll(root, ui); root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go))); },
 };
 export { lessonSheet, addDays, DSHORT };
 
