@@ -2,11 +2,11 @@ import { PA, PB, KID, AB, ON, oN, ton, ston } from '../who.js';
 import { esc, eur, today, addDays, monthLabel, dShort, MONTHS_GEN, parseAmount } from '../util.js';
 import { choresCard, bindTicks } from './chores.js';
 import { medsCard, bindMeds } from './meds.js';
-import { movements, debt, totals, fx, dueList } from '../ledger.js';
+import { movements, debt, totals, catMoves, fx, dueList } from '../ledger.js';
 import { dueCard, bindDue } from './paydue.js';
 import { state } from '../store.js';
 import * as store from '../store.js';
-import { sheet, notesCard, bindNotes, confirmCard, bindConfirm } from './lessons/ui.js';
+import { sheet, afterSheet, notesCard, bindNotes, confirmCard, bindConfirm } from './lessons/ui.js';
 import { itemHtml, bindEdit, ICON, newest } from './common.js';
 import { syncBadge, syncedThisSession, lst } from '../main.js';
 import * as LS from '../lessons.js';
@@ -22,7 +22,7 @@ import * as H from '../health.js';
 import { weatherTop, bindWeather } from './weather.js';
 import { homeCard as calExpCard, bindPay as bindCalExp } from './calexp.js';
 
-let viewSel = null, monthOff = 0, allCats = {};
+let viewSel = null, monthOff = 0;
 const LS_KEY = 'homePer';
 let per = (() => { try { return localStorage.getItem(LS_KEY) || 'm'; } catch (_) { return 'm'; } })();
 let rFrom = null, rTo = null;
@@ -42,24 +42,31 @@ function period(t) {
 /** Έσοδα / Έξοδα / Διαφορά της περιόδου → Κινήσεις με το ίδιο διάστημα (και μόνο έσοδα ή μόνο έξοδα) */
 const hl = (from, to, kind) => lst({ q: '', from, to, ...(kind ? { kind } : {}), view: viewSel === 'Κοινά' ? 'home' : 'mine' });
 /**
- * «Πού πήγαν» / «Από πού ήρθαν»: μία λωρίδα για όλο το ποσό και από κάτω οι κατηγορίες με ποσοστό και διαφορά από πέρσι.
- * Χρώμα παίρνουν οι 5 μεγαλύτερες, οι άλλες είναι γκρι και μαζεμένες στα «Υπόλοιπα» (πάτημα = ανοίγουν).
- * Περισσότερα έξοδα από πέρσι = κόκκινο, περισσότερα έσοδα = πράσινο.
+ * «Πού πήγαν» / «Από πού ήρθαν»: μία λωρίδα για όλο το ποσό και από κάτω όλες οι κατηγορίες με ποσοστό και διαφορά από πέρσι.
+ * Τα 12 χρώματα μπαίνουν με τη σειρά των ποσών. Περισσότερα έξοδα από πέρσι = κόκκινο, περισσότερα έσοδα = πράσινο.
  */
-function splitHtml(kind, all, prev, open) {
-  const TOP = 5, sum = all.reduce((a, [, v]) => a + v, 0), fold = all.length > TOP + 1;
-  const col = (i) => `var(--${i < TOP ? `c${i + 1}` : 'c0'})`;
-  const rest = all.slice(TOP), restSum = rest.reduce((a, [, v]) => a + v, 0);
-  const row = (attr, ic, name, v, pv, i) => {
-    const dlt = v - pv, up = dlt > 0, sg = up ? '+' : '−';
-    return `<div class="row sp-row" ${attr}><span class="sp-ic" style="background:${col(i)}">${ic}</span><span class="grow">${name}</span><span class="sp-a"><span class="small muted">${Math.round((v / sum) * 100)}%</span><b>${eur(v)}</b></span>
+const HUES = 12;
+let back = null;      // άνοιξε κίνηση από κατηγορία: με την επιστροφή η Αρχική ξαναπάει εκεί που ήταν
+function splitHtml(kind, all, prev) {
+  const sum = all.reduce((a, [, v]) => a + v, 0), col = (i) => `var(--c${(i % HUES) + 1})`;
+  return `<div class="sp-bar">${all.map(([, v], i) => `<i style="flex:${(v / sum).toFixed(4)} 0 0;background:${col(i)}"></i>`).join('')}</div>`
+    + all.map(([c, v], i) => {
+      const pv = prev.get(c) || 0, dlt = v - pv, up = dlt > 0, sg = up ? '+' : '−', pc = Math.round((v / sum) * 100);
+      return `<div class="row sp-row" data-hcat="${kind}|${esc(c)}"><span class="sp-ic" style="background:${col(i)}">${ICON[c] || '•'}</span><span class="grow">${esc(c)}</span><span class="sp-a"><span class="small muted">${pc || '&lt;1'}%</span><b>${eur(v)}</b></span>
       <span class="small sp-d ${up === (kind === 'Έσοδο') ? 'pos' : 'neg'}">${!pv ? '<span class="muted">νέο</span>' : Math.abs(dlt) < 0.005 ? '<span class="muted">ίδιο</span>' : `${up ? '▲' : '▼'} ${sg}${eur(Math.abs(dlt))}<br><span style="opacity:.8">${sg}${Math.round(Math.abs(dlt) / pv * 100)}%</span>`}</span></div>`;
-  };
-  const parts = [...all.slice(0, TOP).map(([, v]) => v), ...(restSum ? [restSum] : [])];
-  return `<div class="sp-bar">${parts.map((v, i) => `<i style="flex:${(v / sum).toFixed(4)} 0 0;background:${col(i)}"></i>`).join('')}</div>`
-    + (fold && !open ? all.slice(0, TOP) : all).map(([c, v], i) => row(`data-hcat="${kind}|${esc(c)}"`, ICON[c] || '•', esc(c), v, prev.get(c) || 0, i)).join('')
-    + (!fold ? '' : open ? `<div class="center"><button class="btn sm ghost" data-allcats="${kind}">Λιγότερες ▴</button></div>`
-      : row(`data-allcats="${kind}"`, '⋯', `Υπόλοιπα (${rest.length}) ▾`, restSum, rest.reduce((a, [c]) => a + (prev.get(c) || 0), 0), TOP));
+    }).join('');
+}
+/** πάτημα σε κατηγορία: οι κινήσεις της σε φύλλο πάνω από την Αρχική, για να μη χάνεται η θέση στη σελίδα */
+function catSheet(ui, kind, cat, from, to) {
+  const t = today(), rows = catMoves(movements(), viewSel, from, to, kind, cat).sort((a, b) => newest(a.r, b.r));
+  const d = (x) => `${dd(x)}/${x.slice(2, 4)}`;
+  sheet(`<div class="row"><b class="grow mid">${ICON[cat] || '•'} ${esc(cat)}</b><b class="mid ${kind === 'Έσοδο' ? 'pos' : ''}">${eur(rows.reduce((a, x) => a + x.v, 0))}</b></div>
+    <div class="small muted" style="margin:2px 0 8px">${from === to ? d(from) : `${d(from)} – ${d(to)}`} · ${rows.length === 1 ? '1 κίνηση' : `${rows.length} κινήσεις`}</div>
+    <div style="margin:0 -16px">${rows.map(({ r, v }) => itemHtml(r, { showDate: true, today: t, amt: v })).join('')}</div>
+    <button class="btn" data-x>Κλείσιμο</button>`, (el, close) => {
+    el.querySelector('[data-x]').addEventListener('click', close);
+    el.querySelectorAll('[data-edit]').forEach((b, i) => b.addEventListener('click', () => { const { stu } = rows[i].r; close(); afterSheet(() => { back = { y: window.scrollY, t: Date.now() }; ui.go(stu ? `#/lessons/s/${stu}` : `#/edit/${b.dataset.edit}`); }); }));
+  });
 }
 const yb = (s) => `${Number(s.slice(0, 4)) - 1}${s.slice(4)}`;
 
@@ -106,31 +113,30 @@ export default {
         <div ${hl(from, to, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div></div>
         <div ${hl(from, to)}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div></div>
       </div>
-      <div class="small muted center" style="margin-top:6px">${nDays > 1 ? `${nDays} μέρες · έξοδα ${eur(cur.exp / nDays)} τη μέρα<br>` : ''}Ίδια περίοδος πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}${cats.length || incs.length ? '<br>▲▼ = σε σχέση με πέρσι' : ''}</div>
+      <div class="small muted center" style="margin-top:6px">${nDays > 1 ? `${nDays} μέρες · έξοδα ${eur(cur.exp / nDays)} τη μέρα<br>` : ''}Ίδια περίοδος πέρσι: έσοδα ${eur(ly.inc)} · έξοδα ${eur(ly.exp)}</div>
       <div class="row" style="margin:16px 0 2px"><h2 class="grow" style="margin:0 2px">Τελευταίες κινήσεις</h2><a class="h-lnk" href="#/list">όλες ›</a></div>
       <div style="margin:0 -14px">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία</div>'}</div>
     </div>
     ${LS.hasLessons() ? lessonsCard(lessonSum) : ''}
     ${cats.length || incs.length ? `<div class="card">
-      ${cats.length ? `<h2 style="margin-top:2px">Πού πήγαν</h2>${splitHtml('Έξοδο', cats, ly.byCat, allCats['Έξοδο'])}` : ''}
-      ${incs.length ? `<h2 style="margin-top:${cats.length ? 14 : 2}px">Από πού ήρθαν</h2>${splitHtml('Έσοδο', incs, ly.byInc, allCats['Έσοδο'])}` : ''}
+      ${cats.length ? `<h2 style="margin-top:2px">Πού πήγαν</h2>${splitHtml('Έξοδο', cats, ly.byCat)}` : ''}
+      ${incs.length ? `<h2 style="margin-top:${cats.length ? 14 : 2}px">Από πού ήρθαν</h2>${splitHtml('Έσοδο', incs, ly.byInc)}` : ''}
     </div>` : ''}
     <h2>Έρχονται τις επόμενες 14 μέρες</h2>
     <div class="list">${up.length ? up.map((r) => itemHtml(r, { showDate: true, today: t })).join('') : '<div class="item muted">Τίποτα</div>'}</div>`;
   },
   mount(root, p, ui) {
+    if (back) { const { y, t } = back; back = null; if (Date.now() - t < 3e5) queueMicrotask(() => window.scrollTo(0, y)); }      // μετά το scrollTo(0, 0) του render
     H.linkMedLogs();                                   // «💊 Φάρμακο» για αγωγή που τρέχει → ✓ στη δόση της
     bindConfirm(root, ui); bindWeather(root, ui);
-    root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; monthOff = 0; try { localStorage.setItem(LS_KEY, per); } catch (_) { /* private mode */ } ui.render(); }));
-    root.querySelectorAll('[data-allcats]').forEach((el) => el.addEventListener('click', () => { const k = el.dataset.allcats; allCats[k] = !allCats[k]; ui.render(); }));
-    root.querySelectorAll('[name=rf],[name=rt]').forEach((el) => el.addEventListener('change', () => { if (!el.value) return; if (el.name === 'rf') rFrom = el.value; else rTo = el.value; ui.render(); }));
-    const lview = () => (viewSel === 'Κοινά' ? 'home' : viewSel === KID ? 'phil' : 'mine');
     root.querySelectorAll('[data-hcat]').forEach((el) => el.addEventListener('click', () => {
-      const [kind, cat] = el.dataset.hcat.split('|'); const [a, b] = root.querySelector('[data-range]').dataset.range.split('|');
-      window.__listSet?.({ from: a, to: b, q: '', cat, kind, view: lview() }); ui.go('#/list');
+      const [kind, cat] = el.dataset.hcat.split('|'), [a, b] = root.querySelector('[data-range]').dataset.range.split('|'); catSheet(ui, kind, cat, a, b);
     }));
-    root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
-    root.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { viewSel = b.dataset.v; ui.render(); }));
+    const stay = () => { const y = window.scrollY; ui.render(); window.scrollTo(0, y); };      // αλλαγή περιόδου ή ατόμου: η σελίδα μένει εκεί που ήταν
+    root.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; monthOff = 0; try { localStorage.setItem(LS_KEY, per); } catch (_) { /* private mode */ } stay(); }));
+    root.querySelectorAll('[name=rf],[name=rt]').forEach((el) => el.addEventListener('change', () => { if (!el.value) return; if (el.name === 'rf') rFrom = el.value; else rTo = el.value; stay(); }));
+    root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); stay(); }));
+    root.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { viewSel = b.dataset.v; stay(); }));
     root.querySelector('[data-seeno]')?.addEventListener('click', async () => { await setSeen(SEEN_O, String(Date.now())); await setSeen(`${SEEN_O}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-dis]').forEach((b) => b.addEventListener('click', async (e) => {
       e.stopPropagation(); const v = b.dataset.dis, i = v.indexOf('|'); const k = v.slice(0, i), id = v.slice(i + 1);

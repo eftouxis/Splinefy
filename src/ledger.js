@@ -137,6 +137,16 @@ export function totals(list, view, from, to) {
   }
   return { inc, exp, save, inv, sav: save - inv, diff: inc - exp, byCat, byInc };
 }
+/** the movements behind one category of totals(): [{ r, v }], v = the part that counts in this view (same rules, so they add up to the same amount) */
+export function catMoves(list, view, from, to, kind, cat) {
+  const col = Object.fromEntries(VIEWS)[view], out = [];
+  for (const r of list) {
+    const d = r.md || r.d; if (r.kind !== kind || d < from || d > to || (kind === 'Έξοδο' && SAVE.has(r.cat))) continue;
+    if ((r.trip && kind === 'Έξοδο' ? 'Ταξίδι' : r.cat) !== cat) continue;
+    const v = fx(r)[col] || 0; if (v) out.push({ r, v: kind === 'Έσοδο' ? -v : v });
+  }
+  return out;
+}
 
 /** categories that are savings / investments: they leave the account but are not spending */
 export const SAVE = new Set(['Επενδύσεις', 'Αποταμίευση']);

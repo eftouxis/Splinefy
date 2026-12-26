@@ -108,3 +108,17 @@ test('ο Β παίρνει χρήματα από τον λογαριασμό τ�
   await tx(s, { a: 10, kind: 'Μεταφορά', payer: K, for: A }); eq(ab(), 0); eq(kid(), 50);
   await tx(s, { a: 70, kind: 'Μεταφορά', payer: K, for: B, d: '2026-06-10' }); eq(ab(), 0, 'μελλοντική');
 });
+
+test('κινήσεις κατηγορίας: βγάζουν το ίδιο ποσό με το σύνολο της κατηγορίας', async () => {
+  const s = await fresh();
+  await tx(s, { a: 100, cat: 'Σπίτι' }); await tx(s, { a: 30, cat: 'Σπίτι', for: A }); await tx(s, { a: 20, cat: 'Σπίτι', for: B }); await tx(s, { a: 9, cat: 'Σπίτι', d: '2026-04-30' });
+  await tx(s, { a: 60, cat: 'Σπίτι', trip: 'Χωριό' }); await tx(s, { a: 50, cat: 'Επενδύσεις', for: A });
+  await tx(s, { a: 900, kind: 'Έσοδο', cat: 'Μισθός', for: A, d: '2026-04-29', md: '2026-05-01' });
+  const M = L.movements(), f = '2026-05-01', t = '2026-05-31';
+  for (const v of [A, 'Κοινά']) {
+    const T = L.totals(M, v, f, t);
+    for (const [k, by] of [['Έξοδο', T.byCat], ['Έσοδο', T.byInc]]) for (const [c, sum] of by) eq(L.catMoves(M, v, f, t, k, c).reduce((x, y) => x + y.v, 0), cents(sum), `${v} ${c}`);
+  }
+  assert.deepEqual(L.catMoves(M, A, f, t, 'Έξοδο', 'Σπίτι').map((x) => x.v).sort((x, y) => x - y), [30, 50]);
+  assert.equal(L.catMoves(M, A, f, t, 'Έξοδο', 'Ταξίδι').length, 1); assert.equal(L.catMoves(M, A, f, t, 'Έξοδο', 'Επενδύσεις').length, 0);
+});
