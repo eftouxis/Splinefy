@@ -1,5 +1,5 @@
 // Offline + γρήγορο άνοιγμα: η εφαρμογή ανοίγει από τα αποθηκευμένα αρχεία της τρέχουσας έκδοσης.
-const CACHE = 'oikonomika-v362';
+const CACHE = 'oikonomika-v363';
 const FILES = ['./', 'index.html', 'src/boot.js', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'src/main.js', 'src/native.js', 'src/util.js', 'src/who.js', 'src/hlc.js', 'src/idb.js', 'src/store.js', 'src/ledger.js', 'src/recops.js', 'src/remind.js', 'src/chores.js', 'src/views/chores.js', 'src/meds.js', 'src/views/meds.js', 'src/views/apps.js', 'src/gym.js', 'src/views/gym.js', 'src/wizard.js', 'src/views/wizard.js', 'src/phase10.js', 'src/views/phase10.js', 'src/duel.js', 'src/views/duel.js', 'src/views/duelart.js', 'src/views/w531.js', 'src/w531.js', 'src/views/run.js', 'src/run.js', 'src/barcode.js', 'src/codeimg.js', 'src/books.js', 'src/views/books.js', 'src/food.js', 'src/views/food.js', 'src/datefix.js', 'src/season.js', 'src/cards.js', 'src/views/cards.js', 'src/sync.js', 'src/config.js',
   'src/views/common.js', 'src/views/home.js', 'src/weather.js', 'src/views/weather.js', 'src/views/paydue.js', 'src/views/form.js', 'src/views/list.js', 'src/views/settings.js', 'src/views/welcome.js',

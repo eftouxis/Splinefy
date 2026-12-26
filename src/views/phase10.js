@@ -53,9 +53,9 @@ function formHtml() {
     ${F.id || G() ? `<button class="btn ghost" style="width:100%;margin-top:6px" data-cancel>${F.id ? 'Άκυρο' : 'Πίσω στην παρτίδα'}</button>` : ''}</div>`;
 }
 
-// ---- εικόνα της φάσης: μικρά φύλλα ----
-const INK = [['#d8453a', '#fff'], ['#2f6fd0', '#fff'], ['#2e8b4f', '#fff'], ['#f2c230', '#2b2300']];
-const pic = (k) => `<div role="img" aria-label="Παράδειγμα: ${P.PHASES[k]}" style="display:flex;align-items:center;gap:3px;margin-top:6px">${P.SHOW[k].map((a) => a.map(([n, c]) => `<span aria-hidden="true" style="width:23px;height:32px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font:800 13px system-ui;background:${INK[c][0]};color:${INK[c][1]}">${n}</span>`).join('')).join('<b aria-hidden="true" class="muted" style="padding:0 4px">+</b>')}</div>`;
+// ---- εικόνα της φάσης: μικρά φύλλα, ουδέτερα όπου το χρώμα δεν μετράει ----
+const pic = (k) => { const ink = k === P.HUE ? 'background:#a9c8e8;color:#17324d' : 'background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--muted)';
+  return `<div role="img" aria-label="Παράδειγμα: ${P.PHASES[k]}" style="display:flex;align-items:center;gap:3px;margin-top:6px">${P.SHOW[k].map((a) => a.map((n) => `<span aria-hidden="true" style="width:23px;height:32px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;${ink}">${n}</span>`).join('')).join('<b aria-hidden="true" class="muted" style="padding:0 4px">+</b>')}</div>`; };
 
 // ---- ένας γύρος (και στην παρτίδα και στη διόρθωση) ----
 function entryHtml(g, r, x) {
@@ -135,7 +135,7 @@ function histHtml() {
 const li = (a, o) => `<${o ? 'ol' : 'ul'} style="margin:6px 0 0;padding-left:${o ? 26 : 20}px;display:grid;gap:6px">${a.map((x) => `<li>${x}</li>`).join('')}</${o ? 'ol' : 'ul'}>`;
 const p = (t) => `<p style="margin:6px 0 0">${t}</p>`;
 const RULES = [
-  ['Οι 10 φάσεις', `${li(P.PHASES.map((t, k) => `${t}${pic(k)}`), 1)}${p('Τα φύλλα στις εικόνες είναι παράδειγμα. Μόνο στη Φάση 8 μετράει το χρώμα.')}${p('Γίνονται με τη σειρά, μία το πολύ σε κάθε γύρο. Όποιος δεν κάνει τη φάση του, την ξαναπροσπαθεί στον επόμενο γύρο.')}`],
+  ['Οι 10 φάσεις', `${li(P.PHASES.map((t, k) => `${t}${pic(k)}`), 1)}${p('Τα φύλλα στις εικόνες είναι παράδειγμα. Το χρώμα μετράει μόνο στη Φάση 8, γι’ αυτό μόνο εκεί είναι χρωματιστά. Στις άλλες φάσεις μετράει ο αριθμός, σε όποιο χρώμα.')}${p('Γίνονται με τη σειρά, μία το πολύ σε κάθε γύρο. Όποιος δεν κάνει τη φάση του, την ξαναπροσπαθεί στον επόμενο γύρο.')}`],
   ['Πόντοι', `${p('Όποιος βγει γράφει 0. Οι άλλοι γράφουν πόντους για όσα φύλλα τους έμειναν στο χέρι, είτε έκαναν τη φάση είτε όχι:')}<table class="t" style="margin-top:4px"><tr><td>Κάθε φύλλο 1 έως 9</td><td class="r"><b>5</b></td></tr><tr><td>Κάθε φύλλο 10 έως 12</td><td class="r"><b>10</b></td></tr><tr><td>Κάθε Skip (χάνεις σειρά)</td><td class="r"><b>15</b></td></tr><tr><td>Κάθε Wild (μπαλαντέρ)</td><td class="r"><b>25</b></td></tr></table>${p('Οι πόντοι είναι ποινή: όσο λιγότεροι, τόσο καλύτερα.')}`],
   ['Ποιος κερδίζει', p('Όποιος κάνει πρώτος τη Φάση 10, στο τέλος του γύρου. Αν την κάνουν περισσότεροι στον ίδιο γύρο, κερδίζει όποιος από αυτούς έχει τους λιγότερους πόντους. Αν είναι ίσοι και εκεί, ξαναπαίζουν τη Φάση 10 και κερδίζει όποιος βγει πρώτος.')],
   ['Τι σημαίνει το καθένα', li(['<b>Τριάδα, τετράδα, πεντάδα, ζευγάρι:</b> φύλλα με τον ίδιο αριθμό, σε όποιο χρώμα.', '<b>Κέντα:</b> συνεχόμενοι αριθμοί, σε όποιο χρώμα. Κέντα 4 είναι π.χ. 3, 4, 5, 6.', '<b>Ίδιο χρώμα:</b> όποιοι αριθμοί θέλεις, αρκεί να έχουν το ίδιο χρώμα.'])],
