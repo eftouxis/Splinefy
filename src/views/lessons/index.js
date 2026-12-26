@@ -107,7 +107,7 @@ const home = {
       days += `<div class="day ${d === t ? 'today' : gone ? 'gone' : ''}">${dShort(d)}${d === t ? ' · σήμερα' : ''}${hol ? ` · <span class="hol-${hol.kind === 'αργία' ? 'a' : 'g'}">${esc(hol.name)}</span>` : ''}</div>`;
       days += ls.map(lrow).join('').replaceAll('<div class="item" data-lesson', `<div class="item${gone ? ' gone' : ''}" data-lesson`) || (d === t ? '<div class="item muted small">Κανένα μάθημα</div>' : '');
     }
-    const order = sums.sort((a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el'));
+    const order = sums.sort(L.byDebt);
     return `${syncBadge()}${todayC}${planCard()}${confirmCard()}
     ${messagesCard()}
     ${(() => {
@@ -170,7 +170,8 @@ const pick = (p) => (!L.hasLessons() ? denied : PAGES[p[0]] || home);
 const denied = { html: () => `<div class="card">Τα μαθήματα φαίνονται μόνο ${ston(PA)}.</div>` };
 export default {
   live: true,
-  html(p, ui) { return pick(p).html(p.slice(1), ui); },
+  html(p, ui) { if (p[0] !== 's' && p[0] !== 'edit') studentView.leave(); return pick(p).html(p.slice(1), ui); },
+  swipe: (dir, ui) => /^#\/lessons\/s\//.test(location.hash) && studentView.swipe(dir, ui),
   mount(root, p, ui) { pick(p).mount?.(root, p.slice(1), ui); },
 };
 export { MONTHS_GEN, sheet };
