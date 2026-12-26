@@ -116,8 +116,10 @@ const SVG = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const svg = (k) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SVG[k]}</svg>`;
+// γύρω από το κουμπί της Αρχικής: όσο συγχρονίζει τρέχει μια γραμμή (body.syncing), στο τέλος κλείνει πράσινη και το σπιτάκι γίνεται για λίγο ✓ (body.synced)
+const RING = '<svg class="ring" viewBox="0 0 54 54" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="51" height="51" rx="17.5" pathLength="100"/><path d="M18 28l6.5 6.5L37 21" pathLength="100"/></svg>';
 function navHtml(active) {
-  const a = (h, i, t, k, cls = '') => `<a href="${h}" class="${cls} ${active === k ? 'on' : ''}"><span class="i">${svg(i)}</span>${t}</a>`;
+  const a = (h, i, t, k, cls = '') => `<a href="${h}" class="${cls} ${active === k ? 'on' : ''}"><span class="i">${svg(i)}${i === 'home' ? RING : ''}</span>${t}</a>`;
   const les = hasLessons(), off = hasOffice(), extra = les || off;
   // Αρχική in the middle: three on the left, three on the right (Μαθήματα / Γραφείο, Εφαρμογές, Ρυθμίσεις)
   return `<div class="in ${extra ? 'n7' : ''}" style="grid-template-columns:repeat(${extra ? 7 : 6},auto)">${a('#/debts', 'debt', 'Οφειλές', 'debts')}${a('#/stats', 'stats', 'Στατιστικά', 'stats')}${a('#/list', 'list', 'Κινήσεις', 'list')}
@@ -125,6 +127,7 @@ function navHtml(active) {
 }
 
 const unhex = (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } };      // χαλασμένος σύνδεσμος (%E0…): δεν ρίχνει την εφαρμογή
+let navDrawn = '';
 let drawn = { h: '', v: -1, html: '' };          // what the screen shows: page, data version, content
 /** opts.bg: a redraw nobody asked for (sync, calendar): stays at the same scroll position, and nothing is touched when the page would be the same */
 export function render(opts = {}) {
@@ -139,7 +142,8 @@ export function render(opts = {}) {
   app.innerHTML = page;
   view.mount?.(app, params, ui);
   app.querySelectorAll('.tabs').forEach((t) => { const on = t.querySelector('.on'); if (on) t.scrollLeft = on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; });   // the chosen tab in view
-  nav.innerHTML = key === 'welcome' ? '' : navHtml(key);
+  const bar = key === 'welcome' ? '' : navHtml(key);
+  if (bar !== navDrawn) nav.innerHTML = navDrawn = bar;       // ίδια μπάρα: δεν ξαναγράφεται, για να μην κόβεται η κίνηση του συγχρονισμού
   // inside Γραφείο: a second row just above the bar with its sections
   let sub = document.getElementById('subnav');
   const SUBS = {
@@ -213,20 +217,20 @@ async function syncNow(manual = false) {
     if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
-  if (!syncState.err) { document.body.classList.remove('synced'); void document.body.offsetWidth; document.body.classList.add('synced'); setTimeout(() => document.body.classList.remove('synced'), 1600); }   // διακριτικό «έγινε»: πράσινη γραμμή που σβήνει
+  if (!syncState.err) { document.body.classList.remove('synced'); void document.body.offsetWidth; document.body.classList.add('synced'); setTimeout(() => document.body.classList.remove('synced'), 1900); }   // «έγινε»: δες RING
   if (!syncState.fresh && !heldNow) { syncState.fresh = true; import('./remind.js').then((R) => R.push()).catch(() => {}); native.update(); calPrefetch(); try { await (await import('./recops.js')).adoptFirst(); } catch (e) { console.warn('adopt', e); } if (await quiet()) refresh();
     import('./lessons.js').then((L) => { if (L.hasLessons()) import('./views/lessons/ui.js').then((U) => U.gcalAuto(ui)); }).catch(() => {});   // ημερολόγιο μαθημάτων σε κάθε άνοιγμα
   }
 }
 export function refreshSyncBadge() {
-  document.body.classList.toggle('syncing', !!syncState.busy);          // λεπτή κινούμενη γραμμή στην κορυφή όσο συγχρονίζει
+  document.body.classList.toggle('syncing', !!syncState.busy);          // γραμμή γύρω από το κουμπί της Αρχικής: δες RING
   const b = document.querySelector('[data-syncbadge]'); if (!b) return;
   b.outerHTML = syncBadge();
 }
 export function syncBadge() {
   const s = syncState;
   if (s.busy && Date.now() - (s.since || 0) > 12000) return `<button class="sync sync-alert" data-syncbadge><span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> ${s.msg ? String(s.msg).replace(/[<>&"]/g, '') : 'συγχρονισμός…'}</button>`;
-  // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή στην κορυφή · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
+  // φαίνεται μόνο όταν κάτι δεν πάει καλά· όσο συγχρονίζει: η γραμμή γύρω από την Αρχική · χειροκίνητα: Ρυθμίσεις ή τράβηγμα προς τα κάτω
   if (!s.busy && s.offline) return `<button class="sync sync-alert" data-syncbadge data-syncnow>📴 χωρίς ίντερνετ · δείχνει τα αποθηκευμένα</button>`;
   if (!s.busy && s.signin) return `<button class="sync err sync-alert" data-syncbadge data-syncnow>🔑 όχι συγχρονισμένο · πάτα για σύνδεση</button>`;
   if (!s.busy && s.err) return `<button class="sync err sync-alert" data-syncbadge data-syncnow title="${esc(s.err)}">⚠ όχι συγχρονισμένο · πάτα</button>`;
