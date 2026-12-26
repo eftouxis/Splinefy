@@ -121,9 +121,9 @@ const RING = '<svg class="ring" viewBox="0 0 54 54" fill="none" aria-hidden="tru
 function navHtml(active) {
   const a = (h, i, t, k, cls = '') => `<a href="${h}" class="${cls} ${active === k ? 'on' : ''}"><span class="i">${svg(i)}${i === 'home' ? RING : ''}</span>${t}</a>`;
   const les = hasLessons(), off = hasOffice(), extra = les || off;
-  // Αρχική in the middle: three on the left, three on the right (Μαθήματα / Γραφείο, Εφαρμογές, Ρυθμίσεις)
-  return `<div class="in ${extra ? 'n7' : ''}" style="grid-template-columns:repeat(${extra ? 7 : 6},auto)">${a('#/debts', 'debt', 'Οφειλές', 'debts')}${a('#/stats', 'stats', 'Στατιστικά', 'stats')}${a('#/list', 'list', 'Κινήσεις', 'list')}
-    ${a('#/', 'home', 'Αρχική', 'home', 'plus')}${les ? a('#/lessons', 'book', 'Μαθήματα', 'lessons') : ''}${off ? a('#/office', 'brief', 'Γραφείο', 'office') : ''}${a('#/apps', 'apps', 'Εφαρμογές', 'apps')}${a('#/settings', 'gear', 'Ρυθμίσεις', 'settings')}</div>`;
+  // Αρχική exactly in the middle: the two sides (.sd) are equally wide whatever their labels are, three on the left, three on the right (Μαθήματα / Γραφείο, Εφαρμογές, Ρυθμίσεις)
+  return `<div class="in ${extra ? 'n7' : ''}"><div class="sd">${a('#/debts', 'debt', 'Οφειλές', 'debts')}${a('#/stats', 'stats', 'Στατιστικά', 'stats')}${a('#/list', 'list', 'Κινήσεις', 'list')}</div>
+    ${a('#/', 'home', 'Αρχική', 'home', 'plus')}<div class="sd">${les ? a('#/lessons', 'book', 'Μαθήματα', 'lessons') : ''}${off ? a('#/office', 'brief', 'Γραφείο', 'office') : ''}${a('#/apps', 'apps', 'Εφαρμογές', 'apps')}${a('#/settings', 'gear', 'Ρυθμίσεις', 'settings')}</div></div>`;
 }
 
 const unhex = (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } };      // χαλασμένος σύνδεσμος (%E0…): δεν ρίχνει την εφαρμογή
