@@ -303,16 +303,16 @@ td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--m
 .cash-pop { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 9999; pointer-events: none; max-width: 90vw; animation: cashpop 1.7s ease-out forwards; filter: drop-shadow(0 6px 12px #0004); }
 @keyframes cashpop { 0% { opacity: 0; transform: translate(-50%, -120%) rotate(-6deg) scale(.8); } 25% { opacity: 1; transform: translate(-50%, -50%) rotate(2deg) scale(1.05); } 40% { transform: translate(-50%, -50%) rotate(0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 30%) scale(.9); } }
 /* 🎉 «Καταχωρίστηκε» (src/done.js): κάρτα που σκάει στη μέση, χαρτονομίσματα που πετάνε (έξοδο) ή πέφτουν (έσοδο) */
-.done { position: fixed; inset: 0; z-index: 9998; pointer-events: none; overflow: hidden; display: grid; place-items: center; }
+.donefx { position: fixed; inset: 0; z-index: 9998; pointer-events: none; overflow: hidden; display: grid; place-items: center; }
 .done-c { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; width: min(78vw, 300px); padding: 22px 18px 18px; border-radius: 24px; background: var(--card); color: var(--ink); border: 2px solid var(--dc); box-shadow: 0 12px 40px #0005; animation: done-c 2.6s both; }
-.done { --dc: var(--blue); } .done.out { --dc: var(--red); } .done.in { --dc: var(--green); }
+.donefx { --dc: var(--blue); } .donefx.out { --dc: var(--red); } .donefx.in { --dc: var(--green); }
 .done-i { position: relative; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: var(--chip); font-size: 40px; animation: done-i .7s .2s both; }
 .done-i b { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--green-b); color: #fff; font-size: 17px; border: 3px solid var(--card); animation: done-ok .4s .55s cubic-bezier(.3, 1.8, .5, 1) both; }
 .done-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
 .done-s { font-size: 17px; font-weight: 700; } .done-a { font-size: 32px; font-weight: 800; letter-spacing: -.5px; color: var(--dc); font-variant-numeric: tabular-nums; } .done-w { font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
 .done-fly { position: absolute; left: 50%; top: 50%; } .done-fly i { position: absolute; transform: translate(-50%, -50%); opacity: 0; filter: drop-shadow(0 4px 8px #0004); } .done-fly img { display: block; max-width: none; }
-.done.out .done-fly i { animation: done-out 1.5s ease-in both; } .done.in .done-fly i { animation: done-in 1.3s ease-in both; } .done.trf .done-fly i { animation: done-trf 1.5s ease-in-out both; }
-.done.small-d { place-items: start center; } .small-d .done-c { flex-direction: row; text-align: left; width: auto; max-width: 92vw; margin-top: calc(8px + env(safe-area-inset-top)); padding: 8px 16px 8px 10px; border-radius: 18px; animation: done-s 1.8s both; }
+.donefx.out .done-fly i { animation: done-out 1.5s ease-in both; } .donefx.in .done-fly i { animation: done-in 1.3s ease-in both; } .donefx.trf .done-fly i { animation: done-trf 1.5s ease-in-out both; }
+.donefx.small-d { place-items: start center; } .small-d .done-c { flex-direction: row; text-align: left; width: auto; max-width: 92vw; margin-top: calc(8px + env(safe-area-inset-top)); padding: 8px 16px 8px 10px; border-radius: 18px; animation: done-s 1.8s both; }
 .small-d .done-i { flex: none; width: 44px; height: 44px; font-size: 24px; } .small-d .done-i b { width: 20px; height: 20px; font-size: 11px; border-width: 2px; } .small-d .done-s { display: none; } .small-d .done-a { font-size: 20px; }
 @keyframes done-c { 0% { opacity: 0; transform: scale(.4) rotate(-6deg); } 12% { opacity: 1; transform: scale(1.08) rotate(2deg); } 19% { transform: scale(.97) rotate(-1deg); } 26%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px) scale(.9); } }
 @keyframes done-s { 0% { opacity: 0; transform: translateY(-120%); } 18% { opacity: 1; transform: translateY(6px); } 28%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-120%); } }
@@ -322,7 +322,9 @@ td[data-lst] { text-decoration: underline dotted; text-decoration-color: var(--m
 @keyframes done-in { 0% { opacity: 0; transform: translate(calc(-50% + var(--x)), -62vh) rotate(var(--r)); } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
 @keyframes done-trf { 0% { opacity: 0; transform: translate(-75vw, -50%) rotate(-12deg); } 20%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(60vw, -50%) rotate(12deg); } }
 @keyframes done-calm { 0%, 100% { opacity: 0; } 10%, 88% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .done-fly { display: none; } .done .done-c { animation-name: done-calm; } .done-i, .done-i b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .done-fly { display: none; } .donefx .done-c { animation-name: done-calm; } .done-i, .done-i b { animation: none; } }
+/* παρατεταμένο πάτημα σε μαθητή (views/lessons/press.js): να μη διαλέγεται το κείμενο */
+[data-hold], [data-stu]:not([data-stu=""]), [data-gostu], [data-lesson], [data-go^="#/lessons/s/"], [data-nav^="#/lessons/s/"], a[href^="#/lessons/s/"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* ρολόι με δείκτες (src/datefix.js) */
 .clk-bg { z-index: 40; }
 .clk { max-width: 360px; touch-action: none; }

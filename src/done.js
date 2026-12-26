@@ -13,9 +13,9 @@ const say = (kind) => { const l = (SAY[kind] || SAY['Μεταφορά']).filter(
 
 /** x = {kind, a, icon, what, note} · small: μικρή κάρτα πάνω (Καταχώριση και νέα: το ποσό και το πληκτρολόγιο μένουν ελεύθερα) */
 export function done(x, small = false) {
-  document.querySelectorAll('.done').forEach((e) => e.remove());
+  document.querySelectorAll('.donefx').forEach((e) => e.remove());
   const out = x.kind === 'Έξοδο', inc = x.kind === 'Έσοδο';
-  const d = document.createElement('div'); d.className = `done ${out ? 'out' : inc ? 'in' : 'trf'}${small ? ' small-d' : ''}`; d.setAttribute('role', 'status');
+  const d = document.createElement('div'); d.className = `donefx ${out ? 'out' : inc ? 'in' : 'trf'}${small ? ' small-d' : ''}`; d.setAttribute('role', 'status');
   const bits = small ? [] : split(x.a, 7);
   const fly = bits.map((v, i) => {
     const side = bits.length > 1 ? (i / (bits.length - 1)) * 2 - 1 : 0.25;      // -1 αριστερά … 1 δεξιά

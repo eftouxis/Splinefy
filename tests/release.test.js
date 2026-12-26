@@ -16,3 +16,8 @@ test('κάθε import δείχνει σε αρχείο που υπάρχει', (
 });
 test('σύνταξη όλων των αρχείων', () => { for (const f of [...src, 'sw.js']) execFileSync(process.execPath, ['--check', new URL(f, root).pathname], { stdio: 'pipe' }); });
 test('έκδοση και CACHE υπάρχουν', () => { assert.match(read('src/config.js'), /VERSION = '\d+\.\d{3}'/); assert.match(read('sw.js'), /CACHE = 'oikonomika-v\d+'/); });
+
+test('styles.css: η σκέτη κλάση «done» δεν έχει δικό της στυλ (τη φοράνε και οι μέρες στο ημερολόγιο του μαθητή)', () => {
+  const css = read('styles.css');
+  assert.equal(/(^|[},]\s*)\.done\s*[{,]/m.test(css), false);
+});

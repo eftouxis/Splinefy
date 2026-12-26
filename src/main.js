@@ -10,6 +10,7 @@ import settings from './views/settings.js';
 import welcome, { prefill } from './views/welcome.js';
 import * as W from './who.js';
 import lessons from './views/lessons/index.js';
+import { bindPress } from './views/lessons/press.js';
 import rec from './views/rec.js';
 import cats from './views/cats.js';
 import stats from './views/stats.js';
@@ -361,6 +362,7 @@ start().catch((e) => { console.error('start', e); if (!window.__splinefyUp) wind
 
 // Κινήσεις από το μενού / «Όλες οι κινήσεις»: καθαρή σελίδα (χωρίς την παλιά αναζήτηση). Το «‹ πίσω» από μια κίνηση την κρατάει.
 document.addEventListener('click', (e) => { if (e.target.closest?.('a[href="#/list"]')) window.__listSet?.({ q: '', clear: 1 }); }, true);
+bindPress(ui);      // πριν από τους άλλους χειριστές, για να κρύβει το πάτημα μετά το παρατεταμένο
 // Πατήσιμες πληροφορίες σε όλη την εφαρμογή: data-nav="#/…" ανοίγει τη σελίδα, data-lst='{…}' ανοίγει τις Κινήσεις με φίλτρο.
 // Πριν από τους χειριστές των καρτών (capture), ώστε μια γραμμή μέσα σε κάρτα να πηγαίνει στο δικό της σημείο· κουμπιά μέσα στη γραμμή κρατάνε τη δική τους δουλειά.
 document.addEventListener('click', (e) => {
