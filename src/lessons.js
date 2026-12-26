@@ -193,14 +193,10 @@ export function rateChange(pr, was, now) {
 }
 /** σειρά της λίστας στην αρχική των Μαθημάτων: πρώτα όποιος έχει υπόλοιπο, τα μεγαλύτερα χρέη πάνω, μετά αλφαβητικά */
 export const byDebt = (a, b) => (Math.abs(b.bal) > 0.005) - (Math.abs(a.bal) > 0.005) || b.bal - a.bal || a.s.name.localeCompare(b.s.name, 'el');
-/** οι καρτέλες που περνάνε με σύρσιμο μαζί με αυτού του μαθητή (ids): όσοι είναι στην αρχική των Μαθημάτων με την ίδια σειρά · όσοι σταμάτησαν μεταξύ τους · παλιά χρονιά: η ίδια χρονιά */
+/** οι μαθητές που περνάνε με ◀ ▶ και σύρσιμο (ids): μόνο οι ενεργοί, με τη σειρά της αρχικής των Μαθημάτων. Από κάποιον που σταμάτησε (ακόμα κι αν χρωστάει) ή παλιά χρονιά: κανείς */
 export function peers(id) {
-  const st = student(id); if (!st) return [];
-  if (st.archived) return archive().filter((s) => s.archived === st.archived).map((s) => s.id);
-  const rows = students().map((s) => ({ s, bal: balance(s.id) })), now = (x) => isActive(x.s) || x.bal > 0.005;
-  if (now(rows.find((x) => x.s.id === id))) return rows.filter(now).sort(byDebt).map((x) => x.s.id);
-  const y = (s) => yearOf(s.end || s.start || today());
-  return rows.filter((x) => !now(x)).sort((a, b) => y(b.s) - y(a.s) || label(a.s).localeCompare(label(b.s), 'el')).map((x) => x.s.id);
+  const act = students().filter((s) => isActive(s)); if (!act.some((s) => s.id === id)) return [];
+  return act.map((s) => ({ s, bal: balance(s.id) })).sort(byDebt).map((x) => x.s.id);
 }
 /** «now» student: not stopped, and has a lesson in the last 45 / next 60 days or a running schedule (no yearly bookkeeping) */
 export function isActive(st, d = today()) {

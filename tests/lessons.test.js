@@ -55,11 +55,13 @@ test('φόρμα μαθητή: νέα τιμή μόνο όταν άλλαξε τ
   assert.deepEqual(L.rateChange(pr, was, { price: 40, dur: 1.5 }), { price: 40, dur: 1.5 });
   assert.deepEqual(L.rateChange({}, { price: null, dur: 1 }, { price: 20, dur: 1 }), { price: 20, dur: 1 });   // δεν είχε τιμή
 });
-test('σύρσιμο στις καρτέλες: σειρά όπως στην αρχική, όσοι σταμάτησαν και οι παλιές χρονιές χωριστά', async () => {
+test('σύρσιμο στις καρτέλες: μόνο οι ενεργοί, με τη σειρά της αρχικής', async () => {
   const s = await setup();                                                                             // s1 χρωστάει 40
   const add = (id, name, f) => s.put(SP, id, { type: 'student', name, full: name, price: 20, dur: 1, start: '2026-05-01', ...f });
-  await add('s2', 'Βασίλης'); await add('s3', 'Άννα'); await add('o1', 'Λήδα', { start: '2024-10-01', end: '2025-05-30' }); await add('o2', 'Φοίβος', { start: '2025-10-01', end: '2026-01-30' });
-  await add('a1', 'Ηρώ', { archived: 2022 }); await add('a2', 'Νίκη', { archived: 2021 }); await add('a3', 'Ζωή', { archived: 2022 });
-  assert.deepEqual(L.peers('s2'), ['s1', 's3', 's2']); assert.deepEqual(L.peers('o1'), ['o2', 'o1']); assert.deepEqual(L.peers('a1'), ['a3', 'a1']); assert.deepEqual(L.peers('x'), []);
+  await add('s2', 'Βασίλης'); await add('s3', 'Άννα'); await add('a1', 'Ηρώ', { archived: 2022 }); await add('a2', 'Νίκη', { archived: 2022 });
+  await add('o1', 'Λήδα', { start: '2025-10-01', end: '2026-01-30', open: 50 }); await add('o2', 'Φοίβος', { start: '2025-10-01', end: '2026-01-30' });
+  assert.equal(L.balance('o1'), 50);                                                                   // σταμάτησε και χρωστάει: όχι στη σειρά
+  assert.deepEqual(L.peers('s2'), ['s1', 's3', 's2']); for (const x of ['o1', 'o2', 'a1', 'x']) assert.deepEqual(L.peers(x), [], x);
   await pay(s, 40, '2026-05-13', 'p1'); assert.deepEqual(L.peers('s2'), ['s3', 's2', 's1']);           // κανείς δεν χρωστάει: αλφαβητικά
+  await s.put(SP, 's3', { end: '2026-05-10' }); assert.deepEqual(L.peers('s2'), ['s2', 's1']);          // σταμάτησε: βγαίνει μόνος του
 });
