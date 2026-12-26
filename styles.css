@@ -1,14 +1,14 @@
 :root {
   --bg: #f4f6f8; --card: #ffffff; --ink: #1d2733; --muted: #6b7a86; --line: #e3e8ed;
-  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c0: #93a3b0;   /* κατηγορίες στη λωρίδα της Αρχικής, c0 = υπόλοιπα */
+  --c1: #5f8cbd; --c2: #d9a773; --c3: #8f73aa; --c4: #7cb8a2; --c5: #bd6876; --c0: #a9b5be;   /* κατηγορίες στη λωρίδα της Αρχικής, c0 = υπόλοιπα */
   --brand: #1f3a4d; --teal: #2a9d8f; --red: #c0392b; --green: #2e7d32; --amber: #e9a23b; --blue: #2c6fad; --red-b: #c0392b; --green-b: #2e7d32;   /* -b: γέμισμα κουμπιού με άσπρα γράμματα */
   --chip: #eef2f5; --shadow: 0 1px 2px rgba(16, 32, 48, .06), 0 4px 14px rgba(16, 32, 48, .06);
   --radius: 16px; --nav: 64px;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --bg: #10161c; --card: #19222b; --ink: #e8eef3; --muted: #93a3b0; --line: #26313b; --brand: #9cc3dc; --chip: #22303b; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c0: #66757f; --shadow: none; --red: #ee7f72; --green: #6cc070; --blue: #7fb2e0; }
+  :root:not([data-theme="light"]) { --bg: #10161c; --card: #19222b; --ink: #e8eef3; --muted: #93a3b0; --line: #26313b; --brand: #9cc3dc; --chip: #22303b; --c1: #7ba3cf; --c2: #dcbd84; --c3: #a184b8; --c4: #86bda3; --c5: #c98079; --c0: #56646f; --shadow: none; --red: #ee7f72; --green: #6cc070; --blue: #7fb2e0; }
 }
-:root[data-theme="dark"] { --bg: #10161c; --card: #19222b; --ink: #e8eef3; --muted: #93a3b0; --line: #26313b; --brand: #9cc3dc; --chip: #22303b; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c0: #66757f; --shadow: none; --red: #ee7f72; --green: #6cc070; --blue: #7fb2e0; }
+:root[data-theme="dark"] { --bg: #10161c; --card: #19222b; --ink: #e8eef3; --muted: #93a3b0; --line: #26313b; --brand: #9cc3dc; --chip: #22303b; --c1: #7ba3cf; --c2: #dcbd84; --c3: #a184b8; --c4: #86bda3; --c5: #c98079; --c0: #56646f; --shadow: none; --red: #ee7f72; --green: #6cc070; --blue: #7fb2e0; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom)); }
