@@ -42,8 +42,7 @@ export const editView = {
   html([id]) {
     const st = id === 'new' ? null : L.student(id);
     const t = today(); const pr = st ? L.priceAt(st) : {}, at = st ? seat(id) : {};
-    const arrow = (dir, to, i, l) => `<button class="btn sm ghost" data-step="${dir}" aria-label="${l}" style="min-width:40px;min-height:40px" ${to ? '' : 'disabled'}>${i}</button>`;
-    return `<div class="top">${back(st ? `#/lessons/s/${st.id}` : '#/lessons')}<h1 ${st ? 'class="swp"' : ''} style="min-width:0">${st ? 'Επεξεργασία μαθητή' : 'Νέος μαθητής'}${at.tag || ''}</h1>${at.tag ? arrow(-1, at.prev, '◀', 'Προηγούμενος μαθητής') + arrow(1, at.next, '▶', 'Επόμενος μαθητής') : ''}</div>
+    return `<div class="top">${back(st ? `#/lessons/s/${st.id}` : '#/lessons')}<h1 ${st ? 'class="swp"' : ''} style="min-width:0">${st ? 'Επεξεργασία μαθητή' : 'Νέος μαθητής'}${at.tag || ''}</h1>${at.arrows || ''}</div>
     <div class="card">
       ${linkHtml(st)}
       <label class="f"><span>Ονοματεπώνυμο</span><input name="full" value="${esc(st?.full || st?.name || '')}"></label>
@@ -71,7 +70,7 @@ export const editView = {
         ${(st?.rates || []).length ? `<div class="small muted">Αλλαγές τιμής: ${st.rates.map((r) => `${dFull(r.from)}: ${eur(r.price)} / ${hoursTxt(r.dur)}`).join(' · ')}</div>` : ''}
       </details>
     </div>
-    <div class="${at.next ? 'grid2' : ''}"><button class="btn primary" style="width:100%" data-save>${st ? 'Αποθήκευση' : 'Προσθήκη μαθητή'}</button>${at.next ? '<button class="btn" style="width:100%" data-step="1">Επόμενος ›</button>' : ''}</div>
+    <div class="${at.tag ? 'grid2' : ''}"><button class="btn primary" style="width:100%" data-save>${st ? 'Αποθήκευση' : 'Προσθήκη μαθητή'}</button>${at.tag ? '<button class="btn" style="width:100%" data-step="1">Επόμενος ›</button>' : ''}</div>
     ${st ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή μαθητή</button>` : ''}`;
   },
   mount(root, [id], ui) {
