@@ -46,6 +46,7 @@ import { hasLessons } from './lessons.js';
 import { autoCalc } from './views/calc.js';
 import { initDateFix } from './datefix.js';
 import { decorate } from './season.js';
+import { initKeys } from './keys.js';
 import weatherView from './views/weather.js';
 
 import { sheetHistory, sheetClosed, afterSheet, backPending, tr } from './views/lessons/ui.js';
@@ -252,7 +253,7 @@ async function start() {
   catch (e) { setTimeout(() => ui.toast('Σύνδεση: ' + e.message, 4000), 300); }
   await store.init(); if (!W.ready) store.state.user = null;      // πρώτα τα ονόματα: ούτε σελίδες ούτε συγχρονισμός χωρίς αυτά
   syncState.last = (await store.kv.get('lastSync')) || 0;
-  autoCalc(); initDateFix();
+  autoCalc(); initDateFix(); initKeys();
   // reopen where you left off (not inside a half-filled form)
   try { const last = localStorage.getItem('lastHash'), seen = Number(localStorage.getItem('lastSeen') || 0);       // back where you were only if it was a few minutes ago
     if ((!location.hash || location.hash === '#/' || location.hash === '#') && last && last !== '#/' && !FORM.test(last) && !/^#\/cards\//.test(last) && Date.now() - seen < (/^#\/(wizard|duel|phase10)/.test(last) ? 60 : 2) * 60000) history.replaceState(null, '', last); } catch (_) { /* */ }

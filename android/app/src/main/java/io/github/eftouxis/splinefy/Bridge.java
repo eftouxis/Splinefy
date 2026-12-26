@@ -40,6 +40,9 @@ public class Bridge {
 
     @JavascriptInterface public void keepAwake(boolean on) { a.keepAwake(on); }
 
+    /** ⌨️ the page has put the cursor in a field: show the keyboard (from a widget there was no tap in the page, so the WebView does not) */
+    @JavascriptInterface public void keyboard() { a.runOnUiThread(a::showKeyboard); }
+
     @JavascriptInterface public void shareText(String text) {
         Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         a.runOnUiThread(() -> a.startActivity(Intent.createChooser(i, null)));

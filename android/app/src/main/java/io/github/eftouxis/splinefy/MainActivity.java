@@ -247,6 +247,29 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.__contact&&window.__contact(" + org.json.JSONObject.quote(n) + "," + org.json.JSONObject.quote(name) + ")", null);
     }
 
+    /** until when the page's request for the keyboard counts: the window may not be in front yet when a widget opens the app */
+    private long keysUntil;
+
+    void showKeyboard() {
+        keysUntil = android.os.SystemClock.uptimeMillis() + 3000;
+        web.requestFocus();
+        web.postDelayed(this::tryKeyboard, 80);          // the WebView needs a moment to tell Android about the field
+    }
+
+    private void tryKeyboard() {
+        if (keysUntil == 0 || !hasWindowFocus()) return;                // onWindowFocusChanged comes back here
+        if (android.os.SystemClock.uptimeMillis() > keysUntil) { keysUntil = 0; return; }
+        android.view.inputmethod.InputMethodManager im = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (im.isActive(web) && im.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)) keysUntil = 0;
+        else web.postDelayed(this::tryKeyboard, 120);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && keysUntil != 0) web.postDelayed(this::tryKeyboard, 80);
+    }
+
     void keepAwake(boolean on) {
         runOnUiThread(() -> {
             if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

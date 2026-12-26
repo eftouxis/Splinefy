@@ -22,6 +22,9 @@ import * as DUP from '../dups.js';
 import * as H from '../health.js';
 import { parseRx } from '../meds.js';
 import { rxSheet } from './meds.js';
+import { icon } from './common.js';
+import { type } from '../keys.js';
+import { done } from '../done.js';
 
 /** «Καταχωρίστηκε 01/12 12:31 · Α · Αλλαγή …» — ό,τι ξέρουμε (οι κινήσεις από την αρχική εισαγωγή δεν έχουν ώρα) */
 function metaTxt(m) {
@@ -472,7 +475,9 @@ export default {
     bA?.addEventListener('input', () => fill(bA, bX)); bX?.addEventListener('input', () => fill(bX, bA));
     root.querySelector('[name=mm]')?.addEventListener('change', () => { read(); f.mmTouched = 1; });
     root.querySelector('[name=desc]')?.addEventListener('blur', () => { if ((f.cat !== 'Μισθός' && f.cat !== 'Ιδιαίτερα') || f.mmTouched) return; read(); const m = monthFromText(`${f.desc} ${f.note || ''}`, f.d); if (m && m !== f.mm) { f.mm = m; ui.render(); } });
-    if (!f.id && !f.a) setTimeout(() => root.querySelector('[name=a]')?.focus(), 50);
+    // νέα κίνηση: έτοιμη για το ποσό, με το πληκτρολόγιο ανοιχτό. Μόνο στο άνοιγμα: όταν η φόρμα ξαναχτίζεται αργότερα, μένεις στο πεδίο που πάτησες
+    f._open ??= Date.now();
+    if (!f.id && !f.a && Date.now() - f._open < 1500) setTimeout(() => type(root.querySelector('[name=a]')), 50);
     root.querySelector('[data-freq]')?.addEventListener('change', () => { read(); f.rep = true; ui.render(); });
     const upBurden = () => {
       const ib = root.querySelector('[data-incsplit]'); if (ib) { read(); const a = parseAmount(f.a) || 0; ib.innerHTML = !a ? '' : `Μοιράζεται: ${PA} <b>${eur(a / 2)}</b> · ${PB} <b>${eur(a / 2)}</b>`; }
@@ -607,19 +612,20 @@ export default {
         else await store.put(f.sp, f.id, rec);
         if (!f._txId) { f._txSp = f.sp; f._txId = f.id; }
       } else {
-        const tsp = targetSpace(f);
+        const tsp = targetSpace(f); let note = '';
         const nInst = (f.inst === true || f.inst === 'on') && f.kind === 'Έξοδο' && amt >= 100 ? Number(f.instn || 12) : 0;
         if (nInst >= 2) {                                        // δόσεις: το ποσό μοιράζεται σε μηνιαίες κινήσεις «… (δόση 1/12)»
           const parts = installments(rec, nInst); for (const x of parts) await store.put(tsp, null, x);
-          ui.toast(`Καταχωρίστηκαν ${nInst} δόσεις των ${eur(parts[0].a)} ✓`);
+          note = `💳 ${nInst} δόσεις των ${eur(parts[0].a)}`;
         } else { f._txSp = tsp; f._txId = await store.put(tsp, null, rec); }
         if (nInst >= 2) { /* οι δόσεις δεν γίνονται και επαναλαμβανόμενο */ } else if (f.rep && (f.rep === true || f.rep === 'on')) {        // from now on it is a recurring item (starts at the next time)
           const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 }; const [u, e] = [fr.unit, fr.every];
           const next = u === 'd' ? addDays(f.d, e) : addMonths(f.d, e);
           await store.put(tsp, null, { type: 'rec', name: rec.desc || rec.cat, a: rec.a, cat: rec.cat, kind: rec.kind, payer: rec.payer, for: rec.for, unit: u, every: e, start: next, dom: u === 'm' && Number(f.d.slice(8)) > Number(next.slice(8)) ? Number(f.d.slice(8)) : null, oth: rec.oth || null, both: null, ...splitRec(rec) });
           await RO.adoptFirst();        // this movement is its first time
-          ui.toast('Καταχωρίστηκε ✓ και μπήκε στα επαναλαμβανόμενα');
-        } else if (nInst < 2) ui.toast('Καταχωρίστηκε ✓');
+          note = '↻ Μπήκε και στα επαναλαμβανόμενα';
+        }
+        done({ kind: rec.kind, a: amt, icon: rec.kind === 'Μεταφορά' ? '🤝' : icon(rec), what: rec.desc || rec.cat, note }, again);
       }
       if (f.ce && !f.id) { const ce = f.ce; f.ce = null; import('../calexp.js').then((CE) => CE.done(ce)).catch(() => {}); }        // 💶 από συμβάν του ημερολογίου: δεν ξαναρωτάει
       const rxTodo = await hvSave(f, rec, f._txSp, f._txId).catch(() => null);

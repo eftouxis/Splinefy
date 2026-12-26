@@ -16,6 +16,12 @@ export function split(a, max = 14) {
 }
 const lbl = (v) => (v >= 1 ? `${v} €` : `${Math.round(v * 100)} λεπτά`);
 
+/** ένα χαρτονόμισμα ή κέρμα μόνο του, στην ίδια κλίμακα με το html() */
+export function img(v, h) {
+  const k = h / 82, [w, hh] = NMM[v] || [CMM[v] * 1.6, CMM[v] * 1.6];
+  return `<img src="${src(v)}" alt="" width="${Math.round(w * k)}" height="${Math.round(hh * k)}" style="border-radius:${v >= 5 ? '4px' : '50%'}">`;
+}
+
 /** σειρά από χαρτονομίσματα/κέρματα (ύψος h px = ύψος του 500άρικου), που επικαλύπτονται όταν είναι πολλά */
 export function html(a, h = 28) {
   const xs = split(a); if (!xs.length) return '';
