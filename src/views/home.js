@@ -10,6 +10,7 @@ import { sheet, afterSheet, notesCard, bindNotes, confirmCard, bindConfirm } fro
 import { itemHtml, bindEdit, ICON, newest } from './common.js';
 import { syncBadge, syncedThisSession, lst } from '../main.js';
 import * as LS from '../lessons.js';
+import { coming } from '../namedays.js';
 import * as PP from '../people.js';
 import * as PL from '../plan.js';
 import * as K from '../cars.js';
@@ -101,7 +102,7 @@ export default {
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card" data-range="${from}|${to}">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
@@ -159,6 +160,14 @@ export default {
     bindEdit(root, ui); bindDue(root, ui, () => dueList(false));
   },
 };
+/** 🎉 ποιος μαθητής ή γονιός γιορτάζει ή έχει γενέθλια σήμερα και τις επόμενες 3 μέρες */
+function feastCard(t) {
+  const l = coming(3, t); if (!l.length) return '';
+  const when = (d) => (d === t ? '<b>σήμερα</b>' : d === addDays(t, 1) ? 'αύριο' : dShort(d)), dm = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+  const txt = (x) => (x.k === 'bday' ? `έχει γενέθλια${x.age ? `, γίνεται ${x.age}` : ''}` : `γιορτάζει${x.also.length ? ` <span class="muted">(ή ${x.also.map(dm).join(', ')})</span>` : ''}`);
+  return `<div class="card" style="border-left:4px solid var(--amber)"><b>🎉 Γιορτές και γενέθλια</b>
+    ${l.map((x) => `<div class="row" style="margin-top:8px;gap:8px;align-items:baseline;cursor:pointer${x.d === t ? '' : ';opacity:.75'}" data-stu="${esc(x.stu)}"><span class="grow" style="overflow-wrap:anywhere">${x.k === 'bday' ? '🎂' : '🎉'} <b>${esc(x.who)}</b> ${txt(x)}${x.k === 'par' ? `<br><span class="small muted">${x.kids.length > 1 ? 'παιδιά' : 'παιδί'}: ${x.kids.map(esc).join(', ')}</span>` : ''}</span><span class="small" style="flex:none">${when(x.d)}</span></div>`).join('')}</div>`;
+}
 const SEEN_O = 'seenOther';
 /** «OK» on a news card counts on every device of the same person: kept in their personal space (synced), and on this device */
 const seenRec = () => store.records('pref', [PL.goalSpace()]).find((r) => r.id === 'seen') || {};

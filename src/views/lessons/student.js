@@ -1,6 +1,7 @@
 // #/lessons/s/<id> — the student's card (like the Excel sheet of each student)
 import { esc, eur, today, addDays, dShort, dFull, MONTHS, MSHORT, pad, parseISO } from '../../util.js';
 import * as L from '../../lessons.js';
+import { about } from '../../namedays.js';
 import { lessonSheet, addLessonSheet, paySheet, slotSheet, fmtH, hoursTxt, DSHORT, noteSheet, msgSheet, debtLessons } from './ui.js';
 
 let month = null, cur = null;
@@ -21,6 +22,12 @@ function refHtml(st) {
   if (!st.ref && !sent.length) return '';
   const link = (x) => `<a href="#/lessons/s/${esc(x.id)}" style="color:var(--brand);text-decoration:none;font-weight:600">${esc(x.full || L.label(x))}</a>`;
   return `<div class="small muted" style="margin:-6px 4px 10px">${st.ref ? `🤝 Σύσταση: ${by ? link(by) : esc(st.ref)}` : ''}${st.ref && sent.length ? ' · ' : ''}${sent.length ? `Έφερε: ${sent.map(link).join(', ')}` : ''}</div>`;
+}
+/** γενέθλια και γιορτές του μαθητή και των γονιών του, από εδώ και πέρα */
+function daysHtml(st) {
+  const a = about(st), dm = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`, ds = (l) => l.map(dm).join(' ή ');
+  const l = [a.bday && `🎂 ${esc(a.bday.txt)}${a.bday.age ? ` (${a.bday.on === today() ? 'σήμερα' : 'θα γίνει'} ${a.bday.age})` : ''}`, a.days.length && `🎉 Γιορτάζει ${ds(a.days)}`, ...a.par.map((x) => `🎉 ${esc(x.name)}: ${ds(x.days)}`)].filter(Boolean);
+  return l.length ? `<div class="small muted" style="margin:-6px 4px 10px">${l.join(' · ')}</div>` : '';
 }
 export default {
   html([id]) {
@@ -64,7 +71,7 @@ export default {
     const payRow = (p) => `<div class="item" ${p.type === 'tx' ? `data-paytx="${esc(p.id)}"` : ''}><div class="dot">💶</div>
       <div class="grow"><div class="t">${dFull(p.d)}</div><div class="s">${p.md && p.md.slice(0, 7) !== p.d.slice(0, 7) ? `για ${MONTHS[Number(p.md.slice(5, 7)) - 1]}${p.note ? ' · ' : ''}` : ''}${esc(p.note || '')}</div></div><div class="amt pos">+${eur(p.a)}</div></div>`;
     return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>${esc(st.full || L.label(st))}</h1><a class="btn sm" href="#/lessons/edit/${esc(id)}">Επεξεργασία</a></div>
-    ${st.note ? `<div class="small muted" style="margin:-6px 4px 10px">${esc(st.note)}</div>` : ''}${refHtml(st)}
+    ${st.note ? `<div class="small muted" style="margin:-6px 4px 10px">${esc(st.note)}</div>` : ''}${refHtml(st)}${st.archived ? '' : daysHtml(st)}
     ${st.archived ? archHead(id, st) : `    <div class="grid2">
       <div class="card kpi"><div class="label">${Math.abs(bal) < 0.005 ? 'Εξοφλημένος' : bal > 0 ? 'Χρωστάει' : 'Προπληρωμένα'}</div>
         <div class="big ${bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : ''}">${Math.abs(bal) < 0.005 ? '✓' : eur(Math.abs(bal))}</div>

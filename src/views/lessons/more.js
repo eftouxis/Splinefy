@@ -4,6 +4,7 @@ import * as store from '../../store.js';
 import * as L from '../../lessons.js';
 import { canPick, pickPhone, getApk, isApp, appVersion } from '../../native.js';
 import { lst } from '../../main.js';
+import { bdayTxt, bdayParse } from '../../namedays.js';
 import { sheet, slotSheet, lessonSheet, tr, fmtH, hoursTxt, DSHORT } from './ui.js';
 
 const back = (h = '#/lessons') => `<button class="btn sm ghost" data-back="${h}">‹</button>`;
@@ -48,6 +49,7 @@ export const editView = {
       <label class="f"><span>Τελευταίο μάθημα (κενό = ως το τέλος της χρονιάς)</span><input type="date" name="end" value="${esc(st?.end || '')}"></label></div>
       <label class="f"><span>📅 Όνομα στο ημερολόγιο (αν διαφέρει)</span><input name="cal" value="${esc(st?.cal || '')}"></label>
       <label class="f"><span>📍 Διεύθυνση (οδός)</span><input name="addr" value="${esc(st?.addr || '')}"></label>
+      <label class="f"><span>🎂 Γενέθλια</span><input name="bday" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(bdayTxt(st?.bday))}"></label>
       <label class="f"><span>Σημειώσεις</span><input name="note" value="${esc(st?.note || '')}"></label>
       <label class="f"><span>🤝 Σύσταση από</span><input name="ref" list="refList" value="${esc(st?.ref || '')}"></label>
       <datalist id="refList">${[...new Set([...L.students().filter((x) => x.id !== st?.id).map((x) => x.full || x.name), ...L.students().map((x) => x.ref)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el')).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
@@ -85,7 +87,8 @@ export const editView = {
     root.querySelector('[data-save]').addEventListener('click', async () => {
       const full = g('full').replace(/\s+/g, ' '); const name = full.split(' ')[0]; const price = parseAmount(g('price')); const dur = hrs(g('dur'));
       if (!full || !price || !dur) { ui.toast('Ονοματεπώνυμο, τιμή και διάρκεια'); return; }
-      const rec = { type: 'student', name, full, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, phpn: sp('phpn'), phpv: sp('phpv'), php2n: sp('php2n'), php2v: sp('php2v'), voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
+      const bday = bdayParse(g('bday')); if (bday === null) { ui.toast('Τα γενέθλια δεν είναι σωστή ημερομηνία'); root.querySelector('[name=bday]').focus(); return; }
+      const rec = { type: 'student', name, full, bday: bday || null, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, phpn: sp('phpn'), phpv: sp('phpv'), php2n: sp('php2n'), php2v: sp('php2v'), voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
       if (!st) {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
         ui.toast('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
