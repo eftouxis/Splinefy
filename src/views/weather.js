@@ -8,10 +8,11 @@ const layer = (w) => `${w.sky}${w.b >= 6 ? ' windy' : ''}`;
 export function weatherTop() {
   const p = WX.place(); if (p?.off) return '';
   if (p?.lat == null && !WX.hereOn()) return '<button class="wx" data-wxset><span class="wx-i">🌤️</span><span class="grow">Καιρός: διάλεξε περιοχή</span><span class="muted">›</span></button>';
-  const w = WX.now(); if (!w) return `<button class="wx" data-nav="#/weather"><span class="wx-i">🌤️</span><span class="grow">${esc(WX.spotName() || 'Καιρός')}</span><span class="small muted">χωρίς πρόγνωση ακόμα</span></button>`;
+  const w = WX.now(); if (!w) return `<button class="wx" data-nav="#/weather"><span class="wx-i">🌤️</span><span class="grow">${esc(WX.spot()?.name || 'Καιρός')}</span><span class="small muted">χωρίς πρόγνωση ακόμα</span></button>`;
+  // όνομα περιοχής μόνο όταν δεν είναι «εκεί που βρίσκομαι»
   const j = (...a) => a.filter(Boolean).join(' · ');
   return `${w.sky ? `<div class="wx-bg ${layer(w)}" aria-hidden="true"><i></i></div>` : ''}<button class="wx ${layer(w)}" data-nav="#/weather">${w.sky ? '<i class="wx-fall" aria-hidden="true"></i>' : ''}
-    <span class="wx-i">${w.icon}</span><span class="wx-m"><b>${w.max}°</b> μέγιστη</span><span class="grow wx-s">${j(w.t != null && `τώρα ${w.t}°`, w.b != null && `${w.b} μποφόρ`)}<br>${j(w.pop >= 20 && `βροχή ${Math.round(w.pop)}%`, esc(WX.spotName()))}</span></button>`;
+    <span class="wx-i">${w.icon}</span><span class="wx-m"><b>${w.max}°</b> μέγιστη</span><span class="grow wx-s">${[j(w.t != null && `τώρα ${w.t}°`, w.b != null && `${w.b} μποφόρ`), j(w.pop >= 20 && `βροχή ${Math.round(w.pop)}%`, esc(WX.spot()?.name || ''))].filter(Boolean).join('<br>')}</span></button>`;
 }
 let ui0 = null, timer = null;
 const onHome = () => /^#?\/?$/.test(location.hash);
