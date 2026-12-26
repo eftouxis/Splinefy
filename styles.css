@@ -209,6 +209,9 @@ details.catgrp > summary { list-style: none; cursor: pointer; }
 details.catgrp > summary::-webkit-details-marker { display: none; }
 details.catgrp > summary .t::after { content: ' ▾'; color: var(--muted, #8a94a6); font-size: .8em; }
 details.catgrp[open] > summary .t::after { content: ' ▴'; }
+details.msgs { padding: 0 14px; } details.msgs[open] { padding-bottom: 6px; }
+details.msgs > summary { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0; list-style: none; cursor: pointer; } details.msgs > summary::-webkit-details-marker { display: none; }
+details.msgs > summary::after { content: '▾'; margin-left: auto; color: var(--muted, #8a94a6); } details.msgs[open] > summary::after { content: '▴'; }
 .cnt { display: inline-block; min-width: 1.5em; padding: 0 .45em; margin-left: 4px; border-radius: 999px; background: rgba(46, 204, 154, .2); color: var(--teal, #2ecc9a); font-size: .75em; font-weight: 700; text-align: center; vertical-align: middle; }
 
 @keyframes spin { to { transform: rotate(360deg); } }

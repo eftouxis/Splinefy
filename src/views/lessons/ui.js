@@ -656,6 +656,8 @@ export function tomorrowSheet(ui) {
 // ---------- κάρτα «💬 Μηνύματα» στα Μαθήματα: αύριο · αλλαγές · ακυρώσεις · χρέη (μόνο όσοι έχουν κινητό) ----------
 const MK = { remind: ['⏰', 'Αύριο'], change: ['🔁', 'Αλλαγή'], cancel: ['✖', 'Δεν θα γίνει'], debt: ['💶', 'Χρωστάει'] };
 const defTo = (st, kind) => { const ph = phones(st); return (kind === 'debt' ? ph.find((p) => p[0] !== 'kid') : ph.find((p) => p[0] === 'kid')) || ph[0]; };
+let msgOpen = false;              // κλειστή σε μία γραμμή· αν την άνοιξες, μένει ανοιχτή όσο στέλνεις, μέχρι να φύγεις από τη σελίδα
+globalThis.addEventListener?.('hashchange', () => { msgOpen = false; });
 export function messagesCard() {
   const list = L.toMessage(); if (!list.length) return '';
   const row = (x, i) => { const p = defTo(x.st, x.kind); const [ic, lab] = MK[x.kind];
@@ -663,11 +665,12 @@ export function messagesCard() {
     return `<div class="item"><div class="dot">${ic}</div><div class="grow"><div class="t">${esc(L.label(x.st))} <span class="small muted">· ${lab}</span></div><div class="s">${what} · προς: ${esc(p[1])}</div></div>
       <a class="btn sm primary" data-mgo="${i}" style="width:auto" href="${smsHref(p[2], msgText(x.kind, x.st, p[0], { lesson: x.l }))}">📨</a>
       <button class="btn sm ghost" data-medit="${i}" style="width:auto">✏️</button><button class="btn sm ghost" data-mx="${i}" style="width:auto" title="Δεν χρειάζεται">✕</button></div>`; };
-  return `<div class="card" style="padding-bottom:6px"><div class="mid">💬 Μηνύματα <span class="small muted">(${list.length})</span></div>
-    <div class="list">${list.slice(0, 8).map(row).join('')}</div>${list.length > 8 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 8}…</div>` : ''}</div>`;
+  return `<details class="card msgs" ${msgOpen ? 'open' : ''}><summary class="mid">💬 Μηνύματα <span class="small muted">(${list.length})</span></summary>
+    <div class="list">${list.slice(0, 8).map(row).join('')}</div>${list.length > 8 ? `<div class="small muted" style="margin:6px 2px">και άλλα ${list.length - 8}…</div>` : ''}</details>`;
 }
 export function bindMessages(root, ui) {
   if (!root.querySelector('[data-mgo]')) return;
+  const box = root.querySelector('details.msgs'); box.addEventListener('toggle', () => { if (box.isConnected) msgOpen = box.open; });
   const list = L.toMessage(); const done = (x) => store.put(L.LSP, `lm:${x.k}`, { type: 'lmsg', k: x.k, at: today() });
   root.querySelectorAll('[data-mgo]').forEach((a) => a.addEventListener('click', () => { const x = list[Number(a.dataset.mgo)]; if (x) setTimeout(() => done(x), 400); }));
   root.querySelectorAll('[data-mx]').forEach((b) => b.addEventListener('click', () => { const x = list[Number(b.dataset.mx)]; if (x) done(x); }));
