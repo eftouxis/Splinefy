@@ -17,12 +17,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** Every few hours, with the app closed: the same site in a WebView that is never shown. The page only syncs, sends the notifications and the
+/** Every hour of the day (not at night), with the app closed: the same site in a WebView that is never shown. The page only syncs, sends the notifications and the
  *  widgets (src/bg.js) and says done(). It is a page and not Java code because the sign-in to OneDrive belongs to the page: Microsoft lets it
  *  last 24 hours and renews it only by a visit to its own page, with the cookies that this WebView shares with the app. */
 public class BgSync extends JobService {
     private static final int JOB = 7;
-    private static final long EVERY = 2 * 3600_000L, LIMIT = 3 * 60_000L;
+    private static final long EVERY = 3600_000L, LIMIT = 3 * 60_000L;
+
+    private static final int NIGHT = 23, MORNING = 7;       // from 23:00 to 07:00 nothing runs; the first one in the morning brings what came meanwhile
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private WebView web;
@@ -32,7 +34,8 @@ public class BgSync extends JobService {
     static void plan(Context c) {
         try {
             JobScheduler js = c.getSystemService(JobScheduler.class);
-            if (js.getPendingJob(JOB) != null) return;
+            JobInfo old = js.getPendingJob(JOB);
+            if (old != null && old.getIntervalMillis() == EVERY) return;      // another interval = planned by an older apk
             js.schedule(new JobInfo.Builder(JOB, new ComponentName(c, BgSync.class))
                     .setPeriodic(EVERY).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
         } catch (Exception ignored) { }
@@ -40,6 +43,8 @@ public class BgSync extends JobService {
 
     @Override public boolean onStartJob(JobParameters p) {
         if (MainActivity.front) return false;               // the app is open: it syncs by itself
+        int h = java.time.LocalTime.now().getHour();
+        if (h >= NIGHT || h < MORNING) return false;
         try {
             job = p;
             web = new WebView(getApplicationContext());
