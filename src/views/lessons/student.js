@@ -13,6 +13,23 @@ function slideIn(root, dir) {
   const de = document.documentElement; de.style.overflowX = 'hidden';            // να μη φαρδύνει η σελίδα όσο μπαίνει από το πλάι
   root.animate([{ transform: `translateX(${dir * 35}%)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 190, easing: 'ease-out' }).finished.catch(() => {}).then(() => { de.style.overflowX = ''; });
 }
+/** ο μαθητής στη σειρά, για την καρτέλα και την επεξεργασία του */
+export function seat(id) {
+  const st = L.student(id);
+  row = row.filter((i) => L.student(i)); if (!row.includes(id) || (cur !== id && !swiped)) row = L.peers(id);
+  if (cur !== id && swiped && month) cur = id;                                   // με σύρσιμο μένει ο ίδιος μήνας, για έλεγχο του ενός μετά τον άλλο
+  if (cur !== id) { cur = id; month = st.archived && st.end ? st.end.slice(0, 7) : today().slice(0, 7); }
+  const i = row.indexOf(id);
+  return { prev: row[i - 1], next: row[i + 1], tag: row.length > 1 ? ` <span class="small muted" style="white-space:nowrap;font-weight:400">${i + 1}/${row.length}</span>` : '' };
+}
+export function arrive(root) { if (swiped) { slideIn(root, swiped); swiped = 0; } }
+/** πάει στον επόμενο (1) / προηγούμενο (-1), στην ίδια σελίδα (path). before() = αποθήκευση πριν φύγει· false = μένει εδώ */
+export async function step(dir, ui, path = '#/lessons/s/', before = null) {
+  const id = cur, i = row.indexOf(id), nx = row[i + dir]; if (i < 0 || row.length < 2) return;
+  if (!nx) { document.querySelectorAll('.toast:not(.undo)').forEach((x) => x.remove()); ui.toast(dir > 0 ? 'Τελευταίος μαθητής' : 'Πρώτος μαθητής', 1200); return; }
+  if (before) { const h = location.hash; if (!(await before()) || location.hash !== h) return; }
+  swiped = dir; ui.replace(`${path}${nx}`);                                       // όχι νέα σελίδα στο ιστορικό: το «πίσω» γυρνάει στη λίστα
+}
 function archHead(id, st) {
   const ls = L.lessons({ stu: id }); const v = ls.reduce((a, x) => a + x.v, 0), h = ls.reduce((a, x) => a + x.h, 0), p = L.payments(id).reduce((a, x) => a + (x.a || 0), 0);
   return `<div class="grid3"><div class="card kpi"><div class="label">Ώρες</div><div class="mid">${fmtH(h)}</div></div><div class="card kpi"><div class="label">Αξία</div><div class="mid">${eur(v)}</div></div>
@@ -45,9 +62,7 @@ export default {
     const st = L.student(id);
     if (!st) return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1>Δεν βρέθηκε</h1></div>`;
     const t = today();
-    row = row.filter((i) => L.student(i)); if (!row.includes(id) || (cur !== id && !swiped)) row = L.peers(id);
-    if (cur !== id && swiped && month) cur = id;                                 // με σύρσιμο μένει ο ίδιος μήνας, για έλεγχο του ενός μετά τον άλλο
-    if (cur !== id) { cur = id; month = st.archived && st.end ? st.end.slice(0, 7) : t.slice(0, 7); }
+    const { tag } = seat(id);
     const x = L.summary(id); const pr = L.priceAt(st);
     const bal = x.bal;
     // calendar
@@ -83,7 +98,7 @@ export default {
       <div class="s">${dFull(s.from)} → ${s.to ? dFull(s.to) : 'χωρίς τέλος'}</div></div><div class="muted">›</div></div>`;
     const payRow = (p) => `<div class="item" ${p.type === 'tx' ? `data-paytx="${esc(p.id)}"` : ''}><div class="dot">💶</div>
       <div class="grow"><div class="t">${dFull(p.d)}</div><div class="s">${p.md && p.md.slice(0, 7) !== p.d.slice(0, 7) ? `για ${MONTHS[Number(p.md.slice(5, 7)) - 1]}${p.note ? ' · ' : ''}` : ''}${esc(p.note || '')}</div></div><div class="amt pos">+${eur(p.a)}</div></div>`;
-    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="swp" data-hold="${esc(id)}" style="min-width:0;overflow-wrap:anywhere">${esc(st.full || L.label(st))}${row.length > 1 ? ` <span class="small muted" style="white-space:nowrap;font-weight:400">${row.indexOf(id) + 1}/${row.length}</span>` : ''}</h1><a class="btn sm" href="#/lessons/edit/${esc(id)}">Επεξεργασία</a></div>
+    return `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="swp" data-hold="${esc(id)}" style="min-width:0;overflow-wrap:anywhere">${esc(st.full || L.label(st))}${tag}</h1><a class="btn sm" href="#/lessons/edit/${esc(id)}">Επεξεργασία</a></div>
     ${st.note ? `<div class="small muted" style="margin:-6px 4px 10px">${esc(st.note)}</div>` : ''}${addrHtml(st)}${refHtml(st)}${st.archived ? '' : daysHtml(st)}
     ${st.archived ? archHead(id, st) : `    <div class="grid2">
       <div class="card kpi"><div class="label">${Math.abs(bal) < 0.005 ? 'Εξοφλημένος' : bal > 0 ? 'Χρωστάει' : 'Προπληρωμένα'}</div>
@@ -127,14 +142,9 @@ export default {
   },
   /** βγήκες από τις καρτέλες: την επόμενη φορά η σειρά ξαναβγαίνει */
   leave() { row = []; swiped = 0; },
-  swipe(dir, ui) {
-    const i = row.indexOf(cur), nx = row[i + dir]; if (i < 0 || row.length < 2) return true;
-    if (!nx) { document.querySelectorAll('.toast:not(.undo)').forEach((x) => x.remove()); ui.toast(dir > 0 ? 'Τελευταίος μαθητής' : 'Πρώτος μαθητής', 1200); return true; }
-    swiped = dir; location.replace(`#/lessons/s/${nx}`);                          // όχι νέα σελίδα στο ιστορικό: το «πίσω» γυρνάει στη λίστα
-    return true;
-  },
+  swipe(dir, ui) { step(dir, ui); return true; },
   mount(root, [id], ui) {
-    if (swiped) { slideIn(root, swiped); swiped = 0; }
+    arrive(root);
     root.querySelector('[data-back]')?.addEventListener('click', () => ui.go('#/lessons'));
     root.querySelector('[data-xl]')?.addEventListener('click', async () => { const EX = await import('../../export.js'); const st = L.student(id);
       const n = await EX.excel({ stu: id, parts: new Set(['stu', 'les', 'pay']), name: `Mathitis_${greeklish(st.full || st.name || 'x')}_${today()}.xlsx` }); ui.toast(n < 0 ? 'Τίποτα για εξαγωγή' : 'Excel μαθητή ✓'); });

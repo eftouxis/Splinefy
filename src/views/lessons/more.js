@@ -6,6 +6,7 @@ import { canPick, pickPhone, getApk, isApp, appVersion } from '../../native.js';
 import { linkHtml, bindLink, linkAllHtml, bindLinkAll } from './contact.js';
 import { lst } from '../../main.js';
 import { bdayTxt, bdayParse } from '../../namedays.js';
+import { seat, arrive, step } from './student.js';
 import { sheet, slotSheet, lessonSheet, tr, fmtH, hoursTxt, DSHORT } from './ui.js';
 
 const back = (h = '#/lessons') => `<button class="btn sm ghost" data-back="${h}">‹</button>`;
@@ -35,11 +36,14 @@ async function fromContacts(inp, ui) {
 const parBox = (gen, k, st) => `<div class="grid2"><label class="f"><span>📱 Κινητό ${gen}</span>${telBox(`<input name="${k}" type="tel" inputmode="tel" value="${esc(st?.[k] || '')}">`)}</label>
       <label class="f"><span>👤 Όνομα ${gen}</span><input name="${k}n" value="${esc(st?.[k + 'n'] || '')}"></label></div>
       <label class="f"><span>💬 Στα μηνύματά του: «Καλημέρα …!»</span><input name="${k}v" value="${esc(st?.[k + 'v'] || '')}"></label>`;
+let move = null;                      // επόμενος / προηγούμενος μαθητής από την ανοιχτή φόρμα
 export const editView = {
+  swipe(dir) { move?.(dir); return true; },
   html([id]) {
     const st = id === 'new' ? null : L.student(id);
-    const t = today(); const pr = st ? L.priceAt(st) : {};
-    return `<div class="top">${back(st ? `#/lessons/s/${st.id}` : '#/lessons')}<h1>${st ? 'Επεξεργασία μαθητή' : 'Νέος μαθητής'}</h1></div>
+    const t = today(); const pr = st ? L.priceAt(st) : {}, at = st ? seat(id) : {};
+    const arrow = (dir, to, i, l) => `<button class="btn sm ghost" data-step="${dir}" aria-label="${l}" style="min-width:40px;min-height:40px" ${to ? '' : 'disabled'}>${i}</button>`;
+    return `<div class="top">${back(st ? `#/lessons/s/${st.id}` : '#/lessons')}<h1 ${st ? 'class="swp"' : ''} style="min-width:0">${st ? 'Επεξεργασία μαθητή' : 'Νέος μαθητής'}${at.tag || ''}</h1>${at.tag ? arrow(-1, at.prev, '◀', 'Προηγούμενος μαθητής') + arrow(1, at.next, '▶', 'Επόμενος μαθητής') : ''}</div>
     <div class="card">
       ${linkHtml(st)}
       <label class="f"><span>Ονοματεπώνυμο</span><input name="full" value="${esc(st?.full || st?.name || '')}"></label>
@@ -67,7 +71,7 @@ export const editView = {
         ${(st?.rates || []).length ? `<div class="small muted">Αλλαγές τιμής: ${st.rates.map((r) => `${dFull(r.from)}: ${eur(r.price)} / ${hoursTxt(r.dur)}`).join(' · ')}</div>` : ''}
       </details>
     </div>
-    <button class="btn primary" style="width:100%" data-save>${st ? 'Αποθήκευση' : 'Προσθήκη μαθητή'}</button>
+    <div class="${at.next ? 'grid2' : ''}"><button class="btn primary" style="width:100%" data-save>${st ? 'Αποθήκευση' : 'Προσθήκη μαθητή'}</button>${at.next ? '<button class="btn" style="width:100%" data-step="1">Επόμενος ›</button>' : ''}</div>
     ${st ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή μαθητή</button>` : ''}`;
   },
   mount(root, [id], ui) {
@@ -89,7 +93,17 @@ export const editView = {
       await store.putMany(L.LSP, [{ id, del: true }, ...L.slots(id).map((s) => ({ id: s.id, del: true }))]);
       ui.toast('Διαγράφηκε'); ui.go('#/lessons');
     });
-    root.querySelector('[data-save]').addEventListener('click', async () => {
+    // πάει στον επόμενο / προηγούμενο: ό,τι άλλαξε αποθηκεύεται πρώτα, με «Αναίρεση»
+    const snap = () => JSON.stringify([[...root.querySelectorAll('input[name]')].map((i) => i.value), paym, link()]);
+    const first = snap(); let busy = false; move = null;
+    if (st) {
+      arrive(root);
+      move = async (dir) => { if (busy) return; busy = true; try { await step(dir, ui, '#/lessons/edit/', () => snap() === first || save(true)); } finally { busy = false; } };
+      root.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => move(Number(b.dataset.step))));
+    }
+    root.querySelector('[data-save]').addEventListener('click', () => save());
+    /** stay = χωρίς να ανοίξει η καρτέλα του. Γυρνάει true όταν αποθηκεύτηκε */
+    async function save(stay = false) {
       const full = g('full').replace(/\s+/g, ' '); const name = full.split(' ')[0]; const price = parseAmount(g('price')); const dur = hrs(g('dur'));
       if (!full || !price || !dur) { ui.toast('Ονοματεπώνυμο, τιμή και διάρκεια'); return; }
       const bday = bdayParse(g('bday')); if (bday === null) { ui.toast('Τα γενέθλια δεν είναι σωστή ημερομηνία'); root.querySelector('[name=bday]').focus(); return; }
@@ -117,9 +131,14 @@ export const editView = {
         if (from) rec.rates = [...(st.rates || []).filter((r) => r.from < from), { from, ...ch }];
         else { rec.price = ch.price; rec.dur = ch.dur; rec.rates = null; }
       }
+      const old = Object.fromEntries(Object.keys(rec).map((k) => [k, st[k] ?? null]));
       await tr(id, () => store.put(L.LSP, id, rec));
-      ui.toast('Αποθηκεύτηκε ✓'); ui.go(`#/lessons/s/${id}`);
-    });
+      if (stay) {
+        ui.toast(`${name}: αποθηκεύτηκε ✓`, 5000, { label: 'Αναίρεση', fn: async () => { await tr(id, () => store.put(L.LSP, id, old)); ui.toast('Επανήλθε ✓'); if (location.hash === `#/lessons/edit/${id}`) ui.render(); } });
+        return true;
+      }
+      ui.toast('Αποθηκεύτηκε ✓'); ui.go(`#/lessons/s/${id}`); return true;
+    }
   },
 };
 

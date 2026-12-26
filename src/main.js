@@ -67,6 +67,7 @@ export const syncedThisSession = () => syncState.fresh || !!CONFIG.devServer;
 
 export const ui = {
   go: (h) => afterSheet(() => { if (location.hash === h) render(); else location.hash = h; }),
+  replace: (h) => afterSheet(() => location.replace(h)),        // αλλάζει σελίδα χωρίς νέα θέση στο ιστορικό
   back: () => afterSheet(() => (history.length > 1 ? history.back() : ui.go('#/'))),
   toast(msg, ms = 2200, act = null) {
     if (!act && document.querySelector('.toast.undo') && /διαγράφ|σβήστηκε/i.test(msg)) return;     // the «Αναίρεση» message already says it
@@ -167,7 +168,7 @@ function refresh() {
   render({ bg: true });
 }
 const typing = () => { const el = document.activeElement; return app.contains(el) && el.matches('textarea, input:not([type=checkbox]):not([type=radio])'); };
-const FORM = /^#\/(add|edit|office\/(in|ex)\/|rec\/)/;
+const FORM = /^#\/(add|edit|office\/(in|ex)\/|rec\/|lessons\/edit\/)/;
 /** something half-done that was opened with the data as they were */
 const editing = () => FORM.test(location.hash) || !!document.querySelector('.sheet-bg') || typing();
 let finger = false, movedAt = 0;
@@ -285,6 +286,7 @@ async function start() {
   const noSwipe = (el) => {
     if (document.querySelector('.sheet-bg')) return true;                                  // ανοιχτό φύλλο
     for (let n = el; n && n !== document.body; n = n.parentElement) {
+      if (n.matches?.('input') && n !== document.activeElement && app.querySelector('.swp')) continue;   // επεξεργασία μαθητή: είναι γεμάτη πεδία, μετράει και πάνω τους (όχι σε αυτό που γράφεις)
       if (n.matches?.('input, textarea, select, [data-sw], svg, .chart, #nav, #subnav')) return true;
       const cs = getComputedStyle(n); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 4) return 'x';   // πίνακες, καρτέλες, περιγραφή κίνησης: κυλάνε οριζόντια (το τράβηγμα για συγχρονισμό μένει)
     }

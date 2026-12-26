@@ -169,9 +169,9 @@ const PAGES = { pq: payQ, s: studentView, edit: editView, sched: schedView, sal:
 const pick = (p) => (!L.hasLessons() ? denied : PAGES[p[0]] || home);
 const denied = { html: () => `<div class="card">Τα μαθήματα φαίνονται μόνο ${ston(PA)}.</div>` };
 export default {
-  live: true,
+  get live() { return !/^#\/lessons\/edit\//.test(location.hash); },       // φόρμα μαθητή: δεν ξανασχεδιάζεται από κάτω ό,τι γράφεις
   html(p, ui) { if (p[0] !== 's' && p[0] !== 'edit') studentView.leave(); return pick(p).html(p.slice(1), ui); },
-  swipe: (dir, ui) => /^#\/lessons\/s\//.test(location.hash) && studentView.swipe(dir, ui),
+  swipe: (dir, ui) => { const p = location.hash.match(/^#\/lessons\/(s|edit)\//)?.[1]; return !!p && PAGES[p].swipe(dir, ui); },
   mount(root, p, ui) { pick(p).mount?.(root, p.slice(1), ui); },
 };
 export { MONTHS_GEN, sheet };
