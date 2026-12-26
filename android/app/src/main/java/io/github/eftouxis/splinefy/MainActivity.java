@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1, REQ_CAM = 2, REQ_NOTIF = 3, REQ_LOC = 4, REQ_PHONE = 5, REQ_CARD = 21, REQ_CARDPERM = 22;
 
     WebView web;
+    /** the app is on the screen now (BgSync has nothing to do then) */
+    static volatile boolean front;
     /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
     volatile String pendingHash;
     private ValueCallback<Uri[]> fileCb;
@@ -61,13 +63,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                String scheme = u.getScheme() == null ? "" : u.getScheme();
-                String host = u.getHost() == null ? "" : u.getHost();
-                if (scheme.equals("http") || scheme.equals("https")) {
-                    // the app itself and the Microsoft sign-in (it comes back to the app) stay inside; other links open outside
-                    if (scheme.equals("https") && (host.equals("eftouxis.github.io") || inside(host, "microsoftonline.com") || inside(host, "microsoft.com")
-                            || inside(host, "live.com") || inside(host, "msauth.net") || inside(host, "msftauth.net"))) return false;
-                }
+                if (stays(u)) return false;
                 openExternal(u);
                 return true;
             }
@@ -144,6 +140,7 @@ public class MainActivity extends Activity {
         bars(night ? 0xFF10161C : 0xFFF4F6F8, night);
         Notifier.reschedule(this);
         Updater.check(this);
+        BgSync.plan(this);
     }
 
     /** status bar + Android's bottom bar in the page's background colour, with dark or light icons to match */
@@ -206,6 +203,13 @@ public class MainActivity extends Activity {
 
     /** the domain itself or a subdomain of it («login.live.com» yes, «evil-live.com» no) */
     private static boolean inside(String host, String domain) { return host.equals(domain) || host.endsWith("." + domain); }
+
+    /** the app itself and the Microsoft sign-in (it comes back to the app) stay inside; other links open outside */
+    static boolean stays(Uri u) {
+        String host = u.getHost() == null ? "" : u.getHost();
+        return "https".equals(u.getScheme()) && (host.equals("eftouxis.github.io") || inside(host, "microsoftonline.com") || inside(host, "microsoft.com")
+                || inside(host, "live.com") || inside(host, "msauth.net") || inside(host, "msftauth.net"));
+    }
 
     /** links that open outside: web, maps, phone, messages, mail. Nothing else (files, other apps' internal screens) */
     private static final java.util.Set<String> OUT = new java.util.HashSet<>(Arrays.asList("http", "https", "geo", "tel", "sms", "smsto", "mailto", "waze", "google.navigation", "market"));
@@ -377,11 +381,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        front = true;
         web.onResume();
     }
 
     @Override
     protected void onPause() {
+        front = false;
         web.onPause();
         CookieManager.getInstance().flush();
         super.onPause();

@@ -1,4 +1,4 @@
-import { PA, PB, KID, tou } from '../who.js';
+import { PA, PB, KID, tou, ton } from '../who.js';
 import { esc, today } from '../util.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
@@ -10,13 +10,21 @@ import { eur, dFull, parseAmount } from '../util.js';
 import * as BK from '../backup.js';
 import * as GC from '../gcal.js';
 import * as RM from '../remind.js';
-import { isApp, clearPhone } from '../native.js';
+import { isApp, clearPhone, appVersion } from '../native.js';
+import { last as bgLast } from '../bg.js';
 import * as idb from '../idb.js';
 import { hasLessons } from '../lessons.js';
 import { weatherSheet } from './weather.js';
 import * as WX from '../weather.js';
 import { sheet, gcalRun } from './lessons/ui.js';
 let bkInfo = null;
+/** when the phone last synced by itself, with the app closed */
+function bgText() {
+  if (appVersion() < 26) return 'Για να έρχονται νέα και με κλειστή εφαρμογή χρειάζεται η νέα έκδοση για Android: <a href="https://github.com/eftouxis/Splinefy/releases/latest/download/Splinefy.apk">Λήψη</a>';
+  const b = bgLast(); if (!b) return 'Συγχρονίζει και με κλειστή εφαρμογή, περίπου κάθε 2 ώρες.';
+  const t = new Date(b.at), at = `${t.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' })} ${t.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  return `Συγχρονίζει και με κλειστή εφαρμογή, περίπου κάθε 2 ώρες. Τελευταία φορά: ${at}${b.ok ? '' : ' · ⚠ δεν ολοκληρώθηκε'}`;
+}
 
 let signed = null;
 
@@ -112,8 +120,9 @@ export default {
       <label class="f"><span>Να κοιτάει από</span><input type="date" name="gfrom" value="${esc(g.from || today())}"></label>
       <button class="btn sm primary" data-gconnect>${g.client && g.from ? 'Αποθήκευση & δοκιμή' : 'Σύνδεση'}</button>${g.client && g.from ? ' <span class="small pos">✓ ενεργό</span>' : ''}</div>`; })() : ''}
     ${isApp && RM.available() ? (() => { const r = RM.pref(); const tg = (k, l) => `<label class="row" style="gap:10px;margin:6px 0"><input type="checkbox" data-appn="${k}" style="width:auto" ${r[k] === false ? '' : 'checked'}> ${l}</label>`; return `<h2>Ειδοποιήσεις κινητού</h2>
-    <div class="card small">${tg('appMeds', '💊 Φάρμακα και ✅ Εργασίες με «🔔 Κινητό»')}${tg('appCars', '🔧 Οχήματα: μια εβδομάδα πριν λήξουν και τη μέρα (9:00)')}${tg('appKm', '🚲 «Γράψε τα km» όταν δεν έχεις γράψει εδώ και 2 εβδομάδες (19:00)')}${tg('appCalx', '💶 Έξοδα από ημερολόγιο: στην ώρα του συμβάντος «ποιος πλήρωσε;»')}${hasLessons() ? tg('appPay', '💶 «Πλήρωσε;» μόλις τελειώσει το μάθημα (ή το τελευταίο του μήνα), με «Ναι» και «Άλλο ποσό»') : ''}
-      <div class="muted" style="margin-top:6px">Πατώντας την ειδοποίηση ανοίγει το σωστό σημείο. Ποιο φάρμακο / ποια εργασία: στο καθένα, «Ειδοποίηση» → «🔔 Κινητό».</div></div>`; })() : ''}
+    <div class="card small">${tg('appMeds', '💊 Φάρμακα και ✅ Εργασίες με «🔔 Κινητό»')}${tg('appCars', '🔧 Οχήματα: μια εβδομάδα πριν λήξουν και τη μέρα (9:00)')}${tg('appKm', '🚲 «Γράψε τα km» όταν δεν έχεις γράψει εδώ και 2 εβδομάδες (19:00)')}${tg('appExp', `💶 Νέο έξοδο στο Κοινό από ${ton(S.user === PA ? PB : PA)}`)}${tg('appCalx', '💶 Έξοδα από ημερολόγιο: στην ώρα του συμβάντος «ποιος πλήρωσε;»')}${hasLessons() ? tg('appPay', '💶 «Πλήρωσε;» μόλις τελειώσει το μάθημα (ή το τελευταίο του μήνα), με «Ναι» και «Άλλο ποσό»') : ''}
+      <div class="muted" style="margin-top:6px">Πατώντας την ειδοποίηση ανοίγει το σωστό σημείο. Ποιο φάρμακο / ποια εργασία: στο καθένα, «Ειδοποίηση» → «🔔 Κινητό».</div>
+      <div class="muted" style="margin-top:6px">${bgText()}</div></div>`; })() : ''}
     ${RM.available() ? (() => { const r = RM.pref(); return `<h2>Υπενθυμίσεις με email</h2>
     <div class="card"><div class="small muted" style="margin-bottom:8px">Οι ✅ Εργασίες (το πρωί που λήγουν), τα 💊 Φάρμακα (στην ώρα κάθε δόσης)${hasLessons() ? ' και οι σημειώσεις 📌 των μαθητών' : ''} σου έρχονται με email — ή, όπου διάλεξες «🔔 Στο κινητό», σαν ειδοποίηση από το Google Ημερολόγιο «Splinefy». Μέσα από το δικό σου Google (Apps Script) — φεύγουν μόνο το κείμενο και η μέρα, τίποτα οικονομικό.</div>
       <label class="f"><span>Διεύθυνση του script</span><input name="rmurl" value="${esc(r.url || '')}"></label>

@@ -36,7 +36,7 @@ public class Notifier {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Φάρμακα, Εργασίες, οχήματα");
+            ch.setDescription("Φάρμακα, Εργασίες, οχήματα, νέα έξοδα");
             nm.createNotificationChannel(ch);
         }
     }
@@ -107,7 +107,7 @@ public class Notifier {
         if (id.startsWith("ch:")) return R.drawable.ic_n_check;
         if (id.startsWith("cr:") || id.startsWith("km:")) return R.drawable.ic_n_car;
         if (id.startsWith("pq:")) return R.drawable.ic_n_lesson;
-        if (id.startsWith("ce:")) return R.drawable.ic_n_euro;
+        if (id.startsWith("ce:") || id.startsWith("tx:")) return R.drawable.ic_n_euro;
         return R.drawable.ic_notif;
     }
 

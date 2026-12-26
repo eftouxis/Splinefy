@@ -248,6 +248,7 @@ window.__ui = ui;
 function scheduleSync(ms = 4000) { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (syncState.busy) scheduleSync(1000); else syncNow(false); }, ms); }
 
 async function start() {
+  if (native.inBg) return (await import('./bg.js')).run();
   const theme = localStorage.getItem('theme'); if (theme) document.documentElement.dataset.theme = theme;
   // τα ονόματα δεν είναι στον κώδικα: μια συσκευή που είχε ήδη την εφαρμογή τα παίρνει από τα δεδομένα της, μια καινούργια τα ζητάει
   if (!W.ready) {

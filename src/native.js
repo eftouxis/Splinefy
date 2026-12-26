@@ -7,6 +7,10 @@ const N = window.SplinefyApp || null;
 export const isApp = !!N;
 export const appVersion = () => { try { return N ? N.version() : 0; } catch (_) { return 0; } };
 
+/** this page was opened by the phone in the background, only to sync (apk 26+): see bg.js */
+export const inBg = typeof N?.done === 'function';
+export const bgDone = () => { try { N.done(); } catch (_) { /* */ } };
+
 /** the page the widget / notification asked for (apk), set before the first render */
 export let takeHash = () => {};
 if (N) {
@@ -89,69 +93,72 @@ let timer = null;
 export function update() {
   if (!N) return;
   clearTimeout(timer);
-  timer = setTimeout(async () => {
-    try {
-      const [store, R, K, M, C, L, U, Q] = await Promise.all([import('./store.js'), import('./remind.js'), import('./cars.js'), import('./meds.js'), import('./chores.js'), import('./lessons.js'), import('./util.js'), import('./cards.js')]);
-      const dayAfter = U.addDays;
-      if (!store.state.user) return;
-      if (R.available() && !R.pref().app) await R.setPref({ app: 1 });     // «🔔 Κινητό» = notification of this app from now on (no more Google Calendar events)
-      const now = Date.now(); const t = U.today();
-      // ---- notifications: whatever is set to «🔔 Κινητό» + vehicle reminders (a week before and on the day, 09:00)
-      const P = R.pref();
-      const ns = (P.appMeds === false ? [] : R.appItems()).map((i) => {
-        const when = i.at ? new Date(i.at).getTime() : at9(i.show);
-        return { id: `${i.id}|${i.at || i.show}`, at: when, title: `${i.icon || '✅'} ${i.who}`, text: [i.text, i.next].filter(Boolean).join(' · '), hash: i.id.startsWith('md:') ? '#/meds' : i.id.startsWith('ch:') ? '#/chores' : '#/' };
-      });
-      if (P.appCars !== false) for (const r of K.reminders()) {
-        if (!r.next || r.snoozed || K.car(r.car)?.sold) continue;
-        const name = `🔧 ${r.what} · ${K.car(r.car)?.name || ''}`;
-        const wk = dayAfter(r.next, -7);
-        if (wk >= t) ns.push({ id: `cr:${r.id}|${wk}`, at: at9(wk), title: name, text: `${r.period ? 'λήγει' : 'έρχεται'} σε μια εβδομάδα (${r.next.split('-').reverse().join('/')})`, hash: `#/cars/${r.car}` });
-        if (r.next >= t) ns.push({ id: `cr:${r.id}|${r.next}`, at: at9(r.next), title: name, text: r.period ? 'λήγει σήμερα' : 'σήμερα', hash: `#/cars/${r.car}` });
-      }
-      // «Γράψε τα km» (two-wheelers with a km reminder): 19:00 when it is 2 weeks without km, then weekly — tap → the km sheet
-      if (P.appKm !== false) for (const x of K.kmStale(14)) {
-        const due = x.d ? dayAfter(x.d, 14) : t; let first = due > t ? due : t;
-        if (new Date(`${first}T19:00`).getTime() < now) first = dayAfter(first, 1);
-        for (let k = 0; k < 3; k++) { const d = dayAfter(first, 7 * k); ns.push({ id: `km:${x.c.id}|${d}`, at: new Date(`${d}T19:00`).getTime(), title: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}`, text: x.d ? `τελευταία πριν ${x.days} μέρες — πάτα για να τα γράψεις` : 'πάτα για να τα γράψεις', hash: `#/cars/${x.c.id}/km` }); }
-      }
-      // 💶 «Πλήρωσε;» στη λήξη του μαθήματος, με «Ναι» και «Άλλο ποσό» (apk 12+· στα παλιότερα χωρίς κουμπιά: πατάς και ανοίγει η ερώτηση)
-      if (P.appPay !== false && L.hasLessons()) for (const x of L.payNotifs()) {
-        const MN = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
-        const q = encodeURIComponent(x.k);
-        ns.push({ id: `pq:${x.k}|${x.at}`, at: x.at, title: `💶 ${L.label(x.st)}: πλήρωσε;`, text: L.partsTxt(x.parts) ? `${L.partsTxt(x.parts)} = ${U.eur(x.a)}` : x.mode === 'lesson' && x.parts?.[0]?.n > 1 ? `${x.parts[0].n} μαθήματα (από ${x.parts[0].d.split('-').reverse().slice(0, 2).join('/')}) · ${U.eur(x.a)}` : x.mode === 'lesson' ? `Το μάθημα της ${x.d.split('-').reverse().slice(0, 2).join('/')} · ${U.eur(x.a)}` : `Τα μαθήματα του ${MN[Number(x.m.slice(5)) - 1]} · ${U.eur(x.a)}`,
-          hash: '#/lessons', eur: x.a, actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: U.signLink(`#/lessons/pq/yes/${q}`) }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
-      }
-      // 💶 συμβάν ημερολογίου που μοιάζει με έξοδο: στην ώρα του «ποιος πλήρωσε;» → η φόρμα εξόδου έτοιμη (γράφεις το ποσό)
-      if (P.appCalx !== false) { const [CE, X] = await Promise.all([import('./calexp.js'), import('./calendar.js')]);
-        if (X.ready()) for (const x of CE.toNotify()) { const at = CE.startMs(x.e);
-          ns.push({ id: `ce:${x.k}`, at, title: `💶 ${X.title(x.e)}`, text: 'Καταχώρησε το έξοδο: ποιος πλήρωσε;', hash: '#/calexp',
-            actions: [{ label: `Πλήρωσε ${oN(PA)}`, hash: CE.formHash(x, PA) }, { label: `Πλήρωσε ${oN(PB)}`, hash: CE.formHash(x, PB) }, { label: '✕ Όχι', hash: U.signLink(`#/calexp/no/${encodeURIComponent(x.k)}`) }] }); } }
-      // 🌡️💊 ό,τι έγραψε ο άλλος στην Υγεία (πυρετός/φάρμακο) τις τελευταίες 3 ώρες: ειδοποίηση μία φορά, μόλις έρθει με τον συγχρονισμό
-      if (P.appHealth !== false) { const { tsOf } = await import('./hlc.js'); const me = store.state.user;
-        for (const r of store.records('hlog', ['shared'])) { const ts = tsOf(r._t?.type); if (!['temp', 'med'].includes(r.k) || !r._cu || r._cu === me || ts < now - 3 * H) continue;
-          ns.push({ id: `hn:${r.id}`, at: ts, title: `${r.k === 'temp' ? '🌡️' : '💊'} ${r._cu}: ${r.k === 'temp' ? `${String(r.val ?? '').replace('.', ',')}°C` : `${r.title || 'φάρμακο'}${r.val != null && r.val !== '' ? ` ${String(r.val).replace('.', ',')} ${r.unit || ''}` : ''}`}`, text: `Υγεία · ${String(r.t || '').slice(11, 16)}`, hash: `#/health/log/${r.child || 'hprofile'}` }); } }
-      const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
-      // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
-      const days = {};
-      if (L.hasLessons()) for (const l of L.lessons({ from: t, to: dayAfter(t, 7) })) (days[l.d] = days[l.d] || []).push(`${l.time ? l.time + ' ' : ''}${L.label(L.student(l.stu)) || ''}`);
-      const items = [];
-      for (const m of M.active()) for (const d of M.status(m).ds) if (d.given == null && !d.missed && d.at >= now - H && d.at < now + 48 * H) items.push({ d: M.local(d.at).slice(0, 10), at: d.at, h: '#/meds', t: `💊 ${M.hm(d.at)} ${m.name}${m.who ? ' · ' + m.who : ''}` });
-      for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 14) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, h: '#/chores', t: `✅ ${c.name}` });
-      for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, h: `#/cars/${r.car}`, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
-      for (const x of K.kmStale(14)) items.push({ d: t, keep: 1, h: `#/cars/${x.c.id}/km`, t: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}` });
-      items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
-      // 📌 1–3 cards (QR) for apk ≤ 18 · «wc» = the cards picked in Κάρτες → 📲 Widget (apk 19+, up to 15)
-      const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : ''}${x.c.name || 'Κάρτα ' + x.n}` }));
-      const wc = Q.widCards().slice(0, Q.WID_MAX).map((c) => ({ name: `${c.emo ? c.emo + ' ' : ''}${c.name || 'Κάρτα'}`, h: `#/cards/${c.id}` }));
-      const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards, wc };
-      // 🌡️ widget «Πυρετός» (apk 14+): τι μετρήθηκε/δόθηκε τις τελευταίες 36 ώρες και από πότε επιτρέπεται κάθε αντιπυρετικό
-      if (typeof N.fever === 'function') { try { const HL = await import('./health.js'); const fv = JSON.stringify({ kids: HL.feverWidget() }); if (fv !== update.fever) { update.fever = fv; N.fever(fv); } } catch (e) { console.warn('fever', e); } }
-      const sig = JSON.stringify([sched, w]);
-      if (sig === update.last) return; update.last = sig;
-      N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));
-    } catch (e) { console.warn('app', e); }
-  }, 1500);
+  timer = setTimeout(updateNow, 1500);
+}
+export async function updateNow() {
+  try {
+    const [store, R, K, M, C, L, U, Q] = await Promise.all([import('./store.js'), import('./remind.js'), import('./cars.js'), import('./meds.js'), import('./chores.js'), import('./lessons.js'), import('./util.js'), import('./cards.js')]);
+    const dayAfter = U.addDays;
+    if (!store.state.user) return;
+    if (R.available() && !R.pref().app) await R.setPref({ app: 1 });     // «🔔 Κινητό» = notification of this app from now on (no more Google Calendar events)
+    const now = Date.now(); const t = U.today();
+    // ---- notifications: whatever is set to «🔔 Κινητό» + vehicle reminders (a week before and on the day, 09:00)
+    const P = R.pref();
+    const ns = (P.appMeds === false ? [] : R.appItems()).map((i) => {
+      const when = i.at ? new Date(i.at).getTime() : at9(i.show);
+      return { id: `${i.id}|${i.at || i.show}`, at: when, title: `${i.icon || '✅'} ${i.who}`, text: [i.text, i.next].filter(Boolean).join(' · '), hash: i.id.startsWith('md:') ? '#/meds' : i.id.startsWith('ch:') ? '#/chores' : '#/' };
+    });
+    if (P.appCars !== false) for (const r of K.reminders()) {
+      if (!r.next || r.snoozed || K.car(r.car)?.sold) continue;
+      const name = `🔧 ${r.what} · ${K.car(r.car)?.name || ''}`;
+      const wk = dayAfter(r.next, -7);
+      if (wk >= t) ns.push({ id: `cr:${r.id}|${wk}`, at: at9(wk), title: name, text: `${r.period ? 'λήγει' : 'έρχεται'} σε μια εβδομάδα (${r.next.split('-').reverse().join('/')})`, hash: `#/cars/${r.car}` });
+      if (r.next >= t) ns.push({ id: `cr:${r.id}|${r.next}`, at: at9(r.next), title: name, text: r.period ? 'λήγει σήμερα' : 'σήμερα', hash: `#/cars/${r.car}` });
+    }
+    // «Γράψε τα km» (two-wheelers with a km reminder): 19:00 when it is 2 weeks without km, then weekly — tap → the km sheet
+    if (P.appKm !== false) for (const x of K.kmStale(14)) {
+      const due = x.d ? dayAfter(x.d, 14) : t; let first = due > t ? due : t;
+      if (new Date(`${first}T19:00`).getTime() < now) first = dayAfter(first, 1);
+      for (let k = 0; k < 3; k++) { const d = dayAfter(first, 7 * k); ns.push({ id: `km:${x.c.id}|${d}`, at: new Date(`${d}T19:00`).getTime(), title: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}`, text: x.d ? `τελευταία πριν ${x.days} μέρες — πάτα για να τα γράψεις` : 'πάτα για να τα γράψεις', hash: `#/cars/${x.c.id}/km` }); }
+    }
+    // 💶 «Πλήρωσε;» στη λήξη του μαθήματος, με «Ναι» και «Άλλο ποσό» (apk 12+· στα παλιότερα χωρίς κουμπιά: πατάς και ανοίγει η ερώτηση)
+    if (P.appPay !== false && L.hasLessons()) for (const x of L.payNotifs()) {
+      const MN = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
+      const q = encodeURIComponent(x.k);
+      ns.push({ id: `pq:${x.k}|${x.at}`, at: x.at, title: `💶 ${L.label(x.st)}: πλήρωσε;`, text: L.partsTxt(x.parts) ? `${L.partsTxt(x.parts)} = ${U.eur(x.a)}` : x.mode === 'lesson' && x.parts?.[0]?.n > 1 ? `${x.parts[0].n} μαθήματα (από ${x.parts[0].d.split('-').reverse().slice(0, 2).join('/')}) · ${U.eur(x.a)}` : x.mode === 'lesson' ? `Το μάθημα της ${x.d.split('-').reverse().slice(0, 2).join('/')} · ${U.eur(x.a)}` : `Τα μαθήματα του ${MN[Number(x.m.slice(5)) - 1]} · ${U.eur(x.a)}`,
+        hash: '#/lessons', eur: x.a, actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: U.signLink(`#/lessons/pq/yes/${q}`) }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
+    }
+    // 💶 συμβάν ημερολογίου που μοιάζει με έξοδο: στην ώρα του «ποιος πλήρωσε;» → η φόρμα εξόδου έτοιμη (γράφεις το ποσό)
+    if (P.appCalx !== false) { const [CE, X] = await Promise.all([import('./calexp.js'), import('./calendar.js')]);
+      if (X.ready()) for (const x of CE.toNotify()) { const at = CE.startMs(x.e);
+        ns.push({ id: `ce:${x.k}`, at, title: `💶 ${X.title(x.e)}`, text: 'Καταχώρησε το έξοδο: ποιος πλήρωσε;', hash: '#/calexp',
+          actions: [{ label: `Πλήρωσε ${oN(PA)}`, hash: CE.formHash(x, PA) }, { label: `Πλήρωσε ${oN(PB)}`, hash: CE.formHash(x, PB) }, { label: '✕ Όχι', hash: U.signLink(`#/calexp/no/${encodeURIComponent(x.k)}`) }] }); } }
+    // 🌡️💊 ό,τι έγραψε ο άλλος στην Υγεία (πυρετός/φάρμακο) τις τελευταίες 3 ώρες: ειδοποίηση μία φορά, μόλις έρθει με τον συγχρονισμό
+    if (P.appHealth !== false) { const { tsOf } = await import('./hlc.js'); const me = store.state.user;
+      for (const r of store.records('hlog', ['shared'])) { const ts = tsOf(r._t?.type); if (!['temp', 'med'].includes(r.k) || !r._cu || r._cu === me || ts < now - 3 * H) continue;
+        ns.push({ id: `hn:${r.id}`, at: ts, title: `${r.k === 'temp' ? '🌡️' : '💊'} ${r._cu}: ${r.k === 'temp' ? `${String(r.val ?? '').replace('.', ',')}°C` : `${r.title || 'φάρμακο'}${r.val != null && r.val !== '' ? ` ${String(r.val).replace('.', ',')} ${r.unit || ''}` : ''}`}`, text: `Υγεία · ${String(r.t || '').slice(11, 16)}`, hash: `#/health/log/${r.child || 'hprofile'}` }); } }
+    // 💶 έξοδο που πρόσθεσε ο άλλος στο Κοινό
+    { const l = (await import('./txnews.js')).txNews(now); if (P.appExp !== false) ns.push(...l); }      // και με κλειστό διακόπτη θυμάται τι είδε, για να μη βγουν μαζεμένα όταν ανοίξει
+    const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
+    // ---- widget: today's lessons (8 days ahead, the phone picks the day) + what is coming up
+    const days = {};
+    if (L.hasLessons()) for (const l of L.lessons({ from: t, to: dayAfter(t, 7) })) (days[l.d] = days[l.d] || []).push(`${l.time ? l.time + ' ' : ''}${L.label(L.student(l.stu)) || ''}`);
+    const items = [];
+    for (const m of M.active()) for (const d of M.status(m).ds) if (d.given == null && !d.missed && d.at >= now - H && d.at < now + 48 * H) items.push({ d: M.local(d.at).slice(0, 10), at: d.at, h: '#/meds', t: `💊 ${M.hm(d.at)} ${m.name}${m.who ? ' · ' + m.who : ''}` });
+    for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 14) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, h: '#/chores', t: `✅ ${c.name}` });
+    for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, h: `#/cars/${r.car}`, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
+    for (const x of K.kmStale(14)) items.push({ d: t, keep: 1, h: `#/cars/${x.c.id}/km`, t: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}` });
+    items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
+    // 📌 1–3 cards (QR) for apk ≤ 18 · «wc» = the cards picked in Κάρτες → 📲 Widget (apk 19+, up to 15)
+    const cards = [1, 2, 3].map((n) => ({ n, c: Q.byPin(n) })).filter((x) => x.c).map((x) => ({ n: x.n, name: `${x.c.emo ? x.c.emo + ' ' : ''}${x.c.name || 'Κάρτα ' + x.n}` }));
+    const wc = Q.widCards().slice(0, Q.WID_MAX).map((c) => ({ name: `${c.emo ? c.emo + ' ' : ''}${c.name || 'Κάρτα'}`, h: `#/cards/${c.id}` }));
+    const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards, wc };
+    // 🌡️ widget «Πυρετός» (apk 14+): τι μετρήθηκε/δόθηκε τις τελευταίες 36 ώρες και από πότε επιτρέπεται κάθε αντιπυρετικό
+    if (typeof N.fever === 'function') { try { const HL = await import('./health.js'); const fv = JSON.stringify({ kids: HL.feverWidget() }); if (fv !== update.fever) { update.fever = fv; N.fever(fv); } } catch (e) { console.warn('fever', e); } }
+    const sig = JSON.stringify([sched, w]);
+    if (sig === update.last) return; update.last = sig;
+    N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));
+  } catch (e) { console.warn('app', e); }
 }
 
 /** 📅 widget «Ημερολόγιο» (apk 9+): script address/key, the calendars shown and the next 2 weeks from the device; the widget then refreshes by itself */
