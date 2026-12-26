@@ -24,7 +24,7 @@ public class BgSync extends JobService {
     private static final int JOB = 7;
     private static final long EVERY = 3600_000L, LIMIT = 3 * 60_000L;
 
-    private static final int NIGHT = 23, MORNING = 7;       // from 23:00 to 07:00 nothing runs; the first one in the morning brings what came meanwhile
+    private static final int NIGHT = 21, MORNING = 9;       // from 21:00 to 09:00 nothing runs; the first one in the morning brings what came meanwhile
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private WebView web;

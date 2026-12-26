@@ -21,7 +21,7 @@ let bkInfo = null;
 /** when the phone last synced by itself, with the app closed */
 function bgText() {
   if (appVersion() < 26) return 'Για να έρχονται νέα και με κλειστή εφαρμογή χρειάζεται η νέα έκδοση για Android: <a href="https://github.com/eftouxis/Splinefy/releases/latest/download/Splinefy.apk">Λήψη</a>';
-  const how = `Συγχρονίζει και με κλειστή εφαρμογή, περίπου κάθε ${appVersion() < 27 ? '2 ώρες' : 'μία ώρα, όχι από τις 23:00 ως τις 07:00'}.`;
+  const how = `Συγχρονίζει και με κλειστή εφαρμογή, περίπου κάθε ${appVersion() < 28 ? '1 με 2 ώρες' : 'μία ώρα, όχι από τις 21:00 ως τις 09:00'}.`;
   const b = bgLast(); if (!b) return how;
   const t = new Date(b.at), at = `${t.toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' })} ${t.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
   return `${how} Τελευταία φορά: ${at}${b.ok ? '' : ' · ⚠ δεν ολοκληρώθηκε'}`;
