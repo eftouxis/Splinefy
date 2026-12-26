@@ -185,6 +185,12 @@ export function valueOf(st, d, h) {
   return Math.round(price * (h / dur) * 100) / 100;
 }
 export const priceAt = (st, d = today()) => { let p = st.price, du = st.dur; for (const r of st.rates || []) if (r.from <= d) { p = r.price; du = r.dur; } return { price: p, dur: du }; };
+/** φόρμα μαθητή: άλλαξε η τιμή ή η διάρκεια; Συγκρίνει ό,τι έγραψε με ό,τι ΕΔΕΙΧΝΕ η φόρμα (was), όχι με την αποθηκευμένη τιμή: το «1:20» διαβάζεται 1,33 και αποθηκευμένο 1,3333 θα έμοιαζε με αλλαγή.
+ *  Ό,τι δεν άλλαξε κρατάει την ακριβή αποθηκευμένη τιμή του. null = καμία αλλαγή */
+export function rateChange(pr, was, now) {
+  const p = !pr.price || now.price !== was.price, d = !pr.dur || now.dur !== was.dur;
+  return p || d ? { price: p ? now.price : pr.price, dur: d ? now.dur : pr.dur } : null;
+}
 /** «now» student: not stopped, and has a lesson in the last 45 / next 60 days or a running schedule (no yearly bookkeeping) */
 export function isActive(st, d = today()) {
   if (st.end && st.end < d) return false;

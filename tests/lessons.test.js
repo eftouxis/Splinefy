@@ -47,3 +47,11 @@ test('σχολική χρονιά: σύνολο = μαθήματα + μισθο�
   const s = await setup(); await s.put(SP, 'w1', { type: 'tx', kind: 'Έσοδο', cat: 'Μισθός', a: 900, d: '2026-05-01', md: '2026-04-30' });
   const y = L.yearStats(2025); assert.equal(y.sal, 900); assert.equal(y.les, 20 * L.lessons({ from: L.yStart(2025), to: L.yEnd(2025) }).length); assert.equal(y.total, y.les + 900);
 });
+test('φόρμα μαθητή: νέα τιμή μόνο όταν άλλαξε τιμή ή διάρκεια', () => {
+  const pr = { price: 40, dur: 4 / 3 }, was = { price: 40, dur: 1.33 };                                 // «1:20» όπως το διαβάζει η φόρμα
+  assert.equal(L.rateChange(pr, was, { price: 40, dur: 1.33 }), null);
+  assert.equal(L.rateChange({ price: 26.6667, dur: 1 }, { price: 26.67, dur: 1 }, { price: 26.67, dur: 1 }), null);
+  assert.deepEqual(L.rateChange(pr, was, { price: 45, dur: 1.33 }), { price: 45, dur: 4 / 3 });         // η διάρκεια μένει ακριβής
+  assert.deepEqual(L.rateChange(pr, was, { price: 40, dur: 1.5 }), { price: 40, dur: 1.5 });
+  assert.deepEqual(L.rateChange({}, { price: null, dur: 1 }, { price: 20, dur: 1 }), { price: 20, dur: 1 });   // δεν είχε τιμή
+});

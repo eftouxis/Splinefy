@@ -98,8 +98,9 @@ export const editView = {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
         ui.toast('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
       }
-      const pr = L.priceAt(st);
-      if (Math.abs(price - pr.price) > 1e-9 || Math.abs(dur - pr.dur) > 1e-9) {
+      const was = (n) => root.querySelector(`[name=${n}]`).defaultValue;   // ό,τι έδειχνε η φόρμα όταν άνοιξε
+      const ch = L.rateChange(L.priceAt(st), { price: parseAmount(was('price')), dur: hrs(was('dur')) }, { price, dur });
+      if (ch) {
         const hasPast = L.lessons({ stu: id, to: today() }).length > 0;
         let from = null;
         if (hasPast) {
@@ -113,8 +114,8 @@ export const editView = {
           }));
           if (from === null) return;
         }
-        if (from) rec.rates = [...(st.rates || []).filter((r) => r.from < from), { from, price, dur }];
-        else { rec.price = price; rec.dur = dur; rec.rates = null; }
+        if (from) rec.rates = [...(st.rates || []).filter((r) => r.from < from), { from, ...ch }];
+        else { rec.price = ch.price; rec.dur = ch.dur; rec.rates = null; }
       }
       await tr(id, () => store.put(L.LSP, id, rec));
       ui.toast('Αποθηκεύτηκε ✓'); ui.go(`#/lessons/s/${id}`);
