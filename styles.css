@@ -97,7 +97,7 @@ body.synced:not(.syncing) nav.bottom a.plus .i > svg:first-child { animation: ri
 @keyframes ring-home { 0% { opacity: 1; transform: none; } 15%, 80% { opacity: 0; transform: scale(.5); } 92% { opacity: 1; transform: scale(1.15); } 100% { opacity: 1; transform: none; } }
 @keyframes ring-calm { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { body.syncing .ring rect { stroke-dasharray: none; animation: ring-calm 2.4s ease-in-out infinite; } }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav) + 16px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 30; max-width: 90vw; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav) + 16px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 30; max-width: 90vw; touch-action: none; user-select: none; -webkit-user-select: none; }
 .space-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--chip); color: var(--muted); }
 .space-tag.shared { background: #e3f1ef; color: #1d6f65; } :root[data-theme="dark"] .space-tag.shared { background: #173a36; color: #8fd3c9; }
 table.t { width: 100%; border-collapse: collapse; font-size: 14px; } table.t td, table.t th { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; } table.t .r { text-align: right; }

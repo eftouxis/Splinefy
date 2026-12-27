@@ -66,6 +66,27 @@ let current = null, syncState = { busy: false, msg: '', err: '', last: 0, fresh:
 /** true once this app session has synced (or cannot sync): news cards wait for it, so an «OK» from another device is known first */
 export const syncedThisSession = () => syncState.fresh || !!CONFIG.devServer;
 
+/** μήνυμα κάτω: σύρσιμο αριστερά ή δεξιά το διώχνει, χωρίς να πατηθεί το κουμπί του («Αναίρεση») */
+function swipeAway(t) {
+  let id = null, x0 = 0, dx = 0, t0 = 0, drag = false, swiped = false;
+  const move = (x, o) => { t.style.transform = `translateX(calc(-50% + ${x}px))`; t.style.opacity = o; };
+  t.addEventListener('pointerdown', (e) => { if (id !== null || (e.pointerType === 'mouse' && e.button !== 0)) return; id = e.pointerId; x0 = e.clientX; dx = 0; t0 = Date.now(); drag = swiped = false; t.style.transition = 'none'; });
+  t.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return; dx = e.clientX - x0;
+    if (!drag) { if (Math.abs(dx) < 10) return; drag = swiped = true; try { t.setPointerCapture(id); } catch (_) { /* */ } }
+    move(dx, Math.max(0.3, 1 - Math.abs(dx) / 300));
+  });
+  const end = (e) => {
+    if (e.pointerId !== id) return; id = null; if (!drag) return;
+    t.style.transition = 'transform .18s, opacity .18s';
+    const far = Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Date.now() - t0 < 250);      // μακριά, ή μικρό και γρήγορο
+    if (e.type === 'pointercancel' || !far) { move(0, 1); return; }
+    t.style.pointerEvents = 'none'; move(Math.sign(dx) * window.innerWidth, 0); setTimeout(() => t.remove(), 180);
+  };
+  t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
+  t.addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
 export const ui = {
   go: (h) => afterSheet(() => { if (location.hash === h) render(); else location.hash = h; }),
   replace: (h) => afterSheet(() => location.replace(h)),        // αλλάζει σελίδα χωρίς νέα θέση στο ιστορικό
@@ -74,7 +95,7 @@ export const ui = {
     if (!act && document.querySelector('.toast.undo') && /διαγράφ|σβήστηκε/i.test(msg)) return;     // the «Αναίρεση» message already says it
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     if (act) { const b = document.createElement('button'); b.textContent = act.label; b.style.cssText = 'margin-left:12px;background:none;border:0;color:inherit;text-decoration:underline;font-weight:700'; b.onclick = () => { t.remove(); act.fn(); }; t.appendChild(b); }
-    document.body.appendChild(t);
+    swipeAway(t); document.body.appendChild(t);
     setTimeout(() => t.remove(), ms);
   },
   confirm(text, okLabel = 'Ναι', danger = true, noLabel = 'Άκυρο') {
@@ -103,7 +124,7 @@ store.onDeleted((g) => {
   const b = document.createElement('button'); b.textContent = 'Αναίρεση'; b.dataset.undo = '';
   b.style.cssText = 'background:none;border:0;color:inherit;text-decoration:underline;font-weight:700;font-size:inherit;padding:4px 0;white-space:nowrap';
   b.onclick = async () => { t.remove(); if (await tr(null, () => store.restore(store.trashOf(g)))) ui.toast('Επανήλθε ✓'); };
-  t.append(m, b); document.body.appendChild(t);
+  t.append(m, b); swipeAway(t); document.body.appendChild(t);
   setTimeout(() => t.remove(), UNDO_MS);
 });
 
@@ -289,7 +310,7 @@ async function start() {
     if (document.querySelector('.sheet-bg')) return true;                                  // ανοιχτό φύλλο
     for (let n = el; n && n !== document.body; n = n.parentElement) {
       if (n.matches?.('input') && n !== document.activeElement && app.querySelector('.swp')) continue;   // επεξεργασία μαθητή: είναι γεμάτη πεδία, μετράει και πάνω τους (όχι σε αυτό που γράφεις)
-      if (n.matches?.('input, textarea, select, [data-sw], svg, .chart, #nav, #subnav')) return true;
+      if (n.matches?.('input, textarea, select, [data-sw], svg, .chart, #nav, #subnav, .toast')) return true;
       const cs = getComputedStyle(n); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 4) return 'x';   // πίνακες, καρτέλες, περιγραφή κίνησης: κυλάνε οριζόντια (το τράβηγμα για συγχρονισμό μένει)
     }
     return false;
