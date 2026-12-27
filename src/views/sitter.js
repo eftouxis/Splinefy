@@ -176,8 +176,8 @@ function oldSheet(ui) {
 const months = (l) => { const m = new Map(); for (const x of l) (m.get(x.d.slice(0, 7)) || m.set(x.d.slice(0, 7), []).get(x.d.slice(0, 7))).push(x); return [...m]; };
 function setupHtml() {
   const c = S.conf();
-  return `<div class="card"><label class="f"><span>Όνομα</span><input name="nm" maxlength="30" autocomplete="off" value="${esc(c?.name || '')}"></label>
-    <label class="f"><span>€ την ώρα</span><input name="rate" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c?.rate))}"></label>
+  return `<div class="card"><label class="f"><span>${c ? 'Όνομα' : 'Πώς λένε την κοπέλα που κρατάει το παιδί;'}</span><input name="nm" maxlength="30" autocomplete="off" value="${esc(c?.name || '')}"></label>
+    <label class="f"><span>${c ? '€ την ώρα' : 'Πόσα € παίρνει την ώρα;'}</span><input name="rate" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c?.rate))}"></label>
     ${c ? '<div class="small muted" style="margin-bottom:10px">Η νέα τιμή ισχύει από την επόμενη φορά. Οι παλιές ώρες μένουν όπως είναι.</div>' : ''}
     ${c && X.ready() ? `<label class="f"><span>Ημερολόγιο</span><select name="cal"><option value="">Κανένα</option>${X.visible(true).map((x) => `<option value="${esc(x.id)}" ${x.id === SC.cal() ? 'selected' : ''}>${esc(X.nm(x))}</option>`).join('')}</select></label>
     <div class="small muted" style="margin-bottom:10px">Όταν φεύγει, οι ώρες γράφονται εκεί. Αν υπάρχει ήδη γεγονός με το όνομα εκείνη τη μέρα, διορθώνεται αυτό. Στην ώρα του ο χρόνος ξεκινάει μόνος του.</div>` : ''}
