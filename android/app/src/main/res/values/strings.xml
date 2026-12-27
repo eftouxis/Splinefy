@@ -9,4 +9,5 @@
     <string name="widget_cal_desc">Τα επόμενα γεγονότα όλων των ημερολογίων Google, με ＋ και πλοήγηση</string>
     <string name="widget_all_desc">Ημερολόγιο, Προσεχώς (φάρμακα, Εργασίες, οχήματα), Έξοδο και κάρτες QR σε ένα</string>
     <string name="widget_fever_desc">Πυρετός: θερμοκρασία και ποιο αντιπυρετικό, από πότε</string>
+    <string name="widget_sitter_desc">Φύλαξη παιδιού: ήρθε, πόση ώρα είναι εδώ, έφυγε</string>
 </resources>

@@ -6,6 +6,7 @@ import * as C from '../chores.js';
 import { hasOffice } from '../office.js';
 import { healthBadge, healthTitle } from './health.js';
 import { petTitle, petBadge } from './pet.js';
+import * as SIT from '../sitter.js';
 import { kidFace } from '../health.js';
 
 const tile = (href, ic, t, s, badge = '', tone = '') => `<a class="card" href="${href}" style="display:block;margin:0;padding:16px;text-decoration:none;color:inherit;${tone ? `border-left:4px solid ${tone}` : ''}">
@@ -29,6 +30,7 @@ export default {
       ${tile('#/duel', '⚔️', '7 Wonders Duel', 'Οδηγίες, σκορ, ιστορικό')}
       ${tile('#/food', '🥗', 'Διατροφή', 'Πρόγραμμα εβδομάδας, βάρος')}
       ${me === PA ? tile('#/kid', kidFace(KID), `${KID} · κουμπαράς`, 'Τα λεφτά του') : ''}
+      ${tile('#/sitter', '🧸', esc(SIT.conf()?.name || SIT.TITLE), 'Ώρες και πληρωμές', SIT.badge(), SIT.badge() ? 'var(--teal)' : '')}
       ${tile('#/books', '📚', 'Βιβλία', 'Διαβάζω, ακούω, θέλω — σημειώσεις')}
       ${tile('#/cars', '🚗', 'Οχήματα', 'Καύσιμα, χιλιόμετρα, service')}
       ${tile('#/trips', '✈️', 'Ταξίδια', 'Έξοδα ανά ταξίδι')}

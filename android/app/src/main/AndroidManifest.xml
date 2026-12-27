@@ -79,5 +79,11 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fever" />
         </receiver>
+        <receiver android:name=".SitterWidget" android:exported="true" android:label="Splinefy · Ήρθε / Έφυγε">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sitter" />
+        </receiver>
     </application>
 </manifest>

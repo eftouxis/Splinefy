@@ -27,6 +27,9 @@ public class Bridge {
     /** 🌡️ widget «Πυρετός»: {kids: [{name, hash, head, last, drugs: [{n, at}]}]} */
     @JavascriptInterface public void fever(String json) { FeverWidget.save(a, json); }
 
+    /** 🧸 widget «Ήρθε / Έφυγε»: {name, in, out, hin | open: {at (ms), from, hout}} */
+    @JavascriptInterface public void sitter(String json) { SitterWidget.save(a, json); }
+
     /** the page a widget / notification asked for (once), "" if none */
     @JavascriptInterface public String takeHash() { return a.takeHash(); }
 

@@ -92,6 +92,7 @@ public class BgSync extends JobService {
         @JavascriptInterface public void schedule(String json) { Notifier.save(getApplicationContext(), json); }
         @JavascriptInterface public void widget(String json) { TodayWidget.save(getApplicationContext(), json); }
         @JavascriptInterface public void fever(String json) { FeverWidget.save(getApplicationContext(), json); }
+        @JavascriptInterface public void sitter(String json) { SitterWidget.save(getApplicationContext(), json); }
         @JavascriptInterface public void done() { main.post(BgSync.this::finish); }
     }
 }

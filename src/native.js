@@ -82,7 +82,7 @@ export function askContact(q) {
 /** «Διαγραφή όλων από αυτή τη συσκευή»: και ό,τι κράτησε το κινητό (ειδοποιήσεις, widget, κλειδί του script) */
 export function clearPhone() {
   if (!N) return; clearTimeout(timer);
-  for (const [f, v] of [['schedule', '[]'], ['widget', '{}'], ['calWidget', '{}'], ['fever', '{}']]) try { N[f](v); } catch (_) { /* παλιότερο apk */ }
+  for (const [f, v] of [['schedule', '[]'], ['widget', '{}'], ['calWidget', '{}'], ['fever', '{}'], ['sitter', '{}']]) try { N[f](v); } catch (_) { /* παλιότερο apk */ }
 }
 
 const H = 36e5;
@@ -155,10 +155,19 @@ export async function updateNow() {
     const w = { lessons: L.hasLessons(), days, items: items.slice(0, 40), cards, wc };
     // 🌡️ widget «Πυρετός» (apk 14+): τι μετρήθηκε/δόθηκε τις τελευταίες 36 ώρες και από πότε επιτρέπεται κάθε αντιπυρετικό
     if (typeof N.fever === 'function') { try { const HL = await import('./health.js'); const fv = JSON.stringify({ kids: HL.feverWidget() }); if (fv !== update.fever) { update.fever = fv; N.fever(fv); } } catch (e) { console.warn('fever', e); } }
+    // 🧸 widget «Ήρθε / Έφυγε» (apk 29+)
+    await sitter();
     const sig = JSON.stringify([sched, w]);
     if (sig === update.last) return; update.last = sig;
     N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));
   } catch (e) { console.warn('app', e); }
+}
+
+/** 🧸 widget «Ήρθε / Έφυγε» (apk 29+): μόνο αυτό, αμέσως μετά από κάθε αλλαγή, και χωρίς ίντερνετ */
+let sitSig = '';
+export async function sitter() {
+  if (typeof N?.sitter !== 'function') return;
+  try { const s = JSON.stringify((await import('./sitter.js')).widget()); if (s !== sitSig) { sitSig = s; N.sitter(s); } } catch (e) { console.warn('sitter', e); }
 }
 
 /** 📅 widget «Ημερολόγιο» (apk 9+): script address/key, the calendars shown and the next 2 weeks from the device; the widget then refreshes by itself */

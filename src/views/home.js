@@ -21,6 +21,7 @@ import * as O2 from '../office.js';
 import { tsOf } from '../hlc.js';
 import * as H from '../health.js';
 import { weatherTop, bindWeather } from './weather.js';
+import { homeCard as sitCard, bindHome as bindSit } from './sitter.js';
 import { homeCard as calExpCard, bindPay as bindCalExp } from './calexp.js';
 
 let viewSel = null, monthOff = 0;
@@ -102,7 +103,7 @@ export default {
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${sitCard()}${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card" data-range="${from}|${to}">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
@@ -155,7 +156,7 @@ export default {
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); (a === 'done' ? remDone : a === 'odo' ? odoSheet : remSnooze)(ui, id); }));
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
-    bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui); bindCalExp(root, ui);
+    bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui); bindCalExp(root, ui); bindSit(root, ui);
     root.querySelectorAll('[data-stu]').forEach((el) => el.addEventListener('click', () => ui.go(`#/lessons/s/${el.dataset.stu}`)));   // πληρωμή μαθήματος → η καρτέλα του μαθητή
     bindEdit(root, ui); bindDue(root, ui, () => dueList(false));
   },
