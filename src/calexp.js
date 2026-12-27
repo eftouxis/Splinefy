@@ -18,7 +18,7 @@ export const startMs = (e) => (e.ad ? new Date(`${e.a}T09:00`).getTime() : new D
 export const dayOfE = (e) => X.dayOf(e.a, e.ad);
 const lessonMemo = new Map();
 const lesson = (e) => { const k = `${e.s}|${e.l || ''}`; if (!lessonMemo.has(k)) { let v = false; try { v = isLesson(X.title(e), e.l || ''); } catch (_) { /* */ } lessonMemo.set(k, v); } return lessonMemo.get(k); };
-setInterval(() => lessonMemo.clear(), 60000);
+setInterval(() => lessonMemo.clear(), 60000).unref?.();
 // γενέθλια, ακυρωμένα, αργίες, και τα ιδιαίτερα μαθήματα (μαθητής = έσοδο: αυτά τα ρωτάει το «Πλήρωσε;» των Μαθημάτων)
 // μόνο τα ημερολόγια που διάλεξες (π.χ. το κοινό του σπιτιού) — κανένα = ανενεργό
 export const chosen = () => P().cals || [];

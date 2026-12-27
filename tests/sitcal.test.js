@@ -1,0 +1,70 @@
+// 🧸📅 Φύλαξη παιδιού ↔ κοινό ημερολόγιο, με ένα ψεύτικο script
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fresh, goTo } from './setup.js';
+const S = await import('../src/sitter.js'), C = await import('../src/sitcal.js'), X = await import('../src/calendar.js'), RM = await import('../src/remind.js');
+
+let G = [], calls = [], n = 0;
+globalThis.fetch = async (url, o) => {
+  let j; const at = (e) => (e.ad ? e.a : new Date(e.a).toISOString());
+  if (!o?.body) { const q = new URL(url).searchParams; j = q.get('op') === 'cals' ? { cals: [{ id: 'home', name: 'Σπίτι', own: 1, def: 1 }] } : { ev: G.map((e) => ({ ...e, c: 0 })), bad: [] }; } else {
+    const { op, o: x } = JSON.parse(o.body); calls.push(op); let e = x.id && G.find((y) => y.i === x.id && at(y) === x.a); if (x.id && !e) j = { err: 'notfound' };
+    else if (op === 'del') { G = G.filter((y) => y !== e); j = { ok: 1 }; } else { if (!e) G.push(e = { i: `g${++n}` }); Object.assign(e, { s: x.s, l: x.l, n: x.n, ad: x.ad, a: x.na, b: x.nb }); j = { ok: 1, e }; }
+  }
+  return { ok: true, text: async () => JSON.stringify(j) };
+};
+const ISO = (t) => new Date(t).toISOString(), ev = (i, s, a, b) => ({ i, s, l: '', n: 'σημείωση', ad: 0, a: ISO(a), b: ISO(b) });
+async function start(now, events = []) {
+  const store = await fresh(now); G = events; calls = []; await RM.setPref({ url: 'https://script.google.com/macros/s/ABC/exec', key: 'k' }); await S.saveConf('Καλλιόπη', 8); await C.setCal('home');
+  X.forget(); await X.loadCals(); await X.fetchRange('2026-05-19', '2026-06-10'); return store;
+}
+const visit = (store, id, d, t1, t2) => store.put('shared', id, { type: 'sv', d, t1, t2, rate: 8 });
+
+test('φορά που έκλεισε: νέο γεγονός, μία φορά· διόρθωση ωρών: το ίδιο γεγονός', async () => {
+  const store = await start('2026-05-20T21:00:00'); await visit(store, 'a', '2026-05-20', '17:00', null); await C.push(); assert.equal(G.length, 0);
+  await store.put('shared', 'a', { t2: '20:30' }); await C.push(); await C.push();
+  assert.equal(G.length, 1); assert.equal(G[0].s, 'Καλλιόπη'); assert.equal(G[0].b, ISO('2026-05-20T20:30')); assert.equal(calls.length, 1);
+  await store.put('shared', 'a', { t2: '00:15' }); await C.push(); assert.equal(G.length, 1); assert.equal(G[0].b, ISO('2026-05-21T00:15'));
+  await C.drop(S.visits()[0]); assert.equal(G.length, 0); assert.equal(C.todo().length, 1);
+});
+test('υπάρχει ήδη γεγονός με το όνομα: διορθώνεται αυτό και κρατάει τίτλο και σημειώσεις· τα άλλα δεν πειράζονται', async () => {
+  const store = await start('2026-05-20T21:00:00', [ev('x', 'Καλλιόπη βράδυ', '2026-05-20T17:00', '2026-05-20T20:00'), ev('y', 'Οδοντίατρος', '2026-05-20T17:00', '2026-05-20T18:00'), ev('z', '❌ Καλλιόπη', '2026-05-20T18:00', '2026-05-20T19:00')]);
+  const rest = JSON.stringify(G.slice(1)); await visit(store, 'a', '2026-05-20', '17:20', '20:45'); await C.push();
+  assert.equal(G.length, 3); assert.equal(G[0].s, 'Καλλιόπη βράδυ'); assert.equal(G[0].n, 'σημείωση'); assert.equal(G[0].a, ISO('2026-05-20T17:20')); assert.equal(JSON.stringify(G.slice(1)), rest);
+  await C.drop(S.visits()[0]); assert.equal(G.length, 3);                       // δικό του γεγονός: δεν σβήνεται
+});
+test('δύο φορές την ίδια μέρα: το πρωινό γεγονός δεν γίνεται βραδινό', async () => {
+  const store = await start('2026-05-20T22:00:00', [ev('x', 'Καλλιόπη', '2026-05-20T09:00', '2026-05-20T11:00')]);
+  await visit(store, 'a', '2026-05-20', '18:00', '21:00'); await C.push(); assert.equal(G.length, 2); assert.equal(G[0].a, ISO('2026-05-20T09:00'));
+});
+test('χωρίς ημερολόγιο δεν γράφει τίποτα', async () => {
+  const store = await start('2026-05-20T22:00:00'); await C.setCal(''); await visit(store, 'a', '2026-05-20', '18:00', '21:00'); await C.push(); assert.equal(calls.length, 0); assert.equal(C.next(), null);
+});
+test('ο χρόνος ξεκινάει μόνος του από την ώρα του γεγονότος, και με το «Έφυγε» διορθώνεται η λήξη του', async () => {
+  const store = await start('2026-05-21T16:50:00', [ev('x', 'Καλλιόπη', '2026-05-21T17:00', '2026-05-21T20:00')]);
+  await C.auto(); assert.equal(S.openVisits().length, 0); assert.equal(C.widget().next.at, new Date('2026-05-21T17:00').getTime());
+  goTo('2026-05-21T18:10:00'); await C.auto(); const v = S.openVisits()[0]; assert.equal(v.t1, '17:00'); assert.equal(S.since(v), 70); assert.equal(S.payments().length, 0); assert.deepEqual(C.widget(), {});
+  await store.put('shared', v.id, { t2: '20:40' }); await C.push(); assert.equal(G.length, 1); assert.equal(G[0].b, ISO('2026-05-21T20:40')); assert.equal(G[0].a, ISO('2026-05-21T17:00'));
+  await X.fetchRange('2026-05-21', '2026-05-22'); goTo('2026-05-21T20:50:00'); await C.auto(); assert.equal(S.visits().length, 1); assert.equal(C.next(), null);
+});
+test('«Δεν ήρθε»: δεν ξαναξεκινάει', async () => {
+  const store = await start('2026-05-22T17:10:00', [ev('x', 'Καλλιόπη', '2026-05-22T17:00', '2026-05-22T20:00')]); await C.auto();
+  await store.del('shared', S.openVisits()[0].id); goTo('2026-05-22T17:20:00'); await C.auto(); assert.equal(S.visits().length, 0);
+});
+test('το γεγονός σβήστηκε πριν ξεκινήσει, ή άλλαξε ώρα όσο μετρούσε', async () => {
+  await start('2026-05-23T17:10:00', [ev('x', 'Καλλιόπη', '2026-05-23T17:00', '2026-05-23T20:00')]); G = []; await C.auto(); assert.equal(S.visits().length, 0);
+  await start('2026-05-24T17:40:00', [ev('x', 'Καλλιόπη', '2026-05-24T17:00', '2026-05-24T20:00')]); await C.auto(); assert.equal(S.openVisits().length, 1);
+  G[0].a = ISO('2026-05-24T17:30'); goTo('2026-05-24T17:43:00'); await C.auto(); assert.equal(S.openVisits().length, 0); await C.auto(); assert.equal(S.openVisits()[0].t1, '17:30');
+});
+test('πατήθηκε «Ήρθε» νωρίτερα: το γεγονός δεν ξεκινάει δεύτερη φορά', async () => {
+  const store = await start('2026-05-25T16:45:00', [ev('x', 'Καλλιόπη', '2026-05-25T17:00', '2026-05-25T20:00')]); await S.arrive(); goTo('2026-05-25T17:05:00'); await C.auto(); assert.equal(S.visits().length, 1);
+  await store.put('shared', S.openVisits()[0].id, { t2: '19:00' }); goTo('2026-05-25T19:01:00'); await C.auto(); assert.equal(S.visits().length, 1);
+});
+test('η εφαρμογή δεν άνοιξε εκείνη τη μέρα: ρωτάει, δεν γράφει μόνη της', async () => {
+  await start('2026-05-26T17:00:00', [ev('x', 'Καλλιόπη', '2026-05-20T17:00', '2026-05-20T20:00')]); await C.auto(); assert.equal(S.visits().length, 0);
+  assert.equal(C.missed().length, 1); await C.past(C.missed()[0]); assert.equal(S.balance(), 24); assert.equal(C.missed().length, 0);
+});
+test('widget: «Έφυγε» πριν ανοίξει η εφαρμογή', async () => {
+  await start('2026-05-27T19:00:00', [ev('x', 'Καλλιόπη', '2026-05-27T17:00', '2026-05-27T20:00')]); const id = C.widget().next.hout.match(/out\/(.+)~/)[1];
+  await C.ensure(id); assert.equal(S.openVisits()[0].t1, '17:00'); await C.ensure(id); assert.equal(S.visits().length, 1);
+});

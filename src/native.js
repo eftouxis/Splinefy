@@ -167,7 +167,7 @@ export async function updateNow() {
 let sitSig = '';
 export async function sitter() {
   if (typeof N?.sitter !== 'function') return;
-  try { const s = JSON.stringify((await import('./sitter.js')).widget()); if (s !== sitSig) { sitSig = s; N.sitter(s); } } catch (e) { console.warn('sitter', e); }
+  try { const s = JSON.stringify({ ...(await import('./sitter.js')).widget(), ...(await import('./sitcal.js')).widget() }); if (s !== sitSig) { sitSig = s; N.sitter(s); } } catch (e) { console.warn('sitter', e); }
 }
 
 /** 📅 widget «Ημερολόγιο» (apk 9+): script address/key, the calendars shown and the next 2 weeks from the device; the widget then refreshes by itself */

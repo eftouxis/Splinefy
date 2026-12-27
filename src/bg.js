@@ -21,6 +21,7 @@ export async function run() {
     // Η Microsoft κρατάει τη σύνδεση μιας σελίδας 24 ώρες: ανανεώνεται μόνη της, χωρίς κωδικό. Μία προσπάθεια σε κάθε έλεγχο
     if (r.signin && !sessionStorage.getItem(TRIED)) { sessionStorage.setItem(TRIED, '1'); await sync.signIn(true); await new Promise(() => {}); }      // η σελίδα φεύγει και ξαναέρχεται εδώ
     if (!r.offline) note(!r.errors.length);
+    await import('./sitcal.js').then((c) => c.bg()).catch(() => {});      // 🧸 φύλαξη: ο χρόνος από το κοινό ημερολόγιο, και οι ώρες που έκλεισε ο άλλος προς αυτό
     await native.updateNow();
   } catch (e) { console.warn('bg', e); note(false); } finally { native.bgDone(); }
 }

@@ -79,11 +79,12 @@ export const cover = (list) => store.putMany(SP, list.map((v) => ({ id: v.id, se
 
 // ---- παλιές πληρωμές που είναι ήδη στα έξοδα: μπαίνουν στο ιστορικό χωρίς να μετρήσουν δεύτερη φορά ----
 const flat = (s) => latin(s).replace(/ntz/g, 'tz');
+/** το όνομα υπάρχει σε αυτό το κείμενο; (σε κάθε πτώση, και greeklish) */
+export function named(s) { const n = flat((conf()?.name || '').trim().split(/\s+/)[0] || '').replace(/[aeiou]?s?$/, ''); return n.length >= 3 && flat(s).split(/[^a-z0-9]+/).some((x) => x.startsWith(n)); }
 /** έξοδα με το όνομα (σε κάθε πτώση, και greeklish), ή με τη λέξη q */
 export function oldOnes(q = '') {
-  const name = flat((conf()?.name || '').trim().split(/\s+/)[0] || '').replace(/[aeiou]?s?$/, ''), w = flat(q).trim();
-  if (!w && name.length < 3) return [];
-  return store.records('tx').filter((r) => r.kind === 'Έξοδο' && !r.sit && !r.sith && r.d <= today() && (() => { const t = flat(`${r.desc || ''} ${r.note || ''}`); return w ? t.includes(w) : t.split(/[^a-z0-9]+/).some((x) => x.startsWith(name)); })())
+  const w = flat(q).trim();
+  return store.records('tx').filter((r) => r.kind === 'Έξοδο' && !r.sit && !r.sith && r.d <= today() && ((t) => (w ? flat(t).includes(w) : named(t)))(`${r.desc || ''} ${r.note || ''}`))
     .sort((a, b) => (a.d < b.d ? 1 : -1));
 }
 export const adopt = async (list) => { for (const r of list) await store.put(r._sp, r.id, { sith: 1, sitr: conf()?.rate || null }); };

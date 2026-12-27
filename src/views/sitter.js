@@ -4,10 +4,13 @@ import { esc, eur, today, dShort, dFull, monthLabel, parseAmount, readLink } fro
 import * as store from '../store.js';
 import * as native from '../native.js';
 import * as S from '../sitter.js';
+import * as SC from '../sitcal.js';
+import * as X from '../calendar.js';
 import { categories } from '../ledger.js';
 import { sheet, afterSheet, hoursTxt } from './lessons/ui.js';
 import { ICON } from './common.js';
 import { done } from '../done.js';
+import { syncedThisSession } from '../main.js';
 
 let tab = 'hours', setup = false;
 const dur = (m) => (m ? hoursTxt(m / 60) : '0΄');
@@ -29,7 +32,8 @@ function run() {
 const hereCard = (v) => { const n = S.conf()?.name || '', [t, a] = live(v);
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow" style="overflow-wrap:anywhere">🧸 ${esc(n)}</b><button class="btn sm ghost" data-sit-ed="${esc(v.id)}">${v.d === today() ? '' : `${dShort(v.d)}, `}από τις ${v.t1} ✎</button></div>
     <div class="row" style="align-items:baseline;margin:6px 0 10px"><span class="big grow" data-sit-t="${esc(v.id)}">${t}</span><span class="mid" data-sit-a>${a}</span></div>
-    <button class="btn primary" style="width:100%" data-sit-out="${esc(v.id)}">Έφυγε ${esc(oN(n))}</button></div>`; };
+    <button class="btn primary" style="width:100%" data-sit-out="${esc(v.id)}">Έφυγε ${esc(oN(n))}</button>
+    ${v.au ? `<button class="btn ghost" style="width:100%;margin-top:6px" data-sit-not="${esc(v.id)}">Δεν ήρθε</button>` : ''}</div>`; };
 const inBtn = () => `<button class="btn primary" style="width:100%;margin-bottom:12px;padding:16px 14px" data-sit-in>🧸 Ήρθε ${esc(oN(S.conf().name))}</button>`;
 /** Αρχική: μόνο όσο είναι εδώ. Το «Ήρθε» πατιέται από την εφαρμογή της ή από το widget */
 export const homeCard = () => (S.conf() ? S.openVisits().map(hereCard).join('') : '');
@@ -41,7 +45,12 @@ async function leave(ui, id) {
   const t2 = S.nowHM(); if (t2 === v.t1) { await store.del(S.SP, id); return; }       // πατήθηκε κατά λάθος: μηδέν λεπτά
   await store.put(S.SP, id, { t2 }); paySheet(ui, id);
 }
-store.on(() => native.sitter());               // το widget ακολουθεί κάθε αλλαγή, και χωρίς ίντερνετ
+let calT = null;
+const toCal = () => { clearTimeout(calT); calT = setTimeout(() => SC.push(), 3000); };      // και ό,τι έκλεισε ο άλλος, μόλις έρθει με τον συγχρονισμό
+toCal();
+// 📅 ο χρόνος από το ημερολόγιο: αφού έρθουν πρώτα οι αλλαγές των άλλων συσκευών, για να μη ξεκινήσει κάτι που ήδη έκλεισε
+setInterval(() => { if (document.visibilityState === 'visible' && store.state.user && !document.querySelector('.sheet-bg') && (syncedThisSession() || window.__ui?.sync().offline)) SC.auto(); }, 5000);
+store.on(() => { native.sitter(); if (SC.todo().length) toCal(); });               // το widget ακολουθεί κάθε αλλαγή, και χωρίς ίντερνετ
 export function bindHome(root, ui) {
   const on = (sel, fn) => root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('[data-sit-in]', async (b) => {
@@ -49,6 +58,7 @@ export function bindHome(root, ui) {
     ui.toast('Ο χρόνος μετράει', 5000, { label: 'Αναίρεση', fn: () => store.del(S.SP, id, { quiet: true }) });
   });
   on('[data-sit-out]', async (b) => { b.disabled = true; await leave(ui, b.dataset.sitOut); b.disabled = false; });
+  on('[data-sit-not]', (b) => store.del(S.SP, b.dataset.sitNot));      // ξεκίνησε από το ημερολόγιο, αλλά δεν ήρθε: ούτε ώρες ούτε χρήματα
   on('[data-sit-ed]', (b) => visitSheet(ui, S.visits().find((x) => x.id === b.dataset.sitEd)));
   on('[data-sit-pay]', () => paySheet(ui));
   run();
@@ -84,7 +94,7 @@ function visitSheet(ui, v = null, title = '') {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (paid && !(await ui.confirm('Αυτή η φορά είναι πληρωμένη. Αν σβηστεί, ό,τι δώσατε μένει ως προπληρωμή.', 'Διαγραφή'))) return;
-      close(); await store.del(S.SP, v.id);
+      close(); await SC.drop(v); await store.del(S.SP, v.id);
     });
   });
 }
@@ -169,7 +179,14 @@ function setupHtml() {
   return `<div class="card"><label class="f"><span>Όνομα</span><input name="nm" maxlength="30" autocomplete="off" value="${esc(c?.name || '')}"></label>
     <label class="f"><span>€ την ώρα</span><input name="rate" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c?.rate))}"></label>
     ${c ? '<div class="small muted" style="margin-bottom:10px">Η νέα τιμή ισχύει από την επόμενη φορά. Οι παλιές ώρες μένουν όπως είναι.</div>' : ''}
+    ${c && X.ready() ? `<label class="f"><span>Ημερολόγιο</span><select name="cal"><option value="">Κανένα</option>${X.visible(true).map((x) => `<option value="${esc(x.id)}" ${x.id === SC.cal() ? 'selected' : ''}>${esc(X.nm(x))}</option>`).join('')}</select></label>
+    <div class="small muted" style="margin-bottom:10px">Όταν φεύγει, οι ώρες γράφονται εκεί. Αν υπάρχει ήδη γεγονός με το όνομα εκείνη τη μέρα, διορθώνεται αυτό. Στην ώρα του ο χρόνος ξεκινάει μόνος του.</div>` : ''}
     <button class="btn primary" style="width:100%" data-conf>Αποθήκευση</button>${c ? '<button class="btn ghost" style="width:100%;margin-top:6px" data-unset>Άκυρο</button>' : ''}</div>`;
+}
+/** τι λέει το κοινό ημερολόγιο: η επόμενη φορά, και όσες πέρασαν χωρίς να γραφτούν ώρες */
+function planHtml() {
+  const x = SC.next(), row = (y, r) => `<div class="row"><span class="grow">📅 ${dShort(y.d)}, ${y.t1}–${y.t2}</span><span class="small muted">${r}</span></div>`;
+  return `${x ? `<div class="card">${row(x, 'επόμενη φορά')}</div>` : ''}${SC.missed().map((y) => `<div class="card">${row(y, 'χωρίς ώρες εδώ')}<div class="grid2" style="margin-top:10px"><button class="btn" data-plan="${esc(y.id)}">Ήρθε</button><button class="btn ghost" data-planno="${esc(y.id)}">Δεν ήρθε</button></div></div>`).join('')}`;
 }
 function hoursHtml() {
   const by = S.paidBy(), l = [...S.closed(), ...S.olds()].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)), mins = (x) => (x.sith ? S.guess(x) : S.minutes(x)), val = (x) => (x.sith ? x.a || 0 : S.value(x));
@@ -190,7 +207,7 @@ async function act(h, ui) {
   if (acting === h) return; acting = h;
   const { k, ok } = readLink(h), [what, id] = k.split('/');
   if (ok && what === 'in' && id && await S.arrive(id)) ui.toast('Ο χρόνος μετράει', 5000, { label: 'Αναίρεση', fn: () => store.del(S.SP, id, { quiet: true }) });
-  if (ok && what === 'out') after = id;
+  if (ok && what === 'out' && id) { await SC.ensure(id); after = id; }
   ui.replace('#/sitter');
 }
 export default {
@@ -200,7 +217,7 @@ export default {
     const c = S.conf(), top = (r = '') => `<div class="top"><button class="btn sm ghost" data-back>‹</button><h1 class="grow" style="overflow-wrap:anywhere">🧸 ${esc(c?.name || S.TITLE)}</h1>${r}</div>`;
     if (!c || setup) return top() + setupHtml();
     const t = today(), b = S.balance(), o = S.openVisits(), M = S.totals(`${t.slice(0, 7)}-01`, t), Y = S.totals(`${t.slice(0, 4)}-01-01`, t);
-    return `${top('<button class="btn sm ghost" data-set aria-label="Ρυθμίσεις">⚙️</button>')}${o.length ? o.map(hereCard).join('') : inBtn()}
+    return `${top('<button class="btn sm ghost" data-set aria-label="Ρυθμίσεις">⚙️</button>')}${o.length ? o.map(hereCard).join('') : inBtn() + planHtml()}${SC.err ? `<div class="card small neg">📅 Δεν γράφτηκε στο ημερολόγιο: ${esc(SC.err)}</div>` : ''}
       <div class="card"><div class="row"><div class="grow"><div class="small muted">${b < -0.004 ? 'Έχουμε προπληρώσει' : 'Χρωστάμε'}</div><div class="big ${b > 0.004 ? 'neg' : ''}" data-bal>${eur(Math.abs(b))}</div></div><button class="btn ${b > 0.004 ? 'primary' : ''}" data-sit-pay>${b > 0.004 ? 'Πληρωμή' : 'Προπληρωμή'}</button></div>
         <table class="t" style="margin-top:10px"><tr><th></th><th class="r">Ώρες</th><th class="r">Αξία</th><th class="r">Πληρώσαμε</th></tr>
         ${[[monthLabel(t.slice(0, 7)).split(' ')[0], M], [t.slice(0, 4), Y]].map(([l, x]) => `<tr><td>${l}</td><td class="r">${x.est ? '≈ ' : ''}${clock(x.min)}</td><td class="r">${eur(x.val)}</td><td class="r"><b>${eur(x.paid)}</b></td></tr>`).join('')}</table>${Y.est ? '<div class="small muted" style="margin-top:8px">≈ με εκτίμηση ωρών για τις παλιές πληρωμές</div>' : ''}</div>
@@ -216,11 +233,13 @@ export default {
     on('[data-conf]', async () => {
       const name = el.querySelector('[name=nm]').value.trim(), rate = parseAmount(el.querySelector('[name=rate]').value);
       if (!name) { ui.toast('Λείπει το όνομα'); return; } if (!(rate > 0)) { ui.toast('Λείπει η τιμή της ώρας'); return; }
+      const cs = el.querySelector('[name=cal]'); if (cs && cs.value !== SC.cal()) await SC.setCal(cs.value);
       await S.saveConf(name, rate); setup = false; ui.render();
     });
     if (!S.conf() || setup) return;
     bindHome(el, ui);
     on('[data-tab]', (b) => { tab = b.dataset.tab; ui.render(); });
+    on('[data-plan]', async (b) => { b.disabled = true; const x = SC.missed().find((y) => y.id === b.dataset.plan); if (x) paySheet(ui, await SC.past(x)); }); on('[data-planno]', (b) => SC.sayNo(b.dataset.planno));
     on('[data-new]', () => visitSheet(ui)); on('[data-old]', () => oldSheet(ui));
     on('[data-visit]', (b) => visitSheet(ui, S.visits().find((x) => x.id === b.dataset.visit)));
     on('[data-un]', async (b, e) => { e.stopPropagation(); const p = S.payments().find((x) => x.id === b.dataset.un); if (p && await ui.confirm('Να βγει από το ιστορικό; Το έξοδο μένει όπως είναι.', 'Να βγει', false)) await S.unadopt(p); });

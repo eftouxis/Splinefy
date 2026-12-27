@@ -1,5 +1,6 @@
 package io.github.eftouxis.splinefy;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -14,7 +15,8 @@ import org.json.JSONObject;
 
 /** «🧸 Ήρθε / Έφυγε» (src/sitter.js): one button. While the sitter is here also the time, which the phone counts by itself.
  *  Both buttons open the app at a link that the page prepared: there the visit starts, or ends and the amount to pay comes up.
- *  Data from the page: {name, in, out, hin | open: {at (ms), from, hout}}; {} = not set up yet */
+ *  Data from the page: {name, in, out, hin | open: {at (ms), from, hout}, next?: {at, until, from, hout}}; {} = not set up yet.
+ *  next = what the shared calendar says: at that time the clock appears by itself, also with the app closed */
 public class SitterWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
 
@@ -29,6 +31,13 @@ public class SitterWidget extends AppWidgetProvider {
         if (ids.length == 0) return;
         RemoteViews v = render(c);
         for (int id : ids) m.updateAppWidget(id, v);
+        JSONObject next = data(c).optJSONObject("next");
+        long now = System.currentTimeMillis(), at = next == null ? 0 : now < next.optLong("at") ? next.optLong("at") : next.optLong("until");
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent u = new Intent(c, SitterWidget.class).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 25, u, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (at > now) am.setAndAllowWhileIdle(AlarmManager.RTC, at + 1000, pi); else am.cancel(pi);
     }
 
     private static PendingIntent open(Context c, int code, String hash) {
@@ -36,11 +45,15 @@ public class SitterWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(c, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    private static JSONObject data(Context c) {
+        try { return new JSONObject(c.getSharedPreferences("sitter", Context.MODE_PRIVATE).getString("data", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
     static RemoteViews render(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_sitter);
-        JSONObject o;
-        try { o = new JSONObject(c.getSharedPreferences("sitter", Context.MODE_PRIVATE).getString("data", "{}")); } catch (Exception e) { o = new JSONObject(); }
-        JSONObject here = o.optJSONObject("open");
+        JSONObject o = data(c), here = o.optJSONObject("open"), next = o.optJSONObject("next");
+        long t = System.currentTimeMillis();
+        if (here == null && next != null && t >= next.optLong("at") && t < next.optLong("until")) here = next;
         String page = "#/sitter", go = page, label = "🧸 Splinefy";
         if (here != null) {
             long gone = Math.max(0, System.currentTimeMillis() - here.optLong("at"));
