@@ -32,6 +32,10 @@ export const closed = () => visits().filter((v) => v.t2);
 export const payments = () => store.records('tx').filter((r) => r.kind === 'Έξοδο' && (r.sit || r.sith)).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
 /** φορά → η πληρωμή της */
 export const paidBy = () => { const m = new Map(); for (const p of payments()) for (const id of p.sit || []) m.set(id, p); return m; };
+/** τι δόθηκε για μια φορά: {a: το ποσό της πληρωμής, n: πόσες φορές πλήρωσε μαζί}· null αν δεν έχει δική της πληρωμή */
+export const given = (v, by = paidBy()) => { const p = by.get(v.id); return p ? { a: p.a || 0, n: p.sit.length, d: p.d } : null; };
+/** το ποσό που δείχνει η λίστα: ό,τι δόθηκε, ή η αξία των ωρών όταν η πληρωμή ήταν για πολλές φορές μαζί ή δεν έγινε ακόμα */
+export const shown = (v, by = paidBy()) => { const g = given(v, by); return g?.n === 1 ? g.a : value(v); };
 export const unpaid = () => { const m = paidBy(); return closed().filter((v) => !m.has(v.id) && !v.cov); };
 /** πόσο υπόλοιπο έσβησε μια πληρωμή */
 const credit = (p) => (p.sith ? 0 : p.sitk ? p.a || 0 : p.sitd || 0);

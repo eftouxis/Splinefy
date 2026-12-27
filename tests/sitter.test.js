@@ -77,3 +77,12 @@ test('widget: ο ίδιος σύνδεσμος «Ήρθε» ξεκινάει μ�
   assert.equal(await S.arrive(id), null); assert.notEqual(S.widget().hin, w.hin);
   await store.del('shared', id); assert.equal(await S.arrive(id), null);
 });
+test('η λίστα δείχνει το ποσό που δόθηκε· πολλές φορές μαζί ή απλήρωτη: την αξία των ωρών', async () => {
+  const store = await start(); await visit(store, '17:00', '20:20'); const one = S.closed()[0];      // 26,67
+  assert.equal(S.given(one), null); assert.equal(S.shown(one), 26.67);
+  await S.pay({ list: all(), a: 30, payer: A }); assert.equal(S.given(one).a, 30); assert.equal(S.shown(one), 30);
+  await visit(store, '10:00', '12:00', { d: '2026-05-18' }); await visit(store, '10:00', '13:00', { d: '2026-05-19' });
+  const two = all(); await S.pay({ list: two, a: 45, payer: A });
+  assert.deepEqual(two.map((v) => [S.given(v).a, S.given(v).n]), [[45, 2], [45, 2]]); assert.deepEqual(two.map((v) => S.shown(v)).sort((a, b) => a - b), [16, 24]);
+  await store.del('shared', S.payments().find((p) => p.a === 30).id); assert.equal(S.shown(one), 26.67);
+});

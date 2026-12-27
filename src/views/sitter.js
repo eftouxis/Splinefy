@@ -66,13 +66,13 @@ export function bindHome(root, ui) {
 
 // ---- μία φορά: μέρα, ήρθε, έφυγε ----
 function visitSheet(ui, v = null, title = '') {
-  const paid = v && (S.paidBy().has(v.id) || v.cov), rate = v?.rate ?? S.conf().rate;
+  const gv = v && S.given(v), paid = v && (gv || v.cov), rate = v?.rate ?? S.conf().rate;
   sheet(`<div class="mid" style="margin-bottom:10px">${title || (v ? 'Διόρθωση ωρών' : 'Νέες ώρες')}</div>
     <label class="f"><span>Μέρα</span><input type="date" name="d" max="${today()}" value="${esc(v?.d || today())}"></label>
     <div class="grid2"><label class="f"><span>Ήρθε</span><input type="time" name="t1" value="${esc(v?.t1 || '')}"></label><label class="f"><span>Έφυγε</span><input type="time" name="t2" value="${esc(v?.t2 || '')}"></label></div>
     <div class="grid2"><label class="f"><span>€ την ώρα</span><input name="rate" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(rate))}"></label><label class="f"><span>Σημείωση</span><input name="note" autocomplete="off" maxlength="120" value="${esc(v?.note || '')}"></label></div>
     <div class="note center" data-sum></div>
-    ${paid ? '<div class="small muted" style="margin-top:8px">Είναι πληρωμένη. Αν αλλάξουν οι ώρες, η διαφορά μπαίνει στο υπόλοιπο.</div>' : ''}
+    ${paid ? `<div class="small muted" style="margin-top:8px">${gv ? `Δόθηκαν <b>${eur(gv.a)}</b>${gv.n > 1 ? ` για ${gv.n} φορές μαζί` : ''}.` : 'Είναι πληρωμένη.'} Αν αλλάξουν οι ώρες, η διαφορά μπαίνει στο υπόλοιπο.</div>` : ''}
     ${paid ? '' : '<button class="btn primary" data-pay>Αποθήκευση και πληρωμή</button>'}<button class="btn ${paid ? 'primary' : ''}" data-ok>Αποθήκευση</button>
     ${v ? '<button class="btn ghost" style="color:var(--red)" data-del>Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const g = (n) => el.querySelector(`[name=${n}]`).value.trim();
@@ -189,10 +189,11 @@ function planHtml() {
   return `${x ? `<div class="card">${row(x, 'επόμενη φορά')}</div>` : ''}${SC.missed().map((y) => `<div class="card">${row(y, 'χωρίς ώρες εδώ')}<div class="grid2" style="margin-top:10px"><button class="btn" data-plan="${esc(y.id)}">Ήρθε</button><button class="btn ghost" data-planno="${esc(y.id)}">Δεν ήρθε</button></div></div>`).join('')}`;
 }
 function hoursHtml() {
-  const by = S.paidBy(), l = [...S.closed(), ...S.olds()].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)), mins = (x) => (x.sith ? S.guess(x) : S.minutes(x)), val = (x) => (x.sith ? x.a || 0 : S.value(x));
+  const by = S.paidBy(), l = [...S.closed(), ...S.olds()].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)), mins = (x) => (x.sith ? S.guess(x) : S.minutes(x)), val = (x) => (x.sith ? x.a || 0 : S.shown(x, by));
+  const more = (v) => { const g = S.given(v, by); return !g ? '' : g.n > 1 ? `<div class="s">δόθηκαν ${eur(g.a)} για ${g.n} φορές μαζί</div>` : Math.abs(g.a - S.value(v)) > 0.004 ? `<div class="s">από τις ώρες έβγαινε ${eur(S.value(v))}</div>` : ''; };
   return `<button class="btn" style="width:100%;margin-bottom:12px" data-new>+ Ώρες με το χέρι</button>
     ${l.length ? months(l).map(([m, vs]) => `<div class="row" style="margin:14px 2px 6px"><b class="grow">${monthLabel(m)}</b><span class="small muted">${vs.some((v) => v.sith) ? '≈ ' : ''}${dur(vs.reduce((s, v) => s + mins(v), 0))} · <b>${eur(vs.reduce((s, v) => s + val(v), 0))}</b></span></div>
-      <div class="list">${vs.map((v) => (v.sith ? `<div class="item" data-tx="${esc(v._sp)}/${esc(v.id)}"><div class="grow"><div class="t">${dShort(v.d)}</div><div class="s">≈ ${dur(S.guess(v))} · εκτίμηση από το ποσό</div></div><div class="right"><div class="amt">${eur(v.a)}</div><div class="small pos">✓ πληρώθηκε</div></div></div>` : `<div class="item" data-visit="${esc(v.id)}"><div class="grow"><div class="t">${dShort(v.d)}</div><div class="s">${v.t1}–${v.t2} · ${dur(S.minutes(v))}${v.note ? ` · 📝 ${esc(v.note)}` : ''}</div></div><div class="right"><div class="amt">${eur(S.value(v))}</div><div class="small ${by.has(v.id) || v.cov ? 'pos' : 'neg'}">${by.has(v.id) ? '✓ πληρώθηκε' : v.cov ? '✓ προπληρωμένη' : 'απλήρωτη'}</div></div></div>`)).join('')}</div>`).join('') : '<div class="card muted">Καμία φορά ακόμα</div>'}`;
+      <div class="list">${vs.map((v) => (v.sith ? `<div class="item" data-tx="${esc(v._sp)}/${esc(v.id)}"><div class="grow"><div class="t">${dShort(v.d)}</div><div class="s">≈ ${dur(S.guess(v))} · εκτίμηση από το ποσό</div></div><div class="right"><div class="amt">${eur(v.a)}</div><div class="small pos">✓ πληρώθηκε</div></div></div>` : `<div class="item" data-visit="${esc(v.id)}"><div class="grow"><div class="t">${dShort(v.d)}</div><div class="s">${v.t1}–${v.t2} · ${dur(S.minutes(v))}${v.note ? ` · 📝 ${esc(v.note)}` : ''}</div>${more(v)}</div><div class="right"><div class="amt">${eur(val(v))}</div><div class="small ${by.has(v.id) || v.cov ? 'pos' : 'neg'}">${by.has(v.id) ? '✓ πληρώθηκε' : v.cov ? '✓ προπληρωμένη' : 'απλήρωτη'}</div></div></div>`)).join('')}</div>`).join('') : '<div class="card muted">Καμία φορά ακόμα</div>'}`;
 }
 function paysHtml() {
   const l = S.payments(), n = S.oldOnes().length;
