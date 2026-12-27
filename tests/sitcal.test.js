@@ -68,3 +68,18 @@ test('widget: «Έφυγε» πριν ανοίξει η εφαρμογή', async
   await start('2026-05-27T19:00:00', [ev('x', 'Καλλιόπη', '2026-05-27T17:00', '2026-05-27T20:00')]); const id = C.widget().next.hout.match(/out\/(.+)~/)[1];
   await C.ensure(id); assert.equal(S.openVisits()[0].t1, '17:00'); await C.ensure(id); assert.equal(S.visits().length, 1);
 });
+test('διαγραφή πληρωμένης φοράς: φεύγουν μαζί ώρες, έξοδο και γεγονός, και με μία «Αναίρεση» γυρίζουν', async () => {
+  const store = await start('2026-05-20T21:00:00'); let g = null; store.onDeleted((x) => { g = x; });
+  await visit(store, 'a', '2026-05-20', '20:00', '20:30'); await S.pay({ list: S.unpaid(), a: 5, payer: 'x' }); await C.push(); assert.equal(G.length, 1);
+  const v = S.closed()[0]; await C.remove([v], S.ownPay(v)); assert.equal(S.closed().length, 0); assert.equal(S.payments().length, 0); assert.equal(S.balance(), 0); assert.equal(G.length, 0); assert.deepEqual(g.items.slice(-2).map((x) => store.anyRecord(x.sp, x.id).type), ['sv', 'tx']);
+  await store.restore(store.trashOf(g)); assert.equal(S.payments().length, 1); assert.equal(S.unpaid().length, 0); assert.equal(S.balance(), 0); await C.push(); assert.equal(G.length, 1);
+});
+test('πληρωμή για πολλές φορές: το έξοδο μένει όσο υπάρχει άλλη φορά του', async () => {
+  const store = await start('2026-05-20T21:00:00'); await visit(store, 'a', '2026-05-18', '10:00', '12:00'); await visit(store, 'b', '2026-05-19', '10:00', '13:00'); await S.pay({ list: S.unpaid(), a: 40, payer: 'x' });
+  const [b, a] = S.closed(); assert.equal(S.ownPay(a), null); await C.remove([a], S.ownPay(a)); assert.equal(S.payments().length, 1); assert.equal(S.balance(), -16);
+  assert.equal(S.ownPay(b).a, 40); await C.remove([b], S.ownPay(b)); assert.equal(S.payments().length, 0); assert.equal(S.balance(), 0);
+});
+test('σβήστηκε φορά πάνω σε δικό του γεγονός: ο χρόνος δεν ξαναξεκινάει μόνος του', async () => {
+  const store = await start('2026-05-20T19:30:00', [ev('x', 'Καλλιόπη', '2026-05-20T19:00', '2026-05-20T21:00')]); await visit(store, 'a', '2026-05-20', '19:10', '19:11'); await C.push(); assert.equal(G.length, 1);
+  await C.remove([S.closed()[0]]); goTo('2026-05-20T19:40:00'); await C.auto(); assert.equal(S.openVisits().length, 0); assert.equal(G.length, 1);
+});

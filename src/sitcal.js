@@ -7,7 +7,7 @@ import * as store from './store.js';
 import * as X from './calendar.js';
 import * as S from './sitter.js';
 import { chosen } from './calexp.js';
-import { today, addDays, iso, pad, signLink } from './util.js';
+import { today, eur, addDays, iso, pad, signLink } from './util.js';
 
 const PREF = 'sitcal', NO = 'sitno', H = 36e5;
 const mine = () => store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || null;
@@ -45,11 +45,16 @@ export async function push() {
   } catch (x) { err = x instanceof TypeError ? '' : x.message || String(x); } finally { busy = false; }
   if (again) { again = false; await push(); }
 }
-/** σβήνεται μια φορά: φεύγει και το γεγονός, αν το είχαμε φτιάξει εμείς. Με «Αναίρεση» ξαναγράφεται */
+/** σβήνεται μια φορά: φεύγει και το γεγονός, αν το είχαμε φτιάξει εμείς. Με «Αναίρεση» ξαναγράφεται. Αν το γεγονός μένει, δεν ξαναξεκινάει τον χρόνο */
 export async function drop(v) {
   const { ge, gn, d } = v, c = cal(); if (!ge) return; await store.put(S.SP, v.id, { ge: null, gt: null, gn: null });
-  if (!gn || !c) return;
-  try { const e = (await X.readCal(c, d, addDays(d, 1))).find((x) => x.id === ge); if (e) await X.del(e); } catch (_) { /* χωρίς ίντερνετ: μένει στο ημερολόγιο */ }
+  if (gn && c) try { const e = (await X.readCal(c, d, addDays(d, 1))).find((x) => x.id === ge); if (e) await X.del(e); return; } catch (_) { /* χωρίς ίντερνετ: μένει στο ημερολόγιο */ }
+  await sayNo(idOf(d, v.t1));
+}
+/** φορές και, αν δοθεί, το έξοδό τους, σε μία διαγραφή: μία «Αναίρεση» τα φέρνει όλα πίσω */
+export async function remove(list, p = null) {
+  for (const v of list) await drop(v);
+  await store.batch(async () => { for (const v of list) await store.del(S.SP, v.id); if (p) await store.del(p._sp, p.id); }, p ? `${p.desc || S.TITLE} · ${eur(p.a)} · έξοδο και ώρες` : null);
 }
 
 // ---- ο χρόνος από το ημερολόγιο ----

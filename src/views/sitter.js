@@ -93,8 +93,9 @@ function visitSheet(ui, v = null, title = '') {
     el.querySelector('[data-ok]').onclick = () => save(false); el.querySelector('[data-pay]')?.addEventListener('click', () => save(true));
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => {
-      if (paid && !(await ui.confirm('Αυτή η φορά είναι πληρωμένη. Αν σβηστεί, ό,τι δώσατε μένει ως προπληρωμή.', 'Διαγραφή'))) return;
-      close(); await SC.drop(v); await store.del(S.SP, v.id);
+      const p = S.ownPay(v);
+      if (paid && !(await ui.confirm(p ? `Θα σβηστούν οι ώρες και το έξοδο ${eur(p.a)}.` : gv ? `Τα ${eur(gv.a)} πλήρωσαν και άλλες φορές, άρα το έξοδο μένει. Ό,τι αναλογεί σε αυτή μένει ως προπληρωμή.` : 'Καλύφθηκε από προπληρωμή. Αν σβηστεί, τα χρήματα μένουν ως προπληρωμή.', 'Διαγραφή'))) return;
+      close(); await SC.remove([v], p);
     });
   });
 }

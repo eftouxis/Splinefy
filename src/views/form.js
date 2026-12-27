@@ -11,6 +11,8 @@ import * as RO from '../recops.js';
 import { calcHtml, bindCalc } from './calc.js';
 import * as O from '../office.js';
 import * as C from '../chores.js';
+import * as S from '../sitter.js';
+import * as SC from '../sitcal.js';
 import * as FQ from './freq.js';
 import * as T from '../trips.js';
 import * as P from '../people.js';
@@ -650,7 +652,11 @@ export default {
       f = null; ui.toast(ans === 'one' ? 'Διαγράφηκε αυτή η φορά ✓' : ans === 'fwd' ? 'Διαγράφηκε από εδώ και πέρα ✓' : 'Διαγράφηκε ✓'); ui.back();
     });
     root.querySelector('[data-del]')?.addEventListener('click', async () => {
-      if (!(await ui.confirm('Διαγραφή αυτής της κίνησης;', 'Διαγραφή'))) return;
+      const pay = store.anyRecord(f.sp, f.id), hrs = S.paidVisits(pay);              // 🧸 πληρωμή φύλαξης: μαζί και οι ώρες της, αν θέλει
+      if (hrs.length) {
+        const ans = await askScope('Διαγραφή', `Αυτό το έξοδο πλήρωσε ${hrs.length === 1 ? `τις ώρες ${dFull(hrs[0].d)}, ${hrs[0].t1}–${hrs[0].t2}` : `${hrs.length} φορές`}. Αν σβηστεί μόνο το έξοδο, οι ώρες μένουν απλήρωτες.`, { one: 'Το έξοδο και οι ώρες', fwd: 'Μόνο το έξοδο', all: '', del: true }); if (!ans) return;
+        if (ans === 'one') { await SC.remove(hrs, { ...pay, _sp: f.sp }); f = null; ui.back(); return; }
+      } else if (!(await ui.confirm('Διαγραφή αυτής της κίνησης;', 'Διαγραφή'))) return;
       const { sp, id, chd } = f; await store.batch(async () => { await store.del(sp, id); if (chd) await C.unlink(chd); });      // μαζί και το «έγινε» της εργασίας· η «Αναίρεση» τα φέρνει και τα δύο
       f = null; ui.toast('Διαγράφηκε'); ui.back();
     });
