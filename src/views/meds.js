@@ -82,7 +82,7 @@ const card = (m, home = false) => {
   const prog = m.mode === 'times' ? (M.tracked(m) ? `${s.done} δόθηκαν${s.total ? ` από ${s.total}` : ''}${s.missed ? ` · <span class="neg">${s.missed} χάθηκαν</span>` : ''}` : '') : `δόση ${s.done + 1} από ${s.total}`;
   return `<div class="${home ? '' : 'item'}" data-med="${esc(m.id)}" style="cursor:pointer;${home ? 'margin-top:8px' : ''}">
     <div class="grow"><div class="t" style="white-space:normal">💊 ${esc(m.name)}${m.who ? ` <span class="muted">· ${esc(disp(m.who))}</span>` : ''}${nt ? ` <span class="small">${nt}</span>` : ''}</div>
-      <div class="s" style="white-space:normal">${nx && !s.over ? `<span class="${late ? 'neg' : ''}"><b>Επόμενη: ${M.when(nx.at)}</b> (${M.inTxt(nx.at)})</span><br>${[prog, cur ? `κάθε ${String(cur.h).replace('.', ',')} ώρες` : home ? '' : M.schedTxt(m), m.dose ? esc(m.dose) : ''].filter(Boolean).join(' · ')}` : `τελείωσε · ${s.done} δόσεις`}</div>${!home && M.tracked(m) ? recentHtml(m, s) : ''}</div>
+      <div class="s" style="white-space:normal">${nx && !s.over ? `<span class="${late ? 'neg' : ''}"><b>Επόμενη: ${M.when(nx.at)}</b> (${M.inTxt(nx.at)})</span><br>${[prog, cur ? `κάθε ${String(cur.h).replace('.', ',')} ώρες` : home ? '' : M.schedTxt(m), m.dose ? esc(m.dose) : ''].filter(Boolean).join(' · ')}` : `${m.stopped ? `σταμάτησε ${M.when(M.ms(m.stopped))}${m.stopWhy ? ` · ${esc(m.stopWhy)}` : ''}` : 'τελείωσε'} · ${s.done} ${s.done === 1 ? 'δόση' : 'δόσεις'}`}</div>${!home && M.tracked(m) ? recentHtml(m, s) : ''}</div>
     ${nx && !s.over && M.tracked(m) ? `<div style="display:flex;flex-direction:column;gap:6px;flex:none"><button type="button" class="btn sm primary" data-give="${esc(m.id)}" style="width:auto;margin:0">✓ Δόθηκε</button>${late ? `<button type="button" class="btn sm" data-nodose="${esc(m.id)}|${nx.at}" style="width:auto;margin:0">✕ Δεν δόθηκε</button>` : ''}</div>` : ''}</div>`;
 };
 export function medsCard() {                       // home: the doses due now, to tick like the Εργασίες
@@ -105,19 +105,64 @@ function askWhen(m, at) {
     el.querySelectorAll('[data-t]').forEach((x) => { x.onclick = () => { close(); const k = x.dataset.t; res(k === 'now' ? Date.now() : k === 'plan' ? at : k === 'other' ? M.ms(el.querySelector('[name=gt]').value) : null); }; });
   }));
 }
+// ---- «Σταμάτησε η θεραπεία»: ποια φάρμακα, από πότε, γιατί ----
+const WHYS = ['Σταμάτησε ο βήχας', 'Έγινε καλά', 'Το είπε ο γιατρός'];
+export function stopSheet(m, ui) {
+  const l = M.therapy(m, (x) => disp(x.who) === disp(m.who)); const nD = (n) => `${n} ${n === 1 ? 'δόση' : 'δόσεις'}`;
+  sheet(`<div class="mid">Σταμάτησε η θεραπεία${m.who ? ` · ${esc(disp(m.who))}` : ''}</div>
+    <div class="list" style="margin:10px 0">${l.map((x, i) => `<label class="item" style="cursor:pointer"><input type="checkbox" data-sm="${i}" style="width:auto;margin:0 10px 0 0" ${x.on ? 'checked' : ''}><div class="grow"><div class="t" style="white-space:normal">💊 ${esc(x.m.name)}</div></div></label>`).join('')}</div>
+    <div class="small muted" style="margin:0 2px 6px">Πότε σταμάτησε;</div>
+    <div data-when><button type="button" class="btn" data-w="last"></button><button type="button" class="btn" data-w="now">Τώρα</button><button type="button" class="btn" data-w="other">Άλλη στιγμή</button></div>
+    <label class="f" data-wo hidden><span>Σταμάτησε</span><input type="datetime-local" name="st" value="${esc(m.stopped || M.local(Date.now()))}"></label>
+    <div class="small" data-cnt style="margin:2px 2px 12px"></div>
+    <label class="f"><span>Λόγος (προαιρετικά)</span><input name="why" value="${esc(m.stopWhy || '')}"></label>
+    <div class="chips" style="margin:-4px 0 12px">${WHYS.map((w) => `<button type="button" class="chip" data-why="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+    <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    const q = (s) => el.querySelector(s); let w = m.stopped ? 'other' : null, last = null;
+    const sel = () => l.filter((_, i) => q(`[data-sm="${i}"]`).checked).map((x) => x.m);
+    const at = () => (w === 'last' ? last : w === 'now' ? Date.now() : M.ms(q('[name=st]').value));
+    const draw = () => {
+      const s = sel(); last = M.lastGiven(s);
+      if (w === 'last' && !last) w = null;
+      if (!w) w = last && M.stopCount(s, last).off ? 'last' : 'now';                 // πέρασαν δόσεις χωρίς ✓ μετά την τελευταία: μάλλον τότε σταμάτησε
+      const b = q('[data-w=last]'); b.hidden = !last; if (last) b.textContent = `Μετά την τελευταία δόση (${M.when(last)})`;
+      el.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('primary', x.dataset.w === w)); q('[data-wo]').hidden = w !== 'other';
+      const t = at(), c = t && s.length ? M.stopCount(s, t) : { lost: 0, off: 0 };
+      q('[data-cnt]').innerHTML = [c.off ? `✓ ${nD(c.off)} μετά το σταμάτημα δεν ${c.off === 1 ? 'μετράει ως χαμένη' : 'μετράνε ως χαμένες'}` : '', c.lost ? `<span class="neg">✕ ${nD(c.lost)} πριν το σταμάτημα ${c.lost === 1 ? 'μένει χαμένη' : 'μένουν χαμένες'}</span>` : ''].filter(Boolean).join('<br>');
+    };
+    draw();
+    el.querySelectorAll('[data-sm]').forEach((x) => x.addEventListener('change', draw)); q('[name=st]').addEventListener('change', draw);
+    el.querySelectorAll('[data-w]').forEach((x) => { x.onclick = () => { w = x.dataset.w; draw(); }; });
+    el.querySelectorAll('[data-why]').forEach((x) => { x.onclick = () => { q('[name=why]').value = x.dataset.why; }; });
+    q('[data-no]').onclick = close;
+    q('[data-ok]').onclick = async () => {
+      const s = sel(), t = at(); if (!s.length) { ui.toast('Διάλεξε φάρμακο'); return; }
+      if (!t || t > Date.now() + 60000) { ui.toast('Πότε σταμάτησε; Όχι μελλοντική ώρα'); return; }
+      const was = new Map(s.map((x) => [x.id, { stopped: x.stopped, stopWhy: x.stopWhy }]));
+      close(); await M.stopAll(s, t, q('[name=why]').value.trim());
+      ui.toast(`Σταμάτησε η θεραπεία: ${s.map((x) => x.name).join(', ')}`, 6000, { label: 'Αναίρεση', fn: () => M.unstop(s, (x) => was.get(x.id)) });
+    };
+  });
+}
+/** κάτω από τα «Τώρα»: ένα κουμπί για κάθε πρόσωπο που έχει θεραπεία σε εξέλιξη */
+export function stopBtns(l) {
+  const by = new Map(); for (const m of l) if (M.hasTherapy(m) && !by.has(disp(m.who))) by.set(disp(m.who), m);
+  return [...by].map(([who, m]) => `<button class="btn" data-stopth="${esc(m.id)}">■ Σταμάτησε η θεραπεία${who ? ` · ${esc(who)}` : ''}</button>`).join('');
+}
 export function bindMeds(root, ui) {
+  root.querySelectorAll('[data-stopth]').forEach((b) => b.addEventListener('click', () => { const m = M.all().find((x) => x.id === b.dataset.stopth); if (m) stopSheet(m, ui); }));
   root.querySelectorAll('[data-nodose]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation(); const [id, at] = b.dataset.nodose.split('|'); const m = M.all().find((x) => x.id === id); if (!m) return;
     sheet(`<div class="mid">💊 ${esc(m.name)}${m.who ? ` · ${esc(disp(m.who))}` : ''}</div><div class="small muted" style="margin-bottom:10px">δόση ${M.when(Number(at))}</div>
       <button class="btn" data-x="skip">✕ Δεν ${!m.who || disp(m.who) === store.state.user ? 'το πήρα' : 'δόθηκε'} αυτή τη φορά</button>
       ${M.doses(m).filter((d) => d.given == null && !d.missed && d.at < Date.now() - 30 * 60000).length > 1 ? `<button class="btn" data-x="late">✕ Δεν δόθηκαν όλες οι καθυστερημένες (${M.doses(m).filter((d) => d.given == null && !d.missed && d.at < Date.now() - 30 * 60000).length})</button>` : ''}
-      <button class="btn" data-x="stop" style="color:var(--red)">■ Σταμάτησε το φάρμακο</button>
+      <button class="btn" data-x="stop" style="color:var(--red)">■ Σταμάτησε η θεραπεία</button>
       <button class="btn ghost" data-x="">Άκυρο</button>`, (el, close) => {
       el.querySelectorAll('[data-x]').forEach((x) => { x.onclick = async () => {
         close(); const k = x.dataset.x;
         if (k === 'skip') { await M.skipDose(m, Number(at)); ui.toast(`${m.name}: παραλείφθηκε η δόση`, 6000, { label: 'Αναίρεση', fn: () => M.unskip(M.all().find((y) => y.id === id), Number(at)) }); }
         if (k === 'late') { const c = await M.skipLate(m); const nx = M.status(M.all().find((y) => y.id === id) || m).next; ui.toast(`${m.name}: ${c} δόσεις χάθηκαν${nx ? ` — επόμενη ${M.when(nx.at)}` : ''}`); }
-        if (k === 'stop') { await store.put(m._sp, m.id, { stopped: M.local(Date.now()) }); ui.toast(`${m.name}: σταμάτησε — δεν θα εμφανίζεται άλλο`, 6000, { label: 'Αναίρεση', fn: () => store.put(m._sp, m.id, { stopped: null }) }); }
+        if (k === 'stop') stopSheet(m, ui);
       }; });
     });
   }));
@@ -208,7 +253,8 @@ export function medSheet(ui, m = null, preset = {}) {
     <button class="btn primary" data-ok>Αποθήκευση</button>
     ${m && M.tracked(m) ? '<button class="btn" data-mhist>📋 Ιστορικό λήψεων</button>' : ''}
     ${m && s?.done ? '<button class="btn" data-undo>↶ Αναίρεση τελευταίας δόσης</button>' : ''}
-    ${m && !s?.over ? '<button class="btn" data-stop>Σταμάτησε</button>' : ''}
+    ${m && (!s?.over || M.looseEnd(m)) ? '<button class="btn" data-stop>■ Σταμάτησε η θεραπεία</button>' : ''}
+    ${m?.stopped ? `<button class="btn" data-stop>✎ Σταμάτησε ${M.when(M.ms(m.stopped))}</button><button class="btn" data-cont>↻ Συνεχίζεται το φάρμακο</button>` : ''}
     ${m ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}
     <button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     const q = (n) => el.querySelector(`[name=${n}]`);
@@ -236,7 +282,8 @@ export function medSheet(ui, m = null, preset = {}) {
     ['startT', 'durN', 'durU', 'until'].forEach((n) => q(n).addEventListener('change', hint));
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-undo]')?.addEventListener('click', async () => { await M.ungive(m); close(); ui.toast('Αναιρέθηκε η τελευταία δόση'); });
-    el.querySelector('[data-stop]')?.addEventListener('click', async () => { await store.put(m._sp, m.id, { stopped: M.local(Date.now()) }); close(); ui.toast('Σταμάτησε — δεν έρχονται άλλες ειδοποιήσεις'); });
+    el.querySelector('[data-stop]')?.addEventListener('click', () => { close(); stopSheet(m, ui); });
+    el.querySelector('[data-cont]')?.addEventListener('click', async () => { close(); await M.unstop([m]); ui.toast(`${m.name}: συνεχίζεται`); });
     el.querySelector('[data-mhist]')?.addEventListener('click', () => { close(); histSheet(m, ui); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(m.name)}»;`, 'Διαγραφή'))) return; await store.del(m._sp, m.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
@@ -302,7 +349,7 @@ export default {
     <div class="grid2" style="margin-bottom:10px"><button class="btn primary" data-new>+ Φάρμακο</button><button class="btn" data-rx>📋 Από συνταγή</button></div>
     ${bk ? `<a class="note small" href="${bk}" style="display:block;text-decoration:none;color:inherit;margin-bottom:10px">${ico(who)} Βιβλιάριο υγείας: επισκέψεις, εμβόλια, βάρος ›</a>` : ''}
     ${l.length ? '' : '<div class="note">Φάρμακα με ώρες: «3 φορές την ημέρα για 10 μέρες», «κάθε μεσημέρι έως μια μέρα», «Δευ/Τετ/Παρ», «χωρίς τέλος» ή «κάθε 4 ώρες». Πατάς ✓ όταν δίνεις τη δόση και, για όποιο θες, έρχεται ειδοποίηση στην ώρα της (email ή στο κινητό). Με «📋 Από συνταγή» επικολλάς το κείμενο της συνταγής και φτιάχνονται όλα μαζί.</div>'}
-    ${on.length ? sec('Τώρα', on.map((m) => card(m)).join('')) : ''}
+    ${on.length ? sec('Τώρα', on.map((m) => card(m)).join('')) + stopBtns(on) : ''}
     ${off.length ? sec('Τελείωσαν', off.slice(0, 20).map((m) => card(m)).join('')) : ''}`;
   },
   mount(root, [who] = [], ui) {

@@ -4,7 +4,7 @@ import * as store from '../store.js';
 import * as H from '../health.js';
 import { sheet } from './lessons/ui.js';
 import { askFile } from './common.js';
-import { rxSheet, medSheet, medCard, bindMeds } from './meds.js';
+import { rxSheet, medSheet, medCard, bindMeds, stopBtns } from './meds.js';
 import * as MD from '../meds.js';
 import { parseRx } from '../meds.js';
 import { editPhoto } from './photoedit.js';
@@ -502,7 +502,7 @@ const TAB = {
     const l = H.medsFor(); const on = l.filter((m) => !MD.status(m).over), off = l.filter((m) => MD.status(m).over);
     return `<div class="grid2" style="margin-bottom:10px"><button class="btn primary" data-newmed style="margin:0">+ Φάρμακο</button><button class="btn" data-rxmed style="margin:0">📋 Από συνταγή</button></div>
       ${l.length ? '' : `<div class="card muted small">Φάρμακα με ώρες και υπενθύμιση για ${esc(H.firstName(H.profile()))}: «3 φορές την ημέρα για 10 μέρες», «κάθε 6 ώρες», «χωρίς τέλος». Πατάς ✓ όταν δίνεις τη δόση και μπαίνει και στο Ημερολόγιο.</div>`}
-      ${on.length ? `<h2>Τώρα</h2><div class="list">${on.map((m) => medCard(m)).join('')}</div>` : ''}
+      ${on.length ? `<h2>Τώρα</h2><div class="list">${on.map((m) => medCard(m)).join('')}</div>${stopBtns(on)}` : ''}
       ${off.length ? `<h2>Τελείωσαν</h2><div class="list">${off.slice(0, 20).map((m) => medCard(m)).join('')}</div>` : ''}
       <a class="small muted" href="#/meds" style="display:block;margin:10px 2px;color:var(--muted)">Όλα τα φάρμακα του σπιτιού μαζί ›</a>`;
   },

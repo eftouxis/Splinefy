@@ -36,7 +36,12 @@ export function doses(m, horizon) {
   let l = DC.get(k); if (!l) DC.set(k, (l = listDoses(m, horizon)));
   return l.slice();
 }
-function listDoses(m, horizon = Date.now() + 10 * 24 * H) {
+// Η θεραπεία σταμάτησε (m.stopped): όσες δόσεις ήταν για μετά δεν υπάρχουν, άρα δεν είναι χαμένες. Όσες ήταν για πριν και δεν δόθηκαν, είναι.
+function listDoses(m, horizon) {
+  const l = planDoses(m, horizon); if (!m.stopped) return l; const end = ms(m.stopped);
+  return l.filter((d) => d.given != null || d.at < end).map((d) => (d.given == null ? { ...d, missed: true } : d));
+}
+function planDoses(m, horizon = Date.now() + 10 * 24 * H) {
   if (isTimes(m)) {
     const times = (m.times || []).filter(Boolean).slice().sort(); if (!m.start || !times.length) return [];
     const last = lastDay(m); const wd = (m.wd || []).map(Number); const st = ms(m.start) - 60000; const tk = m.taken || {}; const tf = m.trackFrom ? ms(m.trackFrom) : 0;
@@ -80,6 +85,30 @@ export function status(m, now = Date.now()) {
   const open = isTimes(m) && !lastDay(m);
   return { ds, next, done: ds.filter((d) => d.given != null).length + (m.takenOld || 0), missed: ds.filter((d) => d.missed).length, total: open ? null : ds.length, over, open };
 }
+// ---- «Σταμάτησε η θεραπεία» ----
+const openEnd = (m) => isTimes(m) && !lastDay(m);
+/** τελείωσαν οι μέρες του, αλλά οι τελευταίες δόσεις δεν δόθηκαν: ίσως είχε σταματήσει νωρίτερα και δεν γράφτηκε */
+export function looseEnd(m, now = Date.now()) {
+  if (m.stopped || !tracked(m) || endOf(m) < now - 30 * 24 * H || !status(m, now).over) return false;
+  const l = doses(m); return !!l.length && l[l.length - 1].given == null;
+}
+/** τα φάρμακα που μπορεί να σταματούν μαζί με το m: του ίδιου προσώπου (same), ή όσα είχαν σταματήσει μαζί του. on = προτείνεται να σταματήσει (όχι ό,τι παίρνει χωρίς τέλος) */
+export function therapy(m, same = (x) => x.who === m.who) {
+  return all().filter((x) => x.id === m.id || (same(x) && (m.stopped ? x.stopped === m.stopped : !x.stopped && (!status(x).over || looseEnd(x)))))
+    .map((x) => ({ m: x, on: x.id === m.id || !!m.stopped || !openEnd(x) }));
+}
+export const hasTherapy = (m) => !m.stopped && !status(m).over && !openEnd(m);
+/** η τελευταία δόση που δόθηκε από αυτά τα φάρμακα (ms) ή null */
+export const lastGiven = (l) => l.filter(tracked).flatMap((m) => doses({ ...m, stopped: null })).reduce((a, d) => (d.given != null && d.given <= Date.now() && d.given > (a ?? 0) ? d.given : a), null);
+/** αν σταμάτησαν τη στιγμή at: πόσες δόσεις ως τώρα μένουν χαμένες (lost) και πόσες δεν μετράνε (off) */
+export function stopCount(l, at, now = Date.now()) {
+  const miss = (m) => doses(m).filter((d) => d.given == null && d.at <= now).length; let lost = 0, was = 0;
+  for (const m of l.filter(tracked)) { lost += miss({ ...m, stopped: local(at) }); was += miss({ ...m, stopped: null }); }
+  return { lost, off: was - lost };
+}
+export async function stopAll(l, at, why = null) { for (const m of l) await store.put(m._sp, m.id, { stopped: local(at), stopWhy: why || null }); }
+/** πίσω όπως ήταν πριν (αναίρεση), ή «συνεχίζεται» όταν δεν είχε σταματήσει */
+export async function unstop(l, was = () => ({})) { for (const m of l) await store.put(m._sp, m.id, { stopped: was(m).stopped || null, stopWhy: was(m).stopWhy || null }); }
 export const active = () => all().filter((m) => !status(m).over);
 /** the dose a plain «✓ Δόθηκε» means: the latest one whose time has come (an older one still pending then counts as missed), else the next */
 export function current(m, now = Date.now()) {
