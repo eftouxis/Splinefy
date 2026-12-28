@@ -31,9 +31,6 @@ export const MSHORT = ['Ιαν', 'Φεβ', 'Μάρ', 'Απρ', 'Μάι', 'Ιού
 export const DAYS = ['Κυρ', 'Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ'];
 export const monthLabel = (k) => { const [y, m] = k.split('-').map(Number); return `${MONTHS[m - 1]} ${y}`; };
 export const dShort = (s) => { const d = parseISO(s); return `${DAYS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
-export const DAYS_FULL = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
-/** «Δευτέρα 28 Δεκεμβρίου» */
-export const dLong = (s) => { const d = parseISO(s); return `${DAYS_FULL[d.getDay()]} ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`; };
 /** «αύριο, Τρί 29/12» · «μεθαύριο, Τετ 30/12» · αλλιώς σκέτο «Πέμ 31/12» */
 export const dNear = (s) => { const t = today(); return `${s === addDays(t, 1) ? 'αύριο, ' : s === addDays(t, 2) ? 'μεθαύριο, ' : ''}${dShort(s)}`; };
 export const dFull = (s) => { const d = parseISO(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };

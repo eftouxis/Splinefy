@@ -66,8 +66,7 @@ test('σύρσιμο στις καρτέλες: μόνο οι ενεργοί, μ
   await s.put(SP, 's3', { end: '2026-05-10' }); assert.deepEqual(L.peers('s2'), ['s2', 's1']);          // σταμάτησε: βγαίνει μόνος του
 });
 test('επόμενο μάθημα: αύριο, μεθαύριο ή σκέτη ημέρα (και στην αλλαγή χρόνου)', async () => {
-  const { dNear, dLong } = await import('../src/util.js');
+  const { dNear } = await import('../src/util.js');
   await fresh('2026-12-30T23:30:00');
-  assert.equal(dLong('2026-12-30'), 'Τετάρτη 30 Δεκεμβρίου');
   assert.equal(dNear('2026-12-31'), 'αύριο, Πέμ 31/12'); assert.equal(dNear('2027-01-01'), 'μεθαύριο, Παρ 01/01'); assert.equal(dNear('2027-01-02'), 'Σάβ 02/01');
 });
