@@ -108,9 +108,9 @@ export default {
         <button class="btn sm ghost" data-m="1" ${monthOff >= 0 ? 'disabled' : ''}>▶</button></div>`}
       <div class="chips" style="margin:8px 0 12px;justify-content:center">${views.map((v) => `<button class="chip ${v === viewSel ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
       <div class="grid3 center">
-        <div ${hl(from, to, 'Έσοδο')}><div class="small muted tap-h">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div><div class="small muted ly" ${hl(lyFrom, lyTo, 'Έσοδο')}><b>${eur(ly.inc)}</b>πέρσι</div></div>
-        <div ${hl(from, to, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div><div class="small muted ly" ${hl(lyFrom, lyTo, 'Έξοδο')}><b>${eur(ly.exp)}</b>πέρσι</div></div>
-        <div ${hl(from, to)}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div><div class="small muted ly" ${hl(lyFrom, lyTo)}><b>${eur(ly.diff)}</b>πέρσι</div></div>
+        <div ${hl(from, to, 'Έσοδο')}><div class="small muted tap-h">Έσοδα</div><div class="mid pos">${eur(cur.inc)}</div><div class="small muted ly" ${hl(lyFrom, lyTo, 'Έσοδο')}><b>${eur(ly.inc)}</b></div></div>
+        <div ${hl(from, to, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div><div class="small muted ly" ${hl(lyFrom, lyTo, 'Έξοδο')}><b>${eur(ly.exp)}</b></div></div>
+        <div ${hl(from, to)}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div><div class="small muted ly" ${hl(lyFrom, lyTo)}><b>${eur(ly.diff)}</b></div></div>
       </div>
       <div class="row" style="margin:16px 0 2px"><h2 class="grow" style="margin:0 2px">Τελευταίες κινήσεις</h2><a class="h-lnk" href="#/list">όλες ›</a></div>
       <div style="margin:0 -14px">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία</div>'}</div>
