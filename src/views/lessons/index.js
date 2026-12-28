@@ -99,9 +99,12 @@ const home = {
     // σήμερα, πρώτα πρώτα· χωρίς μάθημα σήμερα, το επόμενο
     const tl = [...L.lessons({ from: t, to: t }), ...L.cancelledIn(t, t)].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), nx = tl.some((l) => l.h) ? null : L.lessons({ from: addDays(t, 1), to: addDays(t, 60) })[0];
     const todayC = `<div class="row" style="margin:2px 2px 6px"><h2 class="grow" style="margin:0">Σήμερα, ${dLong(t)}</h2></div><div class="list" style="margin-bottom:12px">${tl.map(lrow).join('')}${nx ? `<div class="item click" data-lesson="${esc(nx.stu)}|${nx.d}"><div class="grow s muted">${tl.length ? '' : 'Κανένα μάθημα · '}επόμενο ${dNear(nx.d)}${nx.time ? ' ' + esc(String(nx.time).split(/[–-]/)[0]) : ''} · ${esc(L.label(L.student(nx.stu)))}</div></div>` : !tl.length ? '<div class="item muted">Κανένα μάθημα</div>' : ''}</div>`;
-    // αμέσως μετά το «Σήμερα»: ποιοι χρωστάνε και πόσα
-    const owedC = owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε</span><b class="neg">${eur(owed)}</b></div>
-      <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : '';
+    // αμέσως μετά το «Σήμερα»: ποιοι χρωστάνε και πόσα· από κάτω, αχνά, όσοι έχουν προπληρώσει
+    const who = (l, c) => l.map((x) => `<span data-nav="#/lessons/s/${esc(x.s.id)}" style="padding:2px 0">${esc(L.label(x.s))} <b class="${c}">${eur(Math.abs(x.bal))}</b></span>`).join(' · ');
+    const debt = sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal), pre = sums.filter((x) => x.bal < -0.005).sort((a, b) => a.bal - b.bal);
+    const owedC = debt.length || pre.length ? `<div class="card row${debt.length ? ' click' : ''}"${debt.length ? ' data-ml="owed"' : ''}><div class="dot">📚</div><div class="grow">
+      <div class="mid">${debt.length ? `Μου χρωστάνε ${eur(owed)}` : 'Δεν χρωστάει κανείς'}</div>
+      ${debt.length ? `<div class="small">${who(debt, 'neg')}</div>` : ''}${pre.length ? `<div class="small muted">Προπληρωμένα: ${who(pre, '')}</div>` : ''}</div>${debt.length ? '<div class="muted">›</div>' : ''}</div>` : '';
     let days = '';
     for (let d = ws; d <= we; d = addDays(d, 1)) {
       const ls = wl.filter((l) => l.d === d); const hol = L.holidayOn(d);
