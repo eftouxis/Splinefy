@@ -18,6 +18,7 @@ export const yLabel = (Y) => `${Y}–${String(Y + 1).slice(2)}`;
 /** the 13 month keys of a school year (June … June) */
 export const yMonths = (Y) => Array.from({ length: 13 }, (_, i) => { const d = new Date(Y, 5 + i, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
 const wd = (d) => { const x = parseISO(d).getDay(); return x === 0 ? 7 : x; };   // 1 = Monday … 7 = Sunday
+export const wdOf = wd;
 export const eom = (m) => { const [y, mo] = m.split('-').map(Number); return `${m}-${pad(new Date(y, mo, 0).getDate())}`; };
 export const isoWeekStart = (d) => addDays(d, 1 - wd(d));
 

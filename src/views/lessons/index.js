@@ -96,13 +96,13 @@ const home = {
           <div class="s">${l.h ? hoursTxt(l.h) : hoursTxt(l.sched)}${l.h && l.sched && Math.abs(l.h - l.sched) > 1 / 60 - 1e-6 && hoursTxt(l.h) !== hoursTxt(l.sched) ? ` <span class="muted">(αντί ${hoursTxt(l.sched)})</span>` : ''}${l.mv && l.h ? ` · μεταφορά από ${dShort(l.mv)}` : !l.h && l.mvTo ? '' : !l.sched ? ' · έκτακτο' : ''}${l.h && L.online(l.stu, l.d) ? ' · 💻 διαδικτυακό' : ''}${b > 0.005 ? ` · <b class="neg">χρωστάει ${eur(b)}</b>` : b < -0.005 ? ` · <span class="pos">προπλήρωσε ${eur(-b)}${(() => { const pp = L.prepaid(l.stu); return pp?.n ? ` (${pp.n} μαθ.)` : ''; })()}</span>` : ''}${after != null && Math.abs(b) > 0.005 && after > 0.005 ? ` · μετά ${eur(after)}` : ''}</div></div>
           <div class="right"><div class="amt">${l.h ? eur(l.v) : ''}</div><div class="small">${status}</div></div></div>`;
     };
-    // πρώτα πρώτα, σε ένα πλαίσιο χωρίς τίτλο: «Σήμερα, Δευ 28/12 · κανένα μάθημα» (ή τα μαθήματα) και η επόμενη μέρα με μάθημα σε μία γραμμή
+    // πρώτα πρώτα, σε ένα πλαίσιο χωρίς τίτλο: «Σήμερα, Δευ 28/12 · κανένα μάθημα» (ή τα μαθήματα) και η επόμενη μέρα με μάθημα σε μία γραμμή. Πάτημα = το Πρόγραμμα, σε εκείνη τη μέρα
     const byTime = (a, b) => String(a.time || '').localeCompare(String(b.time || ''));
     const tl = [...L.lessons({ from: t, to: t }), ...L.cancelledIn(t, t)].sort(byTime), ahead = L.lessons({ from: addDays(t, 1), to: addDays(t, 60) });
     const nd = ahead.reduce((m, l) => (!m || l.d < m ? l.d : m), ''), nl = ahead.filter((l) => l.d === nd).sort(byTime);
     const near = nd && dNear(nd), nextTxt = near && (near === dShort(nd) ? `Επόμενο, ${near}` : near[0].toUpperCase() + near.slice(1));
-    const todayC = `<div class="list" style="margin-bottom:12px"><div class="item"><div class="grow"><b>Σήμερα, ${dShort(t)}</b>${tl.length ? '' : ' <span class="muted">· κανένα μάθημα</span>'}</div></div>${tl.map(lrow).join('')}
-      ${nl.length ? `<div class="item"><div class="grow"><b>${nextTxt}</b> ${nl.map((l) => `· <span class="click" style="display:inline-block" data-lesson="${esc(l.stu)}|${l.d}">${l.time ? esc(String(l.time).split(/[–-]/)[0]) + ' ' : ''}${esc(L.label(L.student(l.stu)))}</span>`).join(' ')}</div></div>` : ''}</div>`;
+    const todayC = `<div class="list" style="margin-bottom:12px"><div class="item click" data-go="#/lessons/sched/${t}"><div class="grow"><b>Σήμερα, ${dShort(t)}</b>${tl.length ? '' : ' <span class="muted">· κανένα μάθημα</span>'}</div></div>${tl.map(lrow).join('').replace(/data-lesson="([^"|]*)\|[^"]*"/g, `data-hold="$1" data-go="#/lessons/sched/${t}"`)}
+      ${nl.length ? `<div class="item click" data-go="#/lessons/sched/${nd}"><div class="grow"><b>${nextTxt}</b> ${nl.map((l) => `· <span style="display:inline-block" data-hold="${esc(l.stu)}">${l.time ? esc(String(l.time).split(/[–-]/)[0]) + ' ' : ''}${esc(L.label(L.student(l.stu)))}</span>`).join(' ')}</div></div>` : ''}</div>`;
     // αμέσως μετά το «Σήμερα»: ποιοι χρωστάνε και πόσα· από κάτω, αχνά, όσοι έχουν προπληρώσει
     const who = (l, c) => l.map((x) => `<span data-nav="#/lessons/s/${esc(x.s.id)}" style="padding:2px 0">${esc(L.label(x.s))} <b class="${c}">${eur(Math.abs(x.bal))}</b></span>`).join(' · ');
     const debt = sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal), pre = sums.filter((x) => x.bal < -0.005).sort((a, b) => a.bal - b.bal);
@@ -152,7 +152,7 @@ const home = {
   },
   mount(root, p, ui) {
     bindNotes(root, ui); bindGcal(root, ui); bindConfirm(root, ui); bindMessages(root, ui); bindPlan(root, ui);
-    root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
+    root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { schedView.jump = /\/sched\//.test(b.dataset.go); ui.go(b.dataset.go); }));
     root.querySelectorAll('[data-ml]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); monthList(ui, b.dataset.ml); }));
     root.querySelectorAll('[data-mon]').forEach((b) => b.addEventListener('click', () => { monOff += Number(b.dataset.mon); ui.render(); }));
     root.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { weekOff = b.dataset.w === '0' ? 0 : weekOff + Number(b.dataset.w); ui.render(); }));
