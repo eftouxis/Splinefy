@@ -151,21 +151,21 @@ export const schedView = {
     const sl = L.slots().filter((s) => { const st = L.student(s.stu); return (!s.to || s.to >= t) && st && (!st.end || st.end >= t); });   // όχι όσοι σταμάτησαν
     const byDay = [1, 2, 3, 4, 5, 6, 7].map((wd) => sl.filter((s) => s.wd === wd).sort((a, b) => ((a.time || '') < (b.time || '') ? -1 : 1)));
     const ex = at ? L.lessons({ from: at, to: at }).filter((l) => !byDay[aw - 1].some((s) => s.stu === l.stu)) : [];
-    const exRows = ex.map((l) => `<div class="item" data-lesson="${esc(l.stu)}|${l.d}"><div class="dot" style="font-size:12px;font-weight:700">${esc((l.time || '').split(/[–-]/)[0] || '•')}</div>
+    const exRows = ex.map((l) => ({ time: l.time || '', html: `<div class="item" data-lesson="${esc(l.stu)}|${l.d}"><div class="dot" style="font-size:12px;font-weight:700">${esc((l.time || '').split(/[–-]/)[0] || '•')}</div>
       <div class="grow"><div class="t">${esc(L.label(L.student(l.stu)))}</div><div class="s">${hoursTxt(l.h)} · μόνο ${dShort(at)} · ${l.mv ? 'μεταφορά' : 'έκτακτο'}</div></div>
-      <div class="amt">${eur(l.v)}</div></div>`).join('');
+      <div class="amt">${eur(l.v)}</div></div>` }));
     const tot = sl.reduce((a, s) => a + L.valueOf(L.student(s.stu), t, s.h), 0), th = sl.reduce((a, s) => a + s.h, 0);
     const act = L.students().filter((s) => L.isActive(s));
     const ml = L.lessons({ from: t.slice(0, 7) + '-01', to: L.eom(t.slice(0, 7)) }); const mh = ml.reduce((a, l) => a + l.h, 0), mv = ml.reduce((a, l) => a + l.v, 0);   // μήνας: προγραμματισμένα + έκτακτα, χωρίς ακυρωμένα
     return `<div class="top">${back()}<span class="grow"></span></div>
     <div class="grid2"><div class="card kpi"><div class="label">Κάθε εβδομάδα</div><div class="mid">${hoursTxt(th)}</div><div class="small">${eur(tot)}</div></div>
       <div class="card kpi"><div class="label">${MONTHS[Number(t.slice(5, 7)) - 1]} (όλος ο μήνας)</div><div class="mid">${hoursTxt(mh)}</div><div class="small">${eur(mv)}</div></div></div>
-    ${byDay.map((list, i) => list.length || (exRows && i + 1 === aw) ? `<h2${i + 1 === aw ? ' data-at style="color:var(--brand);scroll-margin-top:12px"' : ''}>${L.DAYNAMES[i]}</h2><div class="list">${list.map((s) => {
+    ${byDay.map((list, i) => list.length || (ex.length && i + 1 === aw) ? `<h2${i + 1 === aw ? ' data-at style="color:var(--brand);scroll-margin-top:12px"' : ''}>${L.DAYNAMES[i]}</h2><div class="list">${[...list.map((s) => {
       const st = L.student(s.stu);
-      return `<div class="item" data-slot="${esc(s.id)}"><div class="dot" style="font-size:12px;font-weight:700">${esc((s.time || '').split(/[–-]/)[0] || '•')}</div>
+      return { time: s.time || '', html: `<div class="item" data-slot="${esc(s.id)}"><div class="dot" style="font-size:12px;font-weight:700">${esc((s.time || '').split(/[–-]/)[0] || '•')}</div>
       <div class="grow"><div class="t">${esc(L.label(st))}</div><div class="s">${hoursTxt(s.h)}${s.time ? ' · ' + esc(s.time) : ''} · ${s.from > t ? 'από ' + dFull(s.from) : 'έως ' + (s.to ? dFull(s.to) : '—')}</div></div>
-      <div class="amt">${eur(L.valueOf(st, t, s.h))}</div></div>`;
-    }).join('')}${i + 1 === aw ? exRows : ''}</div>` : '').join('')}
+      <div class="amt">${eur(L.valueOf(st, t, s.h))}</div></div>` };
+    }), ...(i + 1 === aw ? exRows : [])].sort((a, b) => a.time.localeCompare(b.time)).map((x) => x.html).join('')}</div>` : '').join('')}
     <button class="btn primary" data-newslot style="width:100%;margin-top:14px">+ Νέο μάθημα στο πρόγραμμα</button>`;
   },
   mount(root, p, ui) {
