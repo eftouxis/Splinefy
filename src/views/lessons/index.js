@@ -1,6 +1,6 @@
 // #/lessons… — router of the lessons screens (only Α)
 import { PA, ston } from '../../who.js';
-import { esc, eur, today, addDays, addMonths, dShort, MONTHS, MONTHS_GEN, readLink } from '../../util.js';
+import { esc, eur, today, addDays, addMonths, dShort, dLong, dNear, MONTHS, MONTHS_GEN, readLink } from '../../util.js';
 import * as L from '../../lessons.js';
 import { syncBadge } from '../../main.js';
 import { sheet, lessonSheet, addLessonSheet, paySheet, fmtH, hoursTxt, notesCard, bindNotes, gcalCard, bindGcal, confirmCard, bindConfirm, confirmPay, confirmOther, messagesCard, bindMessages, planCard, bindPlan } from './ui.js';
@@ -98,7 +98,10 @@ const home = {
     };
     // σήμερα, πρώτα πρώτα· χωρίς μάθημα σήμερα, το επόμενο
     const tl = [...L.lessons({ from: t, to: t }), ...L.cancelledIn(t, t)].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))), nx = tl.some((l) => l.h) ? null : L.lessons({ from: addDays(t, 1), to: addDays(t, 60) })[0];
-    const todayC = `<div class="row" style="margin:2px 2px 6px"><h2 class="grow" style="margin:0">Σήμερα</h2></div><div class="list" style="margin-bottom:12px">${tl.map(lrow).join('')}${nx ? `<div class="item click" data-lesson="${esc(nx.stu)}|${nx.d}"><div class="grow s muted">${tl.length ? '' : 'Κανένα μάθημα · '}επόμενο ${dShort(nx.d)}${nx.time ? ' ' + esc(String(nx.time).split(/[–-]/)[0]) : ''} · ${esc(L.label(L.student(nx.stu)))}</div></div>` : !tl.length ? '<div class="item muted">Κανένα μάθημα</div>' : ''}</div>`;
+    const todayC = `<div class="row" style="margin:2px 2px 6px"><h2 class="grow" style="margin:0">Σήμερα, ${dLong(t)}</h2></div><div class="list" style="margin-bottom:12px">${tl.map(lrow).join('')}${nx ? `<div class="item click" data-lesson="${esc(nx.stu)}|${nx.d}"><div class="grow s muted">${tl.length ? '' : 'Κανένα μάθημα · '}επόμενο ${dNear(nx.d)}${nx.time ? ' ' + esc(String(nx.time).split(/[–-]/)[0]) : ''} · ${esc(L.label(L.student(nx.stu)))}</div></div>` : !tl.length ? '<div class="item muted">Κανένα μάθημα</div>' : ''}</div>`;
+    // αμέσως μετά το «Σήμερα»: ποιοι χρωστάνε και πόσα
+    const owedC = owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε</span><b class="neg">${eur(owed)}</b></div>
+      <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : '';
     let days = '';
     for (let d = ws; d <= we; d = addDays(d, 1)) {
       const ls = wl.filter((l) => l.d === d); const hol = L.holidayOn(d);
@@ -108,7 +111,7 @@ const home = {
       days += ls.map(lrow).join('').replaceAll('<div class="item" data-lesson', `<div class="item${gone ? ' gone' : ''}" data-lesson`) || (d === t ? '<div class="item muted small">Κανένα μάθημα</div>' : '');
     }
     const order = sums.sort(L.byDebt);
-    return `${syncBadge()}${todayC}${planCard()}${confirmCard()}
+    return `${syncBadge()}${todayC}${owedC}${planCard()}${confirmCard()}
     ${messagesCard()}
     ${(() => {
 
@@ -125,8 +128,6 @@ const home = {
           ${left > 0.004 ? `<div class="row click" data-ml="left" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><b class="grow">Μένουν να πάρεις</b><b>${eur(left)}</b></div>` : ''}
         </div></div>`;
     })()}
-    ${owed > 0.005 ? `<div class="card click" data-ml="owed"><div class="row"><span class="grow small muted">Μου χρωστάνε</span><b class="neg">${eur(owed)}</b></div>
-      <div class="small" style="margin-top:4px">${sums.filter((x) => x.bal > 0.005).sort((a, b) => b.bal - a.bal).map((x) => `${esc(L.label(x.s))} <b>${eur(x.bal)}</b>`).join(' · ')}</div></div>` : ''}
     ${notesCard()}${gcalCard()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <button class="btn green" data-pay>+ Πληρωμή</button><button class="btn blue" data-addlesson>+ Μάθημα</button><a class="btn" href="#/lessons/edit/new">+ Μαθητής</a>
@@ -138,7 +139,7 @@ const home = {
     <h2>Μαθητές</h2>
     <div class="list">${order.map(({ s, bal, unpaidH, next }) => `<div class="item" data-go="#/lessons/s/${esc(s.id)}">
       <div class="dot">${esc(L.label(s).slice(0, 1))}</div>
-      <div class="grow"><div class="t">${esc(L.label(s))}</div><div class="s">${next ? 'επόμενο ' + dShort(next.d) + (next.time ? ' ' + esc(next.time.split(/[–-]/)[0]) : '') : L.isActive(s) ? 'χωρίς πρόγραμμα' : 'σταμάτησε'}</div></div>
+      <div class="grow"><div class="t">${esc(L.label(s))}</div><div class="s">${next ? 'επόμενο ' + dNear(next.d) + (next.time ? ' ' + esc(next.time.split(/[–-]/)[0]) : '') : L.isActive(s) ? 'χωρίς πρόγραμμα' : 'σταμάτησε'}</div></div>
       <div class="right"><div class="amt ${bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : 'muted'}">${Math.abs(bal) < 0.005 ? '✓' : eur(Math.abs(bal))}</div>
       <div class="small muted">${bal > 0.005 ? `χρωστάει · ${fmtH(unpaidH)} ώρ.` : bal < -0.005 ? 'προπληρωμένα' : 'εξοφλημένος'}</div></div></div>`).join('')}</div>`;
   },

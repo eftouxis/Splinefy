@@ -96,8 +96,6 @@ export default {
     const mine = (r) => r.payer === me || r.for === me || r.for === 'Κοινό' || r.payer === 'Και οι 2' || (me === PA && (r.for === KID || r.payer === KID)) || (r.kind === 'Έσοδο' && !r.for && r.payer === me);
     // μέσα στην κάρτα της περιόδου: τώρα = οι πιο πρόσφατες, παλιότερη περίοδος = οι τελευταίες της· «Κοινά» = μόνο κοινές
     const recent = list.filter((r) => !r.skipped && r.d <= t && (P.cur || (r.d >= from && r.d <= to)) && (viewSel === 'Κοινά' ? r.kind !== 'Μεταφορά' && fx(r).O === 'Κοινό' : mine(r))).sort(newest).slice(0, RECENT);
-    const lessons = list.filter((r) => r.cat === 'Ιδιαίτερα' && r.kind === 'Έσοδο' && r.d >= `${t.slice(0, 7)}-01` && r.d <= t && (me === PA));
-    const lessonSum = lessons.reduce((s, r) => s + (r.a || 0), 0);
     return `
     ${syncBadge()}${weatherTop()}
     <div class="grid3 quick" style="margin-bottom:12px">
@@ -119,7 +117,6 @@ export default {
       <div class="row" style="margin:16px 0 2px"><h2 class="grow" style="margin:0 2px">Τελευταίες κινήσεις</h2><a class="h-lnk" href="#/list">όλες ›</a></div>
       <div style="margin:0 -14px">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία</div>'}</div>
     </div>
-    ${LS.hasLessons() ? lessonsCard(lessonSum) : ''}
     ${cats.length || incs.length ? `<div class="card">
       ${cats.length ? `<h2 style="margin-top:2px">Πού πήγαν</h2>${splitHtml('Έξοδο', cats, ly.byCat)}` : ''}
       ${incs.length ? `<h2 style="margin-top:${cats.length ? 14 : 2}px">Από πού ήρθαν</h2>${splitHtml('Έσοδο', incs, ly.byInc)}` : ''}
@@ -285,16 +282,6 @@ function peopleCard() {
     <div class="small muted">Χρωστούμενα με άλλους</div>
     ${ps.length ? `<div class="small">${ps.map((x) => `<span data-nav="#/people/${esc(x.p.id)}">${esc(x.p.name)} <b class="${x.b > 0 ? 'pos' : 'neg'}">${x.b > 0 ? 'μου χρωστάει ' : 'χρωστάω '}${eur(Math.abs(x.b))}</b></span>`).join('<br>')}</div>` : '<div class="small muted">Όλα εντάξει — πάτα για αδερφή, μαμά, φίλους…</div>'}
     </div><div class="muted">›</div></div>`;
-}
-function lessonsCard(recv) {
-  const t = today(); const has = LS.students().length;
-  const debt = LS.students().map((s) => ({ s, b: LS.balance(s.id) })).filter((x) => x.b > 0.005).sort((a, b) => b.b - a.b);
-  const owed = debt.reduce((a, x) => a + x.b, 0);
-  const tl = LS.lessons({ from: t, to: t });
-  return `<div class="card row" data-go="#/lessons" style="cursor:pointer"><div class="dot">📚</div><div class="grow">
-    <div class="mid">${has ? `Μου χρωστάνε ${eur(owed)}` : 'Μαθήματα'}</div>
-    ${debt.length ? `<div class="small">${debt.map((x) => `<span data-nav="#/lessons/s/${esc(x.s.id)}" style="padding:2px 0">${esc(LS.label(x.s))} <b class="neg">${eur(x.b)}</b></span>`).join(' · ')}</div>` : ''}
-    ${has ? `<div class="small muted">${tl.length ? `Σήμερα: ${tl.map((l) => `<span data-nav="#/lessons/s/${esc(l.stu)}">${esc(LS.label(LS.student(l.stu)))}</span>`).join(', ')}` : 'Σήμερα κανένα μάθημα'}</div>` : ''}</div><div class="muted">›</div></div>`;
 }
 const INC = new Set(['Μισθός', 'Ιδιαίτερα', 'Πωλήσεις', 'Επιδόματα', 'Δώρο', 'Από οικογένεια', 'Ενοίκιο', 'Άλλο']);
 function isIncomeCat(c) { return INC.has(c); }
