@@ -97,14 +97,14 @@ export default {
     const recent = list.filter((r) => !r.skipped && r.d <= t && (P.cur || (r.d >= from && r.d <= to)) && (viewSel === 'Κοινά' ? r.kind !== 'Μεταφορά' && fx(r).O === 'Κοινό' : mine(r))).sort(newest).slice(0, RECENT);
     return `
     ${syncBadge()}${weatherTop()}
+    ${sitCard()}${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
-    ${sitCard()}${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
     <div class="card" data-range="${from}|${to}">
       <div class="seg per" style="margin-bottom:10px">${PERS.map(([k, l]) => `<button class="${k === per ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
       ${per === 'r' ? `<div class="grid2"><label class="f"><span>Από</span><input type="date" name="rf" value="${from}"></label><label class="f"><span>Έως</span><input type="date" name="rt" value="${P.to}"></label></div>`
-        : `<div class="row"><button class="btn sm ghost" data-m="-1">◀</button><div class="grow center mid">${P.label}${P.cur && per !== 'd' ? ` <span class="small muted" style="display:inline-block">ως σήμερα ${dd(t)}/${t.slice(0, 4)}</span>` : ''}</div>
+        : `<div class="row"><button class="btn sm ghost" data-m="-1">◀</button><div class="grow center mid per-t">${P.label}${P.cur && per !== 'd' ? ` <span class="small muted">ως σήμερα</span>` : ''}</div>
         <button class="btn sm ghost" data-m="1" ${monthOff >= 0 ? 'disabled' : ''}>▶</button></div>`}
       <div class="chips" style="margin:8px 0 12px;justify-content:center">${views.map((v) => `<button class="chip ${v === viewSel ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
       <div class="grid3 center">
@@ -112,7 +112,6 @@ export default {
         <div ${hl(from, to, 'Έξοδο')}><div class="small muted tap-h">Έξοδα</div><div class="mid neg">${eur(cur.exp)}</div><div class="small muted ly" ${hl(lyFrom, lyTo, 'Έξοδο')}><b>${eur(ly.exp)}</b></div></div>
         <div ${hl(from, to)}><div class="small muted tap-h">Διαφορά</div><div class="mid ${cur.diff < 0 ? 'neg' : 'pos'}">${eur(cur.diff)}</div><div class="small muted ly" ${hl(lyFrom, lyTo)}><b>${eur(ly.diff)}</b></div></div>
       </div>
-      <div class="small muted center">${per === 'd' ? '' : 'έως '}${dd(lyTo)}/${lyTo.slice(2, 4)}</div>
       <div class="row" style="margin:16px 0 2px"><h2 class="grow" style="margin:0 2px">Τελευταίες κινήσεις</h2><a class="h-lnk" href="#/list">όλες ›</a></div>
       <div style="margin:0 -14px">${recent.map((r) => (r.stu ? itemHtml(r, { showDate: true, today: t }).replace(/data-edit="[^"]*"/, `data-stu="${esc(r.stu)}"`) : itemHtml(r, { showDate: true, today: t }))).join('') || '<div class="item muted">Καμία</div>'}</div>
     </div>
