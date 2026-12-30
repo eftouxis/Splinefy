@@ -162,15 +162,16 @@ const home = {
   },
 };
 
-/** από την ειδοποίηση «Πλήρωσε;»: #/lessons/pq/yes|other/<k> → καταχωρεί ή ανοίγει «Άλλο ποσό», και πάει στα Μαθήματα */
+/** από την ειδοποίηση «Πλήρωσε;»: #/lessons/pq/yes|mon|other/<k> (mon = μόνο ως τον προηγούμενο μήνα) → καταχωρεί ή ανοίγει «Άλλο ποσό», και πάει στα Μαθήματα */
 const payQ = {
   html: () => '<div class="card center small muted">…</div>',
   mount(root, [s = ''], ui) {
     const act = s.split('/')[0], { k, ok } = readLink(s.slice(act.length + 1));
-    const x = L.toConfirm(new Date(Date.now() + L.PAY_EARLY + 60000)).find((y) => y.ks.includes(k));     // η ειδοποίηση έρχεται 15΄ πριν τελειώσει
+    const x = L.toConfirm(new Date(Date.now() + L.PAY_EARLY + 60000), 14).find((y) => y.ks.includes(k));     // η ειδοποίηση έρχεται 15΄ πριν τελειώσει
     ui.go('#/lessons');
     if (!x) { setTimeout(() => ui.toast('Δεν χρωστάει κάτι για αυτό το μάθημα (ή έχει ήδη απαντηθεί)', 4000), 300); return; }
-    setTimeout(async () => { if (act === 'yes' && !ok && !(await ui.confirm(`${esc(L.label(x.st))}: πλήρωσε ${eur(x.a)};`, 'Ναι, πλήρωσε', false))) return; if (act === 'yes') confirmPay(ui, x, x.a, x.mode === 'lesson' ? x.d : today()); else confirmOther(ui, x); }, 300);
+    setTimeout(async () => { const a = act === 'yes' ? x.a : act === 'mon' && x.opts?.length > 1 ? x.opts.at(-2).a : 0;
+      if (a && !ok && !(await ui.confirm(`${esc(L.label(x.st))}: πλήρωσε ${eur(a)};`, 'Ναι, πλήρωσε', false))) return; if (a) confirmPay(ui, x, a, x.d); else confirmOther(ui, x); }, 300);
   },
 };
 const PAGES = { pq: payQ, s: studentView, edit: editView, sched: schedView, sal: salView, stats: statsView, hol: holView, all: allView, help: helpView };

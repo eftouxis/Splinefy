@@ -70,3 +70,36 @@ test('επόμενο μάθημα: αύριο, μεθαύριο ή σκέτη η
   await fresh('2026-12-30T23:30:00');
   assert.equal(dNear('2026-12-31'), 'αύριο, Πέμ 31/12'); assert.equal(dNear('2027-01-01'), 'μεθαύριο, Παρ 01/01'); assert.equal(dNear('2027-01-02'), 'Σάβ 02/01');
 });
+
+// Τετάρτες 17:00–18:00, 20 €. Μάιος: 6, 13, 20, 27 = 80 €. Ιούνιος: 3, 10.
+const later = (s, x, at) => Promise.all(x.ks.map((k) => s.put(SP, `la:${k}`, { type: 'lack', k, ans: 'later', at })));
+const ask = () => L.toConfirm()[0] || null;
+test('με τον μήνα: ρωτάει μόνο όταν έγινε μάθημα', async () => {
+  const s = await setup({ pay: 'month' }, '2026-05-20T19:00:00'); assert.equal(ask(), null);              // μέσα στον μήνα
+  goTo('2026-05-27T19:00:00'); const c = ask(); assert.deepEqual([c.a, c.m, c.opts.length], [80, '2026-05', 1]);
+  goTo('2026-05-28T10:00:00'); assert.ok(ask()); await later(s, c, '2026-05-28'); assert.equal(ask(), null);
+  for (const d of ['2026-05-31', '2026-06-01', '2026-06-02', '2026-06-03']) { goTo(`${d}T12:00:00`); assert.equal(ask(), null, d); }
+});
+test('με τον μήνα: αναπάντητη ερώτηση φεύγει, δεν μένει χωρίς μάθημα', async () => {
+  await setup({ pay: 'month' }, '2026-05-29T10:00:00'); assert.equal(ask(), null); assert.equal(L.balance('s1'), 80);
+  assert.equal(L.toConfirm(new Date(), 14).length, 1);                                                    // από παλιά ειδοποίηση απαντιέται ακόμα
+});
+test('με τον μήνα: στο 1ο μάθημα του επόμενου, μόνο ο μήνας ή όλα', async () => {
+  const s = await setup({ pay: 'month' }, '2026-06-03T19:00:00'); const c = ask(); assert.equal(c.a, 100); assert.equal(c.m, '2026-05');
+  assert.deepEqual(c.opts.map((o) => [o.a, o.m, o.ms.length, !!o.all]), [[80, '2026-05', 1, false], [100, '2026-05', 2, true]]);
+  await later(s, c, '2026-06-03'); assert.equal(ask(), null); goTo('2026-06-10T19:00:00'); assert.equal(ask().a, 120);
+  await pay(s, 80, '2026-06-10', 'p1'); assert.ok(ask().parts.every((p) => p.m === '2026-06'));           // 10/6 = τελευταίο του Ιουνίου (πρόγραμμα ως 15/6)
+});
+test('με τον μήνα: πλήρωσε μόνο τον μήνα → δεν ξαναρωτάει μέχρι το τέλος του επόμενου', async () => {
+  const s = await setup({ pay: 'month' }, '2026-06-03T19:00:00'); await pay(s, 80, '2026-06-03', 'p1'); assert.equal(L.balance('s1'), 20); assert.equal(ask(), null);
+});
+test('με τον μήνα: παλιά απάντηση (κλειδί μόνο με μήνα) μετράει ακόμα', async () => {
+  const s = await setup({ pay: 'month' }, '2026-05-28T10:00:00'); const k = 's1|M|2026-05';
+  await s.put(SP, `la:${k}`, { type: 'lack', k, ans: 'later', at: '2026-05-27' }); assert.equal(ask(), null);
+  goTo('2026-06-03T19:00:00'); assert.ok(ask());
+});
+test('με τον μήνα: ειδοποιήσεις μόνο σε ώρα μαθήματος, ίδια ποσά με την κάρτα', async () => {
+  await setup({ pay: 'month' }, '2026-05-25T10:00:00'); const n = L.payNotifs();
+  assert.deepEqual(n.map((x) => [x.d, x.a, x.opts.length]), [['2026-05-27', 80, 1], ['2026-06-03', 100, 2], ['2026-06-10', 120, 2]]);
+  goTo('2026-06-03T17:50:00'); const x = L.toConfirm(new Date(Date.now() + L.PAY_EARLY + 60000))[0]; assert.deepEqual([x.k, x.a, x.opts], [n[1].k, 100, n[1].opts]);
+});

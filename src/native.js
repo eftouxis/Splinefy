@@ -126,7 +126,7 @@ export async function updateNow() {
       const MN = ['Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου'];
       const q = encodeURIComponent(x.k);
       ns.push({ id: `pq:${x.k}|${x.at}`, at: x.at, title: `💶 ${L.label(x.st)}: πλήρωσε;`, text: L.partsTxt(x.parts) ? `${L.partsTxt(x.parts)} = ${U.eur(x.a)}` : x.mode === 'lesson' && x.parts?.[0]?.n > 1 ? `${x.parts[0].n} μαθήματα (από ${x.parts[0].d.split('-').reverse().slice(0, 2).join('/')}) · ${U.eur(x.a)}` : x.mode === 'lesson' ? `Το μάθημα της ${x.d.split('-').reverse().slice(0, 2).join('/')} · ${U.eur(x.a)}` : `Τα μαθήματα του ${MN[Number(x.m.slice(5)) - 1]} · ${U.eur(x.a)}`,
-        hash: '#/lessons', eur: x.a, actions: [{ label: `✓ Ναι, ${U.eur(x.a)}`, hash: U.signLink(`#/lessons/pq/yes/${q}`) }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
+        hash: '#/lessons', eur: x.a, actions: [...(x.opts?.length > 1 ? [{ label: `✓ ${x.opts.at(-2).ms.length > 1 ? 'ως ' : ''}${L.mShort(x.opts.at(-2).m)}, ${U.eur(x.opts.at(-2).a)}`, hash: U.signLink(`#/lessons/pq/mon/${q}`) }] : []), { label: `✓ ${x.opts?.length > 1 ? 'Όλα' : 'Ναι'}, ${U.eur(x.a)}`, hash: U.signLink(`#/lessons/pq/yes/${q}`) }, { label: 'Άλλο ποσό', hash: `#/lessons/pq/other/${q}` }] });
     }
     // 💶 συμβάν ημερολογίου που μοιάζει με έξοδο: στην ώρα του «ποιος πλήρωσε;» → η φόρμα εξόδου έτοιμη (γράφεις το ποσό)
     if (P.appCalx !== false) { const [CE, X] = await Promise.all([import('./calexp.js'), import('./calendar.js')]);

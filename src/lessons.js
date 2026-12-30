@@ -310,11 +310,11 @@ export function prepaid(stu) {
 
 // ---------- πληρωμές: «πλήρωσε;» μετά το μάθημα ή στο τέλος του μήνα ----------
 // Κάθε μαθητής έχει st.pay: 'lesson' (πληρώνει με το μάθημα) · 'month' (στο τέλος του μήνα) · 'none' / κενό (δεν ρωτάει).
-// Η απάντηση κρατιέται σε εγγραφή 'lack' (k = «μαθητής|ημερομηνία» ή «μαθητής|M|μήνας»), για να μη ρωτήσει ξανά.
+// Η απάντηση κρατιέται σε εγγραφή 'lack' (k = «μαθητής|ημερομηνία» ή «μαθητής|M|μήνας|ημερομηνία μαθήματος», πριν την 3.131 «μαθητής|M|μήνας»), για να μη ρωτήσει ξανά.
 export const PAYMODES = [['lesson', 'Με το μάθημα'], ['month', 'Με τον μήνα'], ['none', 'Μη ρωτάς']];
-/** «Όχι ακόμα»: ξαναρωτάει μετά από τόσες μέρες, αν χρωστάει ακόμα */
+/** «Όχι ακόμα» (με το μάθημα): ξαναρωτάει μετά από τόσες μέρες, αν χρωστάει ακόμα. Με τον μήνα: μόνο στο επόμενο μάθημα */
 export const LATER = 3;
-export const acks = () => { const lim = addDays(today(), -LATER); return new Map(records('lack', [LSP]).filter((a) => a.ans !== 'later' || (a.at || '') > lim).map((a) => [a.k, a])); };
+export const acks = () => { const lim = addDays(today(), -LATER); return new Map(records('lack', [LSP]).filter((a) => a.ans !== 'later' || a.k.includes('|M|') || (a.at || '') > lim).map((a) => [a.k, a])); };
 /** τελείωσε: περασμένη μέρα, ή σήμερα μετά την ώρα λήξης */
 export function ended(l, now = new Date()) {
   const t = today(); if (l.d < t) return true; if (l.d > t) return false;
@@ -328,7 +328,28 @@ export function endAt(l) {
 }
 /** η ειδοποίηση «Πλήρωσε;» έρχεται ένα τέταρτο πριν τελειώσει το μάθημα (14/12/2026) */
 export const PAY_EARLY = 15 * 60000;
-/** 🔔 «Πλήρωσε;» στο κινητό: μία ειδοποίηση 15΄ πριν τη λήξη κάθε μαθήματος (ή του τελευταίου του μήνα, για όσους πληρώνουν μηνιαία),
+// Όσοι πληρώνουν με τον μήνα (3.131): ρωτάει μόνο όταν έγινε μάθημα (τη μέρα του και την επόμενη). Στο τελευταίο μάθημα του μήνα,
+// και μετά σε κάθε μάθημα όσο χρωστάει από προηγούμενο μήνα. Χωρίς μάθημα δεν ρωτάει: το χρέος φαίνεται στα «Μου χρωστάνε».
+const monthKey = (stu, d) => `${stu}|M|${d.slice(0, 7)}|${d}`;
+/** απαντήθηκε για αυτό το μάθημα (ή με το παλιό κλειδί του μήνα, εκείνη τη μέρα ή αργότερα) */
+const monthAcked = (A, stu, d) => { if (A.has(monthKey(stu, d))) return true; const o = A.get(`${stu}|M|${d.slice(0, 7)}`); return !!o && (!o.at || o.at >= d); };
+/** τι ρωτάει σε αυτό το μάθημα, ή null: {a = όλα ως και αυτό, m = ο μήνας που πληρώνεται, parts, opts, n, full} */
+function monthAsk(st, l, all = false) {
+  const cur = l.d.slice(0, 7), a = Math.round(balance(st.id, l.d, all) * 100) / 100; if (a <= 0.005) return null;
+  const parts = owedParts(st.id, l.d, all), old = parts.find((p) => p.m !== cur && p.a > 0.5);
+  const last = !lessons({ stu: st.id, from: addDays(l.d, 1), to: eom(cur) }).length; if (!last && !old) return null;
+  const m = last ? cur : old.m || cur, ls = lessons({ stu: st.id, from: `${m}-01`, to: m === cur ? l.d : eom(m) });
+  return { a, m, parts, opts: payOpts(parts, a, m), n: ls.length, full: Math.round(ls.reduce((s, x) => s + x.v, 0) * 100) / 100 };
+}
+/** επιλογές πληρωμής, από τον παλιότερο μήνα προς τα εμπρός (οι πληρωμές ξοφλούν πρώτα τα παλιά): «μόνο Δεκέμβριο», …, όλα. Το πολύ 3, τελευταία πάντα «όλα» */
+export function payOpts(parts, a, m) {
+  const out = []; const ms = []; let s = 0;
+  for (const p of [...parts].reverse()) { s += p.a; if (!p.m || s <= 0.5) continue; ms.push(p.m); out.push({ a: Math.round(s * 100) / 100, ms: [...ms], m: p.m }); }
+  if (!out.length) return [{ a, ms: [], m, all: true }];
+  Object.assign(out[out.length - 1], { a, m, all: true });
+  return out.slice(-3);
+}
+/** 🔔 «Πλήρωσε;» στο κινητό: μία ειδοποίηση 15΄ πριν τη λήξη κάθε μαθήματος (με τον μήνα: μόνο στα μαθήματα του monthAsk),
  *  για ό,τι δεν έχει ήδη απαντηθεί και δεν είναι ήδη προπληρωμένο. [{k, at, st, a, mode, d, m}] */
 export function payNotifs(days = 21) {
   const t = today(); const A = acks(); const out = []; const to = addDays(t, days);
@@ -343,12 +364,10 @@ export function payNotifs(days = 21) {
         out.push({ k, at: endAt(l) - PAY_EARLY, st, a: Math.round(b * 100) / 100, parts: owedParts(st.id, l.d, true), mode: 'lesson', d: l.d });
       }
     } else {
-      for (const m of [t.slice(0, 7), addDays(`${t.slice(0, 7)}-28`, 7).slice(0, 7)]) {
-        const k = `${st.id}|M|${m}`; if (A.has(k)) continue;
-        const ls = lessons({ stu: st.id, from: `${m}-01`, to: eom(m) }); const last = ls[ls.length - 1]; if (!last || last.d < addDays(t, -1) || last.d > to) continue;
-        if (ended(last)) { const x = open.get(k); if (x) out.push({ k, at: endAt(last) - PAY_EARLY, st, a: x.a, parts: x.parts, mode: 'month', d: last.d, m }); continue; }
-        const b = balance(st.id, last.d, true); if (b <= 0.005) continue;
-        out.push({ k, at: endAt(last) - PAY_EARLY, st, a: Math.round(b * 100) / 100, parts: owedParts(st.id, last.d, true), mode: 'month', d: last.d, m, n: ls.length });
+      for (const l of lessons({ stu: st.id, from: addDays(t, -1), to })) {
+        const k = monthKey(st.id, l.d); if (monthAcked(A, st.id, l.d)) continue;
+        if (ended(l)) { const x = open.get(k); if (x) out.push({ k, at: endAt(l) - PAY_EARLY, st, a: x.a, parts: x.parts, opts: x.opts, mode: 'month', d: l.d, m: x.m }); continue; }
+        const q = monthAsk(st, l, true); if (q) out.push({ k, at: endAt(l) - PAY_EARLY, st, mode: 'month', d: l.d, ...q });
       }
     }
   }
@@ -363,6 +382,7 @@ export function debtLessons(stu, asOf = today(), all = false) {
   return { bal, ls };
 }
 const MSHORT = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοέ', 'Δεκ'];
+export const mShort = (m) => MSHORT[Number(m.slice(5)) - 1];
 /** το χρέος ανά μήνα, νεότερος πρώτος: [{m:'2026-12', a:55}, {m:'2026-11', a:25}] (m null = παλιό υπόλοιπο) */
 export function owedParts(stu, asOf = today(), all = false) {
   const { bal, ls } = debtLessons(stu, asOf, all); if (!ls.length && bal <= 0.005) return [];
@@ -374,8 +394,8 @@ export function owedParts(stu, asOf = today(), all = false) {
 }
 /** «Δεκ 55 € + Νοέ 25 €» (κενό όταν είναι ένας μήνας)· parts[i].n = μαθήματα, .d = το παλιότερο */
 export const partsTxt = (parts) => (parts && parts.length > 1 ? parts.map((p) => `${p.m ? MSHORT[Number(p.m.slice(5)) - 1] : 'παλιό'} ${Math.abs(p.a - Math.round(p.a)) < 0.005 ? Math.round(p.a) + ' €' : eur(p.a)}`).join(' + ') : '');
-/** ό,τι περιμένει επιβεβαίωση, παλιότερα πρώτα */
-export function toConfirm(now = new Date()) {
+/** ό,τι περιμένει επιβεβαίωση, παλιότερα πρώτα· keep = πόσες μέρες μετά το μάθημα μένει η ερώτηση σε όποιον πληρώνει με τον μήνα */
+export function toConfirm(now = new Date(), keep = 1) {
   const t = today(); const A = acks(); const out = [];
   for (const st of students()) {
     if (st.pay !== 'lesson' && st.pay !== 'month') continue;
@@ -385,13 +405,9 @@ export function toConfirm(now = new Date()) {
     if (st.pay === 'lesson') {
       for (const l of lessons({ stu: st.id, from: since, to: t })) { const k = `${st.id}|${l.d}`; if (ended(l, now) && !A.has(k)) mine.push({ mode: 'lesson', st, l, k, d: l.d, a: Math.round(l.v * 100) / 100 }); }
     } else {
-      const ms = new Set(lessons({ stu: st.id, from: since.slice(0, 7) + '-01', to: t }).map((l) => l.d.slice(0, 7)));
-      for (const m of ms) {
-        const k = `${st.id}|M|${m}`; if (A.has(k)) continue;
-        const ls = lessons({ stu: st.id, from: `${m}-01`, to: eom(m) }); const last = ls[ls.length - 1];
-        if (!last || !ended(last, now)) continue;                    // ρωτάει μετά το τελευταίο μάθημα του μήνα
-        mine.push({ mode: 'month', st, m, k, d: last.d, n: ls.length, a: Math.round(ls.reduce((s, l) => s + l.v, 0) * 100) / 100 });
-      }
+      const l = lessons({ stu: st.id, from: addDays(t, -keep), to: t }).filter((x) => ended(x, now)).pop();       // το πιο πρόσφατο μάθημα που έγινε
+      const q = l && !monthAcked(A, st.id, l.d) && monthAsk(st, l); if (!q) continue;
+      const k = monthKey(st.id, l.d); out.push({ mode: 'month', st, l, k, ks: [k], d: l.d, ...q }); continue;
     }
     // ένα «πλήρωσε;» ανά μαθητή, για ΟΛΟ το χρέος (αλλιώς ένα απλήρωτο μάθημα προηγούμενου μήνα έμενε έξω).
     // Αν έχει δώσει ήδη κάτι, ρωτάει μόνο όσα χρωστάει ακόμα (έδωσε μέρος του μήνα → το υπόλοιπο). ks = όλες οι ερωτήσεις που κλείνουν με την απάντηση

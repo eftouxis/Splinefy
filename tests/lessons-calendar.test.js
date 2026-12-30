@@ -77,7 +77,7 @@ test('λάθος όνομα στο ημερολόγιο: φαίνεται, κα�
   assert.equal(L.balance('s1'), 60); await G.dropNear('Μρυτώ'); await G.check(); assert.equal(G.near.length, 1);
 });
 test('«Όχι ακόμα»: ξαναρωτάει σε 3 μέρες', async () => {
-  const s = await setup({ pay: 'month' }, '2026-05-28T10:00:00'); const c = L.toConfirm(); assert.equal(c.length, 1);
+  const s = await setup({ pay: 'lesson' }, '2026-05-28T10:00:00'); const c = L.toConfirm(); assert.equal(c.length, 1);
   for (const k of c[0].ks) await s.put(SP, `la:${k}`, { type: 'lack', k, ans: 'later', at: '2026-05-28' }); assert.equal(L.toConfirm().length, 0);
   goTo('2026-05-30T10:00:00'); assert.equal(L.toConfirm().length, 0); goTo('2026-05-31T10:00:00'); assert.equal(L.toConfirm().length, 1);
 });
