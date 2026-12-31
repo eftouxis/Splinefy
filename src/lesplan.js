@@ -12,6 +12,13 @@ const val = (e) => `${L.startsOf(e.time)[0]}|${Math.round(e.h * 60)}`;
 function weeks(w, a, b, has = () => false) {
   const out = []; for (let d = addDays(a, (w - L.wdOf(a) + 7) % 7); d <= b; d = addDays(d, 7)) if (has(d) || L.holidayOn(d)?.kind !== 'αργία') out.push(d); return out;
 }
+const fort = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5) % 14 === 0;      // απέχουν ζυγές εβδομάδες
+/** κάθε δεύτερη εβδομάδα; Επιστρέφει μια μέρα της σειράς, ή null. Ένα που μετακινήθηκε στην ενδιάμεση εβδομάδα δεν το χαλάει */
+function biweekly(ds) {
+  if (ds.length < MIN) return null; const a = ds.filter((d) => fort(d, ds[0])), b = ds.filter((d) => !fort(d, ds[0])), [on, off] = a.length >= b.length ? [a, b] : [b, a];
+  const span = Math.round((Date.parse(ds[ds.length - 1]) - Date.parse(ds[0])) / 6048e5) + 1;
+  return on.length >= MIN && (!off.length || (off.length === 1 && ds.length / span < 0.65)) ? on[0] : null;
+}
 /** η σταθερή ώρα: όσες φορές στο τέλος είναι ίδιες (εκεί το επαναλαμβανόμενο είναι απείραχτο), αλλιώς η πιο συχνή. Επιστρέφει {e, c}: συμβάν-δείγμα και από ποια μέρα ισχύει */
 function steady(live) {
   const v = live.map(val), end = v.slice(-MIN); let b = end.every((x) => x === end[0]) ? end[0] : null;
@@ -29,24 +36,26 @@ export function planOps(ev, to, busy = () => false, wait = () => false) {
     for (const Y of new Set([L.yearOf(t), L.yearOf(to)])) for (let w = 1; w <= 7; w++) {
       const lo = max(max(t, L.yStart(Y)), st.start || ''), hi = min(min(to, L.yEnd(Y)), st.end || '9999'); if (lo > hi) continue;
       const all = mine.filter((e) => L.wdOf(e.d) === w && e.d >= L.yStart(Y) && e.d <= hi).sort((a, b) => (a.d < b.d ? -1 : 1));
-      const fut = all.filter((e) => e.d >= lo), live = fut.filter((e) => e.r && !e.x);
+      const fut = all.filter((e) => e.d >= lo), act = L.slots(st.id).filter((s) => s.wd === w && endOf(s) >= lo && s.from <= L.yEnd(Y)).sort((a, b) => (a.from < b.from ? -1 : 1));
       if (fut.filter((e) => !e.x).some((e, i, l) => i && l[i - 1].d === e.d)) continue;      // δύο μαθήματα την ίδια μέρα: το αφήνει στον έλεγχο της κάθε μέρας
-      const act = L.slots(st.id).filter((s) => s.wd === w && endOf(s) >= lo && s.from <= L.yEnd(Y)).sort((a, b) => (a.from < b.from ? -1 : 1));
+      const keep = act[act.length - 1], bi = biweekly(fut.filter((e) => e.r).map((e) => e.d)), nw = bi ? 2 : null;
+      const mineWk = (d) => (bi ? fort(d, bi) : fut.filter((e) => e.r).length >= MIN || !keep || L.onWeek(keep, d));      // εβδομάδα που περιμένουμε μάθημα
+      const live = fut.filter((e) => e.r && !e.x && (!bi || fort(e.d, bi)));
       const last = all[all.length - 1], y1 = addDays(t, -1);
       // σταμάτησε: μετά το τελευταίο επαναλαμβανόμενο έχει τουλάχιστον 3 εβδομάδες (χωρίς αργίες) χωρίς τίποτα
-      const ended = (last ? last.r : mine.some((e) => e.r && !e.x && e.d >= lo)) && weeks(w, max(last ? addDays(last.d, 1) : lo, lo), hi).filter((d) => !wait(st.id, d)).length >= MIN;
+      const ended = (last ? last.r : mine.some((e) => e.r && !e.x && e.d >= lo)) && weeks(w, max(last ? addDays(last.d, 1) : lo, lo), hi).filter((d) => mineWk(d) && !wait(st.id, d)).length >= MIN;
       const stop = ended ? max(last?.d || '', y1) : null;
       const has = new Set(fut.map((e) => e.d)), rec = fut.filter((e) => e.r).length;
-      const weekly = live.length >= MIN && rec / weeks(w, live[0].d, live[live.length - 1].d, (d) => has.has(d)).length > 0.6;
+      const weekly = live.length >= MIN && (bi || rec / weeks(w, live[0].d, live[live.length - 1].d, (d) => has.has(d)).length > 0.6);
       const push = (kind, x, ops) => { if (ops.length) out.push({ stu: st.id, wd: w, kind, ops, ...x }); };
       if (!weekly) {
         if (stop && act.length) push('stop', { c: stop, was: { time: act[act.length - 1].time || '' } }, act.flatMap((s) => (s.from > stop ? [{ id: s.id, del: true }] : endOf(s) > stop ? [{ id: s.id, set: { to: stop } }] : [])));
         continue;
       }
       const { e, c } = steady(live), du = L.priceAt(st, c).dur, h = du && Math.abs(du - e.h) < 1 / 60 + 1e-9 ? du : e.h;
-      const keep = act[act.length - 1], end = stop || L.yEnd(Y), ops = [], id = `sc:${st.id}:${w}:${c}`;
-      const same = keep && Math.abs((keep.h || st.dur || 1) - e.h) < 1 / 60 + 1e-9 && L.startsOf(keep.time)[0] === L.startsOf(e.time)[0];
-      const set = { type: 'sched', stu: st.id, wd: w, h, time: e.time, from: c, to: end };
+      const end = stop || L.yEnd(Y), ops = [], id = `sc:${st.id}:${w}:${c}`;
+      const same = keep && (keep.nw === 2 ? 2 : null) === nw && (!bi || L.onWeek(keep, c)) && Math.abs((keep.h || st.dur || 1) - e.h) < 1 / 60 + 1e-9 && L.startsOf(keep.time)[0] === L.startsOf(e.time)[0];
+      const set = { type: 'sched', stu: st.id, wd: w, h, time: e.time, nw, from: c, to: end };
       // όσα προγράμματα της ίδιας μέρας πέφτουν πάνω στο νέο (π.χ. δύο συσκευές) τελειώνουν πριν από αυτό
       const from = keep && same && keep.from <= c && endOf(keep) >= c ? keep.from : c;
       for (const s of act.slice(0, -1)) { const cut = max(addDays(from, -1), y1); if (s.from > cut) ops.push({ id: s.id, del: true }); else if (endOf(s) > cut) ops.push({ id: s.id, set: { to: cut } }); }
@@ -57,7 +66,7 @@ export function planOps(ev, to, busy = () => false, wait = () => false) {
         if (Object.keys(f).length) ops.push({ id: keep.id, set: f });
       } else if (keep.from >= c) ops.push({ id: keep.id, set });
       else ops.push({ id: keep.id, set: { to: addDays(c, -1) } }, { id, set });
-      push(keep ? (same && stop ? 'stop' : 'change') : 'new', { c: same && stop ? stop : c, time: e.time, h, was: keep ? { time: keep.time || '', h: keep.h || st.dur || 1 } : null, clean: { from: c, to: end } }, ops);
+      push(keep ? (same && stop ? 'stop' : 'change') : 'new', { c: same && stop ? stop : c, time: e.time, h, nw, was: keep ? { time: keep.time || '', h: keep.h || st.dur || 1 } : null, clean: { from: c, to: end, nw, wd: w } }, ops);
     }
   }
   return out;

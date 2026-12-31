@@ -287,7 +287,7 @@ export function spanOf(time, h) {
 }
 /** change a weekly slot from day d on (set = new fields) or stop it from d (set = null); the lessons before d stay as they were */
 export async function slotFrom(slot, d, set) {
-  const base = { type: 'sched', stu: slot.stu, wd: slot.wd, h: slot.h, time: slot.time || null, to: slot.to || null };
+  const base = { type: 'sched', stu: slot.stu, wd: slot.wd, h: slot.h, time: slot.time || null, nw: slot.nw || null, to: slot.to || null };
   const ops = slotChain(slot).filter((p) => p.id !== slot.id && p.from > d).map((p) => (set ? { id: p.id, set } : { id: p.id, del: true }));   // the later parts follow
   if (slot.from >= d) ops.push(set ? { id: slot.id, set } : { id: slot.id, del: true });
   else { ops.push({ id: slot.id, set: { to: addDays(d, -1) } }); if (set) ops.push({ id: null, set: { ...base, from: d, ...set } }); }
@@ -410,7 +410,7 @@ export function gcalCard() {
   return nearC + gcalCard0();
 }
 /** «Όνομα · 🗓 Τρίτη 17:15–18:45 κάθε εβδομάδα» */
-const planLine = (x) => `<div class="muted" style="padding:2px 0 2px 8px">🗓 ${esc(L.label(L.student(x.stu)))} · πρόγραμμα ${L.DAYNAMES[x.wd - 1]} ${x.kind === 'stop' ? `${esc(x.was.time)} → ως ${dShort(x.c)}` : `<b>${esc(x.time)}</b> από ${dShort(x.c)}${x.was?.time && x.was.time !== x.time ? ` (ήταν ${esc(x.was.time)})` : ''}`}</div>`;
+const planLine = (x) => `<div class="muted" style="padding:2px 0 2px 8px">🗓 ${esc(L.label(L.student(x.stu)))} · πρόγραμμα ${L.DAYNAMES[x.wd - 1]} ${x.kind === 'stop' ? `${esc(x.was.time)} → ως ${dShort(x.c)}` : `<b>${esc(x.time)}</b>${x.nw ? ` ${L.everyTxt(x)},` : ''} από ${dShort(x.c)}${x.was?.time && x.was.time !== x.time ? ` (ήταν ${esc(x.was.time)})` : ''}`}</div>`;
 function gcalCard0() {
   if (GC.viaScript() && !gcErr && !(gcRes && gcRes.length) && !undoable().length && !gcAuto.some((x) => x.plan)) return '';      // μόνος του σε κάθε άνοιγμα: η κάρτα όταν κάτι ρωτάει ή μπήκε/ακυρώθηκε μόνο του (για ↶)
   if (NV.isApp && !GC.viaScript()) return `<a class="card" href="#/settings" style="display:block;text-decoration:none;color:inherit"><div class="row" style="gap:8px">${calIcon()}<b class="grow">Συγχρονισμός από ημερολόγιο</b><span class="muted">›</span></div>

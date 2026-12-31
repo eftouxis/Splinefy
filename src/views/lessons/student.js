@@ -94,7 +94,7 @@ export default {
     const sl = L.slots(id).sort((a, b) => (a.to || '9') < (b.to || '9') ? 1 : -1);
     const activeSl = sl.filter((s) => !s.to || s.to >= t), oldSl = sl.filter((s) => s.to && s.to < t);
     const slotRow = (s) => `<div class="item" data-slot="${esc(s.id)}"><div class="dot" style="font-size:13px;font-weight:700">${DSHORT[s.wd - 1]}</div>
-      <div class="grow"><div class="t">${L.DAYNAMES[s.wd - 1]} · ${hoursTxt(s.h)}${s.time ? ' · ' + esc(s.time) : ''}</div>
+      <div class="grow"><div class="t">${L.DAYNAMES[s.wd - 1]} · ${hoursTxt(s.h)}${s.time ? ' · ' + esc(s.time) : ''}${s.nw ? ' · ' + L.everyTxt(s) : ''}</div>
       <div class="s">${dFull(s.from)} → ${s.to ? dFull(s.to) : 'χωρίς τέλος'}</div></div><div class="muted">›</div></div>`;
     const payRow = (p) => `<div class="item" ${p.type === 'tx' ? `data-paytx="${esc(p.id)}"` : ''}><div class="dot">💶</div>
       <div class="grow"><div class="t">${dFull(p.d)}</div><div class="s">${p.md && p.md.slice(0, 7) !== p.d.slice(0, 7) ? `για ${MONTHS[Number(p.md.slice(5, 7)) - 1]}${p.note ? ' · ' : ''}` : ''}${esc(p.note || '')}</div></div><div class="amt pos">+${eur(p.a)}</div></div>`;

@@ -64,6 +64,13 @@ const endMin = (l) => {
 };
 const RANK = { 'αργία': 3, 'γιορτή': 2, 'ειδική': 1 };
 
+/** πρώτη μέρα ενός προγράμματος από την a και μετά. sl.nw = 2: κάθε δεύτερη εβδομάδα, μετρώντας από το πρώτο του μάθημα (sl.from) */
+const slotDay = (sl, a) => addDays(a, (sl.wd - wd(a) + 7) % 7);
+/** η d πέφτει σε εβδομάδα αυτού του προγράμματος; (πάντα ναι όταν είναι κάθε εβδομάδα) */
+export const onWeek = (sl, d) => sl.nw !== 2 || Math.round((Date.parse(d) - Date.parse(slotDay(sl, sl.from))) / 864e5) % 14 === 0;
+/** «κάθε δεύτερη εβδομάδα» όπου γράφεται το πρόγραμμα */
+export const everyTxt = (sl) => (sl.nw === 2 ? 'κάθε δεύτερη εβδομάδα' : '');
+
 // ---- cached computation (rebuilt when the data changes) ----
 let cache = { v: -1 }, pays0 = '', at = -1, day = '';
 function build() {
@@ -98,8 +105,8 @@ function plan(v0) {
     const st = byId.get(sl.stu);
     let from = sl.from || yStart(yearOf(today())); if (st.start && st.start > from) from = st.start;
     let to = sl.to || yEnd(yearOf(sl.from || today())); if (st.end && st.end < to) to = st.end;
-    let d = from; const k = (sl.wd - wd(d) + 7) % 7; d = addDays(d, k);
-    for (; d <= to; d = addDays(d, 7)) {
+    for (let d = slotDay(sl, sl.from || from); d <= to; d = addDays(d, sl.nw === 2 ? 14 : 7)) {
+      if (d < from) continue;
       const key = `${sl.stu}|${d}`; const cur = L.get(key);
       const h = sl.h || st.dur || 1;
       if (hol.get(d)?.kind === 'αργία') { const k0 = skip.get(key); if (k0) k0.h += h; else skip.set(key, { stu: sl.stu, d, h, time: sl.time || '' }); continue; }

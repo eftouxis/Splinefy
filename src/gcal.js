@@ -295,7 +295,7 @@ export async function syncPlan() {
   for (const x of l) {
     await store.putMany(L.LSP, x.ops, { quiet: true });
     // αλλαγές μιας μέρας που είναι πια ίδιες με το πρόγραμμα δεν χρειάζονται (αλλιώς θα έμεναν «έκτακτο» ή «μεταφορά»)
-    if (x.clean) for (const r of store.records('lx', [L.LSP])) if (r.stu === x.stu && r.d >= x.clean.from && r.d <= x.clean.to && L.wdOf(r.d) === x.wd && r.v == null && Math.abs((r.h || 0) - x.h) < 1 / 60 + 1e-9 && L.startsOf(r.time).join() === L.startsOf(x.time).join() && L.holidayOn(r.d)?.kind !== 'αργία') await store.del(L.LSP, r.id, { quiet: true });
+    if (x.clean) for (const r of store.records('lx', [L.LSP])) if (r.stu === x.stu && r.d >= x.clean.from && r.d <= x.clean.to && L.wdOf(r.d) === x.wd && L.onWeek(x.clean, r.d) && r.v == null && Math.abs((r.h || 0) - x.h) < 1 / 60 + 1e-9 && L.startsOf(r.time).join() === L.startsOf(x.time).join() && L.holidayOn(r.d)?.kind !== 'αργία') await store.del(L.LSP, r.id, { quiet: true });
   }
   try { if (!stus.some((s) => busy(s.id))) localStorage.setItem(PLAN, String(Date.now())); } catch (_) { /* */ }
   return l;

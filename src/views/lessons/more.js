@@ -150,11 +150,11 @@ export const schedView = {
     const t = today(), at = dayOf(p), aw = at ? L.wdOf(at) : 0;
     const sl = L.slots().filter((s) => { const st = L.student(s.stu); return (!s.to || s.to >= t) && st && (!st.end || st.end >= t); });   // όχι όσοι σταμάτησαν
     const byDay = [1, 2, 3, 4, 5, 6, 7].map((wd) => sl.filter((s) => s.wd === wd).sort((a, b) => ((a.time || '') < (b.time || '') ? -1 : 1)));
-    const ex = at ? L.lessons({ from: at, to: at }).filter((l) => !byDay[aw - 1].some((s) => s.stu === l.stu)) : [];
+    const ex = at ? L.lessons({ from: at, to: at }).filter((l) => !byDay[aw - 1].some((s) => s.stu === l.stu && (!s.nw || l.sched))) : [];
     const exRows = ex.map((l) => ({ time: l.time || '', html: `<div class="item" data-lesson="${esc(l.stu)}|${l.d}"><div class="dot" style="font-size:12px;font-weight:700">${esc((l.time || '').split(/[–-]/)[0] || '•')}</div>
       <div class="grow"><div class="t">${esc(L.label(L.student(l.stu)))}</div><div class="s">${hoursTxt(l.h)} · μόνο ${dShort(at)} · ${l.mv ? 'μεταφορά' : 'έκτακτο'}</div></div>
       <div class="amt">${eur(l.v)}</div></div>` }));
-    const tot = sl.reduce((a, s) => a + L.valueOf(L.student(s.stu), t, s.h), 0), th = sl.reduce((a, s) => a + s.h, 0);
+    const tot = sl.reduce((a, s) => a + L.valueOf(L.student(s.stu), t, s.h) / (s.nw || 1), 0), th = sl.reduce((a, s) => a + s.h / (s.nw || 1), 0);
     const act = L.students().filter((s) => L.isActive(s));
     const ml = L.lessons({ from: t.slice(0, 7) + '-01', to: L.eom(t.slice(0, 7)) }); const mh = ml.reduce((a, l) => a + l.h, 0), mv = ml.reduce((a, l) => a + l.v, 0);   // μήνας: προγραμματισμένα + έκτακτα, χωρίς ακυρωμένα
     return `<div class="top">${back()}<span class="grow"></span></div>
@@ -163,7 +163,7 @@ export const schedView = {
     ${byDay.map((list, i) => list.length || (ex.length && i + 1 === aw) ? `<h2${i + 1 === aw ? ' data-at style="color:var(--brand);scroll-margin-top:12px"' : ''}>${L.DAYNAMES[i]}</h2><div class="list">${[...list.map((s) => {
       const st = L.student(s.stu);
       return { time: s.time || '', html: `<div class="item" data-slot="${esc(s.id)}"><div class="dot" style="font-size:12px;font-weight:700">${esc((s.time || '').split(/[–-]/)[0] || '•')}</div>
-      <div class="grow"><div class="t">${esc(L.label(st))}</div><div class="s">${hoursTxt(s.h)}${s.time ? ' · ' + esc(s.time) : ''} · ${s.from > t ? 'από ' + dFull(s.from) : 'έως ' + (s.to ? dFull(s.to) : '—')}</div></div>
+      <div class="grow"><div class="t">${esc(L.label(st))}</div><div class="s">${hoursTxt(s.h)}${s.time ? ' · ' + esc(s.time) : ''}${s.nw ? ' · ' + L.everyTxt(s) : ''} · ${s.from > t ? 'από ' + dFull(s.from) : 'έως ' + (s.to ? dFull(s.to) : '—')}</div></div>
       <div class="amt">${eur(L.valueOf(st, t, s.h))}</div></div>` };
     }), ...(i + 1 === aw ? exRows : [])].sort((a, b) => a.time.localeCompare(b.time)).map((x) => x.html).join('')}</div>` : '').join('')}
     <button class="btn primary" data-newslot style="width:100%;margin-top:14px">+ Νέο μάθημα στο πρόγραμμα</button>`;
@@ -389,7 +389,7 @@ export const helpView = {
     ${Q('Αλλαγή ημέρας ή ώρας για πάντα', 'Καρτέλα μαθητή → «Πρόγραμμα κάθε εβδομάδα» → πάτα τη γραμμή → άλλαξε ημέρα/ώρες → Αποθήκευση → «Από το επόμενο και πέρα». Τα προηγούμενα μαθήματα μένουν όπως ήταν. Δεύτερη μέρα την εβδομάδα: «Προσθήκη ημέρας».')}
     ${Q('«✓» στο μάθημα', 'Σημαίνει ότι το μάθημα έγινε — όχι ότι πληρώθηκε. Πάτα ένα μάθημα για άλλες ώρες ή διαγραφή (αν δεν έγινε). Τα ακυρωμένα του προγράμματος φαίνονται διαγραμμένα. Η διάρκεια φαίνεται «(αντί …)» μόνο όταν διαφέρει από το πρόγραμμα· αλλαγή ώρας μόνο δεν σημειώνεται.')}
     ${Q('«💶 Πλήρωσε;» και πώς πληρώνει κάθε μαθητής', 'Στον μαθητή → «Πώς πληρώνει». Με το μάθημα: μετά από κάθε μάθημα σε ρωτάει «πλήρωσε;». Με τον μήνα: στο τελευταίο μάθημα του μήνα και, αν δεν πληρώσει, σε κάθε επόμενο μάθημα. Τότε διαλέγεις μόνο τον μήνα, όλα ως εκείνη τη μέρα ή άλλο ποσό. Αν δεν έχει γίνει μάθημα δεν ρωτάει. Με ένα «ναι» μπαίνει το έσοδο και ξεχρεώνεται. Με «Όχι ακόμα» ξαναρωτάει σε 3 μέρες (με τον μήνα: στο επόμενο μάθημα).')}
-    ${Q('Συγχρονισμός με το Google Calendar', 'Γίνεται μόνος του, και προς τις δύο μεριές. Ό,τι αλλάζεις στο ημερολόγιο περνάει στην εφαρμογή (έναν μήνα πίσω και έναν μπροστά), και ό,τι αλλάζεις σε μάθημα εδώ γράφεται στο ημερολόγιο. Μάθημα που δεν θα γίνει παίρνει εκεί «❌», δεν σβήνεται. Οι αργίες δεν γράφονται στο ημερολόγιο. Συμβάν που επαναλαμβάνεται κάθε εβδομάδα γίνεται το πρόγραμμα του μαθητή: μπαίνει, αλλάζει και σταματάει μόνο του, από σήμερα και πέρα.')}
+    ${Q('Συγχρονισμός με το Google Calendar', 'Γίνεται μόνος του, και προς τις δύο μεριές. Ό,τι αλλάζεις στο ημερολόγιο περνάει στην εφαρμογή (έναν μήνα πίσω και έναν μπροστά), και ό,τι αλλάζεις σε μάθημα εδώ γράφεται στο ημερολόγιο. Μάθημα που δεν θα γίνει παίρνει εκεί «❌», δεν σβήνεται. Οι αργίες δεν γράφονται στο ημερολόγιο. Συμβάν που επαναλαμβάνεται κάθε εβδομάδα ή κάθε δεύτερη εβδομάδα γίνεται το πρόγραμμα του μαθητή: μπαίνει, αλλάζει και σταματάει μόνο του, από σήμερα και πέρα.')}
     ${Q('💬 Μηνύματα (SMS)', 'Για μαθητές με κινητό: αύριο, αλλαγές, ακυρώσεις, χρέη. Πάτα τη γραμμή «Μηνύματα» για να ανοίξει. 📨 ανοίγει το SMS έτοιμο · ✏️ αλλάζεις κείμενο ή παραλήπτη · ✕ δεν χρειάζεται.')}
     ${Q('Πληρωμή', '«+ Πληρωμή» → μαθητής → ποσό (προτείνει όσα χρωστάει) → Καταχώριση. Μπαίνει μία φορά: ξεχρεώνει τον μαθητή και φαίνεται στα έσοδα (Ιδιαίτερα). Ή από «Νέα → Έσοδο → Ιδιαίτερα» διαλέγοντας μαθητή.')}
     ${Q('Γρήγορη επεξεργασία μαθητή', 'Κράτα πατημένο το όνομά του, όπου κι αν φαίνεται, και ανοίγουν κατευθείαν τα στοιχεία του.')}
