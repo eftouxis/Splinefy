@@ -98,3 +98,47 @@ test('πρόγραμμα από το ημερολόγιο: όχι σε όποι�
   await setup(); assert.equal(L.planFromLessons().length, 0);
   await setup({}, '2026-07-01T10:00:00'); EV = []; for (const d of ['2026-07-01', '2026-07-08', '2026-07-15', '2026-07-22']) add(d, '17:00', '18:00'); await check(); assert.ok(at('2026-07-08')); assert.equal(L.planFromLessons().length, 0);
 });
+
+// ---- επαναλαμβανόμενο συμβάν = πρόγραμμα ----
+const rep = (from, n, a, b, s = 'Μυρτώ', id = 'r1') => { for (let i = 0; i < n; i++) { const d = new Date(`${from}T12:00`); d.setDate(d.getDate() + 7 * i); add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, a, b, s, id); EV[EV.length - 1].r = 1; } };
+const ev = (d) => EV.find((e) => new Date(e.a).toDateString() === new Date(`${d}T12:00`).toDateString());
+const sl = () => L.slots('s1').map((s) => `${s.wd} ${s.time} ${s.from}..${s.to}`).sort();
+const run = async () => { const p = await G.syncPlan(); await check(); return p.map((x) => x.kind); };
+const start = async (now, slot) => { const s = await setup({}, now); EV = []; if (slot) await s.put(SP, 'k1', slot); else await s.del(SP, 'k1'); return s; };
+const TUE = { wd: 2, time: '17:00–18:00', h: 1, from: '2026-09-01', to: '2027-06-15' };
+
+test('επαναλαμβανόμενο → νέο πρόγραμμα από σήμερα, μία φορά, χωρίς να γραφτεί τίποτα στο ημερολόγιο', async () => {
+  await start('2027-01-11T10:00:00'); rep('2026-12-08', 26, '17:00', '18:00'); await check(); const b = L.balance('s1');
+  assert.deepEqual(await run(), ['new']); assert.deepEqual(sl(), ['2 17:00–18:00 2027-01-12..2027-06-15']); assert.ok(at('2027-02-02').sched); assert.ok(!at('2027-02-02').ov);
+  assert.equal(L.balance('s1'), b); assert.deepEqual(await run(), []); assert.equal(await check(), 0); assert.equal(writes.length, 0);
+});
+test('μία μέρα με άλλη ώρα δεν αλλάζει το πρόγραμμα· αλλαγή όλων από μια μέρα το αλλάζει από εκεί', async () => {
+  await start('2027-01-11T10:00:00', TUE); rep('2026-12-08', 26, '17:00', '18:00'); ev('2027-01-19').a = iso('2027-01-19', '18:00'); ev('2027-01-19').b = iso('2027-01-19', '19:00');
+  assert.deepEqual(await run(), []); assert.equal(at('2027-01-19').time, '18:00–19:00');
+  for (const e of EV) if (e.a > iso('2027-02-01', '00:00')) { e.b = e.b.replace(/T.*/, 'T17:30:00.000Z'); e.a = e.a.replace(/T.*/, 'T16:00:00.000Z'); }
+  assert.deepEqual(await run(), ['change']); assert.deepEqual(sl().slice(0, 2).map((x) => x.slice(2)), ['17:00–18:00 2026-09-01..2027-02-01', '18:00–19:30 2027-02-02..2027-06-15']);
+  assert.equal(at('2027-02-02').h, 1.5); assert.deepEqual(await run(), []); assert.equal(writes.length, 0);
+});
+test('άλλη μέρα της εβδομάδας: η παλιά σταματάει, η νέα μπαίνει, τα παλιά μαθήματα και το υπόλοιπο μένουν', async () => {
+  await start('2027-01-25T10:00:00', TUE); rep('2026-12-29', 5, '17:00', '18:00'); rep('2027-02-04', 17, '19:00', '20:00', 'Μυρτώ', 'r2'); await check(); const b = L.balance('s1');
+  assert.deepEqual((await run()).sort(), ['new', 'stop']); assert.deepEqual(sl(), ['2 17:00–18:00 2026-09-01..2027-01-26', '4 19:00–20:00 2027-02-04..2027-06-15']);
+  assert.equal(L.balance('s1'), b); assert.equal(at('2027-02-09'), undefined); assert.ok(!at('2027-02-04').mv); assert.deepEqual(await run(), []);
+});
+test('κάθε δεύτερη εβδομάδα, μεμονωμένα συμβάντα ή κενό ημερολόγιο: το πρόγραμμα δεν αλλάζει', async () => {
+  await start('2027-01-11T10:00:00');
+  for (const d of ['2027-01-12', '2027-01-26', '2027-02-09', '2027-02-23', '2027-03-09']) rep(d, 1, '17:00', '18:00'); assert.deepEqual(await run(), []); assert.equal(sl().length, 0);
+  await start('2027-01-11T10:00:00'); for (const d of ['2027-01-12', '2027-01-19', '2027-01-26', '2027-02-02']) add(d, '17:00', '18:00'); assert.deepEqual(await run(), []);
+  await start('2027-01-11T10:00:00', TUE); assert.deepEqual(await run(), []); assert.equal(sl().length, 1);
+});
+test('διακοπές και «ΑΚΥΡΩΘΗΚΕ:» δεν σταματάνε το πρόγραμμα', async () => {
+  await start('2026-12-18T10:00:00', TUE); rep('2026-12-01', 26, '17:00', '18:00'); EV = EV.filter((e) => !(e.a > iso('2026-12-23', '00:00') && e.a < iso('2027-01-08', '00:00'))); ev('2027-01-12').s = 'ΑΚΥΡΩΘΗΚΕ: Μυρτώ';
+  assert.deepEqual(await run(), []); assert.equal(at('2027-01-12'), undefined); assert.ok(at('2027-01-19'));
+});
+test('δική σου αλλαγή που δεν γράφτηκε ακόμα: το πρόγραμμα περιμένει', async () => {
+  const s = await start('2027-01-11T10:00:00', TUE); rep('2026-12-08', 26, '17:00', '18:00'); await G.track('s1', () => s.put(SP, 'k1', { time: '19:00–20:00' }));
+  assert.deepEqual(await G.syncPlan(), []); await G.push(); later(); assert.deepEqual(await run(), []); assert.ok(sl()[0].includes('19:00–20:00'));
+});
+test('το ίδιο πρόγραμμα από δύο συσκευές: ένα μάθημα, και μένει ένα', async () => {
+  const s = await start('2027-01-11T11:00:00', TUE); rep('2026-12-08', 26, '17:00', '18:00'); await s.put(SP, 'sc:s1:2:2027-01-12', { type: 'sched', stu: 's1', ...TUE, from: '2027-01-12' });
+  assert.equal(at('2027-01-19').h, 1); assert.deepEqual(await run(), ['change']); assert.equal(L.slots('s1').filter((x) => x.to > '2027-01-12').length, 1); assert.equal(at('2027-01-19').h, 1); assert.deepEqual(await run(), []);
+});

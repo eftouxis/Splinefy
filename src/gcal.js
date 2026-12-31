@@ -6,6 +6,7 @@ import * as L from './lessons.js';
 import { today, addDays, norm } from './util.js';
 import * as RM from './remind.js';
 import * as X from './calendar.js';
+import { planOps } from './lesplan.js';
 
 const GIS = 'https://accounts.google.com/gsi/client';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -113,6 +114,8 @@ export async function dropNear(t) { near = near.filter((x) => x.t !== t); await 
 
 /** είναι μάθημα; (τίτλος συμβάντος = μαθητής, όπως στον έλεγχο του ημερολογίου) — για να μη θεωρηθεί έξοδο */
 export const isLesson = (title, loc = '') => L.hasLessons() && !!studentOf(title, [...L.students(), ...(L.archive() || [])], loc);
+// ακυρωμένο στο ημερολόγιο: «❌ Όνομα» (από το 📅) ή «ΑΚΥΡΩΘΗΚΕ: Όνομα»
+const XP = /^\s*(?:❌|ακυρ[ωώ]θ[ηή]κε\s*:)\s*/i;
 /** suggestions: [{key, stu, d, kind:'time'|'add'|'gone', h, time, was}] */
 export async function check() {
   const p = pref(); if (!connected()) throw new Error('δεν έχει ρυθμιστεί');
@@ -129,7 +132,7 @@ export async function check() {
   // όχι μόνο οι «ενεργοί»: ένας περιστασιακός μαθητής (χωρίς πρόγραμμα) βρίσκεται κι όταν ξανακάνετε μάθημα μετά από μήνες
   const stus = L.students().filter((s) => !(s.end && s.end < from) && !(s.start && s.start > to));
   // «❌ Όνομα» = ακυρωμένο από το 📅 Ημερολόγιο: μετράει σαν να λείπει (ο μαθητής όμως «υπάρχει» στο ημερολόγιο)
-  const XP = /^\s*❌\s*/; const evAll = raw.map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const t = String(e.summary || ''); const st = studentOf(t.replace(XP, ''), stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 1e6) / 1e6, time: `${hm(a)}–${hm(b)}`, title: t, x: XP.test(t) }; }).filter(Boolean);
+  const evAll = raw.map((e) => { const a = new Date(e.start.dateTime), b = new Date(e.end.dateTime); const t = String(e.summary || ''); const st = studentOf(t.replace(XP, ''), stus, e.location); return st && { stu: st.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 1e6) / 1e6, time: `${hm(a)}–${hm(b)}`, title: t, x: XP.test(t) }; }).filter(Boolean);
   // δύο μαθήματα του ίδιου μαθητή την ίδια μέρα = ένα, με τις ώρες και των δύο
   const by = new Map(); for (const e of evAll) if (!e.x) { const k = `${e.stu}|${e.d}`, o = by.get(k); if (o) { o.h = Math.round((o.h + e.h) * 1e6) / 1e6; o.time = L.joinTimes(o.time, e.time); } else by.set(k, { ...e }); }
   const ev = [...by.values()];
@@ -217,6 +220,12 @@ function spans(l, live) {
   const a = st.length ? at(l.d, st[0]) : live[0] ? +new Date(live[0].a) : null;
   return a == null ? null : [[a, a + Math.round(l.h * 60) * 6e4]];
 }
+async function workCal() {
+  if (!X.cals.length) await X.loadCals();
+  const name = norm(pref().cal || 'Εργασία'); const cal = X.cals.find((c) => norm(c.name) === name) || (await X.loadCals()).find((c) => norm(c.name) === name);
+  if (!cal) throw new Error(`δεν βρέθηκε το ημερολόγιο «${pref().cal || 'Εργασία'}»`);
+  return cal;
+}
 /** γράφει στο Google ό,τι περιμένει· επιστρέφει πόσα γεγονότα άλλαξαν. Ό,τι αποτύχει μένει για την επόμενη φορά */
 export async function push() {
   if (!canWrite()) return 0;
@@ -225,9 +234,7 @@ export async function push() {
   const due = (r, d, ts) => (ts > 0 ? r.dev === mine || now - ts > 36e5 : d <= (r.dev === mine ? hi : addDays(hi, -1)));
   const jobs = store.records('gout', [L.LSP]).filter((r) => r.days && L.student(r.stu)).map((r) => ({ r, ds: Object.entries(r.days).filter(([d, ts]) => d < low || due(r, d, ts)).map(([d]) => d).sort() })).filter((j) => j.ds.length);
   if (!jobs.length) return 0;
-  if (!X.cals.length) await X.loadCals();
-  const name = norm(pref().cal || 'Εργασία'); const cal = X.cals.find((c) => norm(c.name) === name) || (await X.loadCals()).find((c) => norm(c.name) === name);
-  if (!cal) throw new Error(`δεν βρέθηκε το ημερολόγιο «${pref().cal || 'Εργασία'}»`);
+  const cal = await workCal();
   const all = jobs.flatMap((j) => j.ds); const top = [...all, hi].sort().pop();
   const evs = (await X.readCal(cal.id, addDays(t, -38), addDays(top, 7))).filter((e) => !e.ad); const stus = L.students();
   const own = new Map(); for (const e of evs) { const s = studentOf(X.title(e), stus, e.l); if (s) (own.get(s.id) || own.set(s.id, []).get(s.id)).push({ e, d: ymd(new Date(e.a)), x: X.isX(e) }); }
@@ -272,6 +279,26 @@ export async function push() {
   try { localStorage.setItem('gcal.grace', JSON.stringify(grace)); } catch (_) { /* */ }
   if (err) throw err;
   return wrote;
+}
+
+// ---------- 🗓 επαναλαμβανόμενα συμβάντα → πρόγραμμα του μαθητή ----------
+const PLAN = 'gcal.planAt';
+export const planDue = () => { try { return Date.now() - Number(localStorage.getItem(PLAN) || 0) > 6 * 36e5; } catch (_) { return true; } };
+/** το πρόγραμμα κάθε μαθητή γίνεται όπως τα επαναλαμβανόμενα του ημερολογίου, από σήμερα και πέρα (όχι με track(): η πηγή είναι το ημερολόγιο). Επιστρέφει τι άλλαξε */
+export async function syncPlan() {
+  if (!canWrite()) return [];
+  const t = today(), to = addDays(t, 70), cal = await workCal(), stus = L.students();
+  const ev = (await X.readCal(cal.id, addDays(t, -31), to)).filter((e) => !e.ad).map((e) => { const s = studentOf(e.s.replace(XP, ''), stus, e.l); const a = new Date(e.a), b = new Date(e.b); return s && { stu: s.id, d: ymd(a), h: Math.round(((b - a) / 36e5) * 1e6) / 1e6, time: `${hm(a)}–${hm(b)}`, x: XP.test(e.s), r: !!e.r }; }).filter(Boolean);
+  // δικές σου αλλαγές που δεν γράφτηκαν (ή μόλις γράφτηκαν): ο μαθητής μένει για την επόμενη φορά
+  const busy = (stu) => Object.values(outRec(stu)?.days || {}).some((ts) => ts > 0) || Object.keys(grace).some((k) => k.startsWith(`${stu}|`) && graced(k));
+  const l = planOps(ev, to, busy, waits);
+  for (const x of l) {
+    await store.putMany(L.LSP, x.ops, { quiet: true });
+    // αλλαγές μιας μέρας που είναι πια ίδιες με το πρόγραμμα δεν χρειάζονται (αλλιώς θα έμεναν «έκτακτο» ή «μεταφορά»)
+    if (x.clean) for (const r of store.records('lx', [L.LSP])) if (r.stu === x.stu && r.d >= x.clean.from && r.d <= x.clean.to && L.wdOf(r.d) === x.wd && r.v == null && Math.abs((r.h || 0) - x.h) < 1 / 60 + 1e-9 && L.startsOf(r.time).join() === L.startsOf(x.time).join() && L.holidayOn(r.d)?.kind !== 'αργία') await store.del(L.LSP, r.id, { quiet: true });
+  }
+  try { if (!stus.some((s) => busy(s.id))) localStorage.setItem(PLAN, String(Date.now())); } catch (_) { /* */ }
+  return l;
 }
 
 /** 🥗 Διατροφή: προπονήσεις και εξορμήσεις από το κύριο ημερολόγιο (λέξεις στον τίτλο). Επιστρέφει [{d, time, from, to, title, kind:'train'|'out'}] */

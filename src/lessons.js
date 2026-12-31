@@ -103,6 +103,7 @@ function plan(v0) {
       const key = `${sl.stu}|${d}`; const cur = L.get(key);
       const h = sl.h || st.dur || 1;
       if (hol.get(d)?.kind === 'αργία') { const k0 = skip.get(key); if (k0) k0.h += h; else skip.set(key, { stu: sl.stu, d, h, time: sl.time || '' }); continue; }
+      if (cur && sl.time && (String(sl.id).startsWith('sc:') || String(cur.slot).startsWith('sc:')) && startsOf(cur.time).includes(startsOf(sl.time)[0])) continue;      // ίδια μέρα και ώρα δύο φορές στο πρόγραμμα (π.χ. το έβαλαν δύο συσκευές) = ένα μάθημα
       if (cur) { cur.h += h; cur.sched += h; cur.time = joinTimes(cur.time, sl.time); } else L.set(key, { stu: sl.stu, d, h, sched: h, time: sl.time || '', slot: sl.id });
     }
   }
