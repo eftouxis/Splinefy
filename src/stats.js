@@ -50,7 +50,7 @@ export function cube() {
     }
     if (r.kind === 'Έξοδο' && !r.trip) {          // bills at home, never on a trip
       const b = r.bill || billType(r.desc);
-      if (b) bills.push({ d: r.d, a: r.a || 0, mine: f.U || 0, kind: b, cons: r.cons ?? null, fix: r.fix ?? null, heat: r.heat ?? null, period: r.period || '', desc: r.desc, id: r.id, sp: r._sp });
+      if (b) bills.push({ d: r.d, a: r.a || 0, mine: f.U || 0, kind: b, cons: r.cons ?? null, fix: r.fix ?? null, heat: r.heat ?? null, m0: r.m0 ?? null, m1: r.m1 ?? null, period: r.period || '', desc: r.desc, id: r.id, sp: r._sp });
     }
   }
   C = { v: v0, M, D: null, descs, trips, bills };

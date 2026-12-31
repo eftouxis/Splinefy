@@ -1,6 +1,7 @@
 // #/bills — Λογαριασμοί σπιτιού: ανά είδος (ρεύμα, νερό, κοινόχρηστα…), ανά χρονιά ή δικό σου διάστημα, με καταναλώσεις
 import { esc, eur, today, dFull, MSHORT, addMonths, norm } from '../util.js';
 import * as ST from '../stats.js';
+import { isBld } from '../ledger.js';
 import { bars } from './stats.js';
 
 const UNIT = { 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'μον.', 'Κοινόχρηστα': 'μον.', 'Φυσικό αέριο': 'kWh', 'Αέριο': 'kWh' };
@@ -25,6 +26,8 @@ const sum = (l) => { const a = l.reduce((s, b) => s + b.a, 0); const wc = l.filt
   const wh = wc.filter((b) => b.heat > 0); const h = l.reduce((s, b) => s + (b.heat || 0), 0), f = l.reduce((s, b) => s + (b.fix || 0), 0);
   const per = wh.length ? wh.reduce((s, b) => s + b.heat, 0) / wh.reduce((s, b) => s + b.cons, 0) : c ? wc.reduce((s, b) => s + b.a, 0) / c : 0;
   return { a, c, per, n: l.length, h, f }; };
+const n2 = (x) => num(x, 2).replace(/,00$/, '');
+const perOf = (b) => (isBld(b.kind) ? (b.heat || 0) / b.cons : (b.a || 0) / b.cons);      // κοινόχρηστα: μόνο η χρέωση κατανάλωσης, όχι όλο το ποσό
 const inR = (b, f, t) => b.d >= f && b.d <= t;
 function rangeBar(f, t) {
   return `<div class="chips" style="margin-bottom:6px">${RG.map(([k, l]) => `<button class="chip ${rg.k === k ? 'on' : ''}" data-rg="${k}">${l}</button>`).join('')}</div>
@@ -68,8 +71,8 @@ function kind(k) {
   const cmpCard = `<div class="card"><table class="t cmpt" style="width:100%"><tr><th></th><th class="r">${cmp ? 'Τώρα' : 'Σύνολο'}</th>${cmp ? '<th class="r">Πέρσι</th><th class="r">Διαφορά</th>' : ''}</tr>
     ${row('Πληρώσαμε', s.a, p.a, eur)}
     ${hasCons ? row('Κατανάλωση', s.c, p.c, (v) => `${num(v)} ${u}`) : ''}
+    ${hasHeat ? row('Χρέωση κατανάλωσης', s.h, p.h, eur) + row('Πάγιο', s.f, p.f, eur) : ''}
     ${hasCons ? row(`€ / ${u}`, s.per, p.per, (v) => `${num(v, 3)} €`) : ''}
-    ${hasHeat ? row('Θέρμανση', s.h + s.f, p.h + p.f, eur) : ''}
     ${row('Ανά μήνα', s.a / nM, p.n ? p.a / nM : 0, eur)}
     ${row('Λογαριασμοί', s.n, p.n, (v) => num(v), false, true)}
   </table>${cmp ? `<div class="small muted" style="margin-top:4px">Πέρσι = ${fmtD(pf)} – ${fmtD(pt)}</div>` : ''}</div>`;
@@ -107,7 +110,7 @@ function kind(k) {
   <h2>Λογαριασμοί</h2>
   <input type="search" name="bq" placeholder="🔍" value="${esc(bq)}" style="margin-bottom:8px">
   <div class="list">${lq.map((b) => `<div class="item click" data-edit="${esc(b.sp)}/${esc(b.id)}"><div class="grow"><div class="t">${dFull(b.d)}${b.period ? ` <span class="small muted">· ${esc(b.period)}</span>` : ''}</div>
-    <div class="s">${esc(b.desc)}${b.cons ? ` · ${num(b.cons, 2).replace(/,00$/, '')} ${u || ''}${u && b.a ? ` · ${num(b.a / b.cons, 3)} €/${u}` : ''}` : ''}${b.heat || b.fix ? ` · 🔥 ${eur((b.heat || 0) + (b.fix || 0))}` : ''}</div></div><div class="amt">${eur(b.a)}</div></div>`).join('') || `<div class="item muted">${bq ? 'Κανένας με αυτό' : 'Κανένας σε αυτό το διάστημα'}</div>`}</div>`;
+    <div class="s">${esc(b.desc)}${b.cons ? ` · ${n2(b.cons)} ${u || ''}${b.m0 != null && b.m1 != null ? ` (${n2(b.m0)} → ${n2(b.m1)})` : ''}${u && perOf(b) ? ` · ${num(perOf(b), 3)} €/${u}` : ''}` : ''}${b.heat ? ` · κατανάλωση ${eur(b.heat)}` : ''}${b.fix ? ` · πάγιο ${eur(b.fix)}` : ''}</div></div><div class="amt">${eur(b.a)}</div></div>`).join('') || `<div class="item muted">${bq ? 'Κανένας με αυτό' : 'Κανένας σε αυτό το διάστημα'}</div>`}</div>`;
 }
 
 export default {

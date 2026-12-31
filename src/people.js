@@ -1,7 +1,7 @@
 // Money with other people (sister, mother, friends): who owes whom.
 // Two sources: shares of expenses you paid (oth on a movement / recurring item) and direct entries (pmov).
 import { records, state } from './store.js';
-import { movements, othSum } from './ledger.js';
+import { movements, othSum, isBld } from './ledger.js';
 import { today, MSHORT as MSH } from './util.js';
 
 export const KINDS = {                      // sign: + they owe me · − I owe them
@@ -51,5 +51,15 @@ export const total = (pid) => Math.round((balance(pid) - cardFuture(pid).a) * 10
 export function credits(exceptTx = null, keep = null) {
   return people().map((p) => ({ id: p.id, name: p.name, avail: Math.round(entries(p.id).filter((e) => !(exceptTx && e.tx?.id === exceptTx)).reduce((s, e) => s + e.a, 0) * 100) / 100 }))
     .filter((c) => c.avail > 0.004 || c.id === keep);
+}
+/** για τα κοινόχρηστα: μόνο το πιστωτικό της πολυκατοικίας (όποιο τα έχει ξαναπληρώσει, αλλιώς «Υπόλοιπο από λογαριασμό»), όχι όποιος απλώς μας χρωστάει */
+export function bldCredits(exceptTx = null, keep = null) {
+  const all = credits(exceptTx, keep);
+  const used = new Set(records('tx').filter((r) => r.cred && r.id !== exceptTx && isBld(`${r.bill || ''} ${r.desc || ''}`)).map((r) => r.cred));
+  const acc = new Set(records('pmov').filter((m) => m.k === 'set').map((m) => m.p));
+  if (!used.size && !acc.size) return all;
+  const pick = (ids) => all.filter((c) => ids.has(c.id));
+  const l = pick(used).length ? pick(used) : pick(acc);
+  return all.filter((c) => c.id === keep || l.includes(c));
 }
 export { othSum };

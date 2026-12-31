@@ -1,7 +1,7 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
 import { PA, PB, KID } from './who.js';
 import { records, setting, state, typeVersion } from './store.js';
-import { today, addDays, addMonths, monthKey, norm, dayOf, nth } from './util.js';
+import { today, addDays, addMonths, monthKey, monthLabel, norm, dayOf, nth } from './util.js';
 import { tsOf } from './hlc.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
@@ -169,6 +169,23 @@ export function billType(desc) {
   if (!hit && t.includes('κοινοχρηστ')) hit = 'Κοινόχρηστα';
   if (kwC.m.size > 5000) kwC.m.clear(); kwC.m.set(desc, hit);
   return hit;
+}
+
+// ── Κοινόχρηστα: ενδείξεις μετρητή (m0 πριν, m1 μετά), πάγιο (fix) και κατανάλωση (heat) σε €
+export const isBld = (t) => /κοινοχρ/.test(norm(t || ''));
+export const meterUnits = (m0, m1) => (m0 == null || m1 == null ? null : Math.round((m1 - m0) * 1000) / 1000);
+const bldTx = (except) => records('tx').filter((r) => r.kind === 'Έξοδο' && r.id !== except && isBld(r.bill));
+/** η τελευταία ένδειξη «μετά» ως εκείνη τη μέρα = το «πριν» του επόμενου */
+export function lastMeter(d = today(), except = null) {
+  let b = null;
+  for (const r of bldTx(except)) if (r.m1 != null && r.d <= d && (!b || r.d > b.d || (r.d === b.d && r.m1 > b.m1))) b = r;
+  return b ? b.m1 : null;
+}
+/** ποιον μήνα αφορούν: τον προηγούμενο, ή αυτόν που πληρώνεις αν ο προηγούμενος έχει ήδη περαστεί */
+export function bldPeriod(d = today(), except = null) {
+  const [prev, cur] = [-1, 0].map((k) => monthLabel(addMonths(`${d.slice(0, 7)}-01`, k).slice(0, 7)));
+  const has = (m) => bldTx(except).some((r) => norm(r.period || '') === norm(m));
+  return has(prev) && !has(cur) ? cur : prev;
 }
 
 /** suggestions: last category / for / payer used with a description */

@@ -122,3 +122,18 @@ test('κινήσεις κατηγορίας: βγάζουν το ίδιο ποσ
   assert.deepEqual(L.catMoves(M, A, f, t, 'Έξοδο', 'Σπίτι').map((x) => x.v).sort((x, y) => x - y), [30, 50]);
   assert.equal(L.catMoves(M, A, f, t, 'Έξοδο', 'Ταξίδι').length, 1); assert.equal(L.catMoves(M, A, f, t, 'Έξοδο', 'Επενδύσεις').length, 0);
 });
+
+test('κοινόχρηστα: μονάδες από τον μετρητή, τελευταία ένδειξη, μήνας, και μόνο το πιστωτικό της πολυκατοικίας', async () => {
+  const s = await fresh('2026-05-31T12:00:00'); const b = (f) => tx(s, { desc: 'Κοινόχρηστα', bill: 'Κοινόχρηστα', a: 50, ...f });
+  eq(L.meterUnits(100.5, 120.25), 19.75); assert.equal(L.meterUnits(null, 5), null); assert.equal(L.lastMeter(), null);
+  assert.equal(L.bldPeriod(), 'Απρίλιος 2026');
+  await b({ d: '2026-04-05', period: 'Μάρτιος 2026', m0: 90, m1: 100.5 }); await b({ d: '2026-05-03', period: 'Απρίλιος 2026' });
+  assert.equal(L.lastMeter(), 100.5); assert.equal(L.lastMeter('2026-04-01'), null);
+  assert.equal(L.bldPeriod(), 'Μάιος 2026');
+  await s.put('shared', 'p1', { type: 'person', name: 'Πολυκατοικία' }); await s.put('shared', 'p2', { type: 'person', name: 'Φίλος' });
+  await s.put('shared', 'm2', { type: 'pmov', p: 'p2', k: 'owesme', a: 20, d: '2026-05-01' });
+  await s.put('shared', 'm3', { type: 'pmov', p: 'p1', k: 'owesme', a: 300, d: '2026-05-01' });
+  const ids = (...a) => P.bldCredits(...a).map((c) => c.id).sort();
+  assert.deepEqual(ids(), ['p1', 'p2']);                       // τίποτα δεν δείχνει ποιο είναι της πολυκατοικίας
+  await b({ d: '2026-05-04', cred: 'p1', credA: 50 }); assert.deepEqual(ids(), ['p1']); assert.deepEqual(ids(null, 'p2'), ['p1', 'p2']);
+});

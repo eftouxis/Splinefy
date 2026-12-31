@@ -1,6 +1,6 @@
 import { PA, PB, KID, AB, oN, ON, ston, tou } from '../who.js';
 import { esc, eur, today, parseAmount, norm, MONTHS, MONTHS_GEN, addMonths, dFull, latin, monthLabel } from '../util.js';
-import { categories, memory, billType, recurringMovements, efkaMonth, installments, splitRec } from '../ledger.js';
+import { categories, memory, billType, recurringMovements, efkaMonth, installments, splitRec, isBld, meterUnits, lastMeter, bldPeriod } from '../ledger.js';
 import { addDays } from '../util.js';
 import * as store from '../store.js';
 import * as LS from '../lessons.js';
@@ -106,8 +106,33 @@ const svcMain = (f) => svcOf(f) && (f.km || f.note);           // km / «τι έ
 const svcMore = (f) => svcOf(f) && !(f.km || f.note);          // κενά → στα «Περισσότερα»
 const svcFields = (f) => `<label class="f"><span>Χιλιόμετρα κοντέρ (προαιρετικά)</span><input name="km" inputmode="numeric" value="${esc(f.km ?? '')}" placeholder="${K.lastKm(f.car) ? 'από ' + Math.round(K.lastKm(f.car)).toLocaleString('el-GR') : ''}"></label>
   <label class="f" style="margin:0 0 10px"><span>Τι έκαναν (προαιρετικά)</span><textarea name="note" rows="2">${esc(f.note || '')}</textarea></label>`;
-/** «Κατανάλωση» μόνο σε λογαριασμούς που μετράνε κάτι (ρεύμα, νερό, θέρμανση, αέριο, κοινόχρηστα) ή αν γράφτηκε ήδη */
-const hasCons = (f) => f.cons || /ρευμ|νερ|θερμ|αεριο|κοινοχρ|δεη|ευδαπ/.test(norm(f.bill || billType(f.desc)));
+/** «Κατανάλωση» μόνο σε λογαριασμούς που μετράνε κάτι (ρεύμα, νερό, θέρμανση, αέριο) ή αν γράφτηκε ήδη */
+const hasCons = (f) => f.cons || /ρευμ|νερ|θερμ|αεριο|δεη|ευδαπ/.test(norm(f.bill || billType(f.desc)));
+/** κοινόχρηστα: μήνας, μετρητής πριν/μετά, πάγιο και κατανάλωση, όπως στο Excel */
+const isBldF = (f) => f.kind === 'Έξοδο' && !f.occ && isBld(f.bill || billType(f.desc));
+const cm2 = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : v ?? '');      // αριθμός → «12,5»· ό,τι έγραψε ο χρήστης μένει όπως είναι
+const n2 = (v, d = 2) => v.toLocaleString('el-GR', { maximumFractionDigits: d });
+function bldMeter(f) {                       // κενό «πριν» = η τελευταία ένδειξη που έχει περαστεί
+  const m1 = parseAmount(cm2(f.m1)); const m0 = parseAmount(cm2(f.m0)) ?? (m1 == null ? null : lastMeter(f.d || today(), f.id));
+  const u = meterUnits(m0, m1);
+  return { m0, m1, u: u ?? (f.consOnly && m0 == null && m1 == null ? parseAmount(f.cons) : null) };
+}
+function bldInfo(f) {
+  const { u } = bldMeter(f), heat = parseAmount(cm2(f.heat));
+  if (u == null) return '';
+  if (u < 0) return '<span class="neg">Οι μονάδες «μετά» είναι λιγότερες από τις «πριν»</span>';
+  return `<b>${n2(u)}</b> μονάδες${u && heat ? ` · <b>${n2(heat / u, 3)}</b> €/μονάδα` : ''}`;
+}
+function bldHtml(f) {
+  const ms = [-3, -2, -1, 0, 1].map((k) => monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, k).slice(0, 7)));
+  const cur = f.period || bldPeriod(f.d || today(), f.id), last = lastMeter(f.d || today(), f.id);
+  const inp = (n, l, ph = '') => `<label class="f"><span>${l}</span><input name="${n}" inputmode="decimal" data-nocalc value="${esc(cm2(f[n]))}"${ph ? ` placeholder="${ph}"` : ''}></label>`;
+  return `<div class="note" style="margin-bottom:10px">${f.id ? `<div class="row small" style="margin-bottom:6px"><span class="grow"></span><a href="#/bills/${encodeURIComponent(f.bill || billType(f.desc))}?all" style="color:var(--brand);text-decoration:none;font-weight:600">Καρτέλα ›</a></div>` : ''}
+    <label class="f"><span>Για τον μήνα</span><select name="period">${[...new Set([...ms, cur])].map((m) => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+    <div class="grid2">${inp('m0', 'Μονάδες πριν', last != null ? cm2(last) : '')}${inp('m1', 'Μονάδες μετά')}</div>
+    <div class="grid2">${inp('fix', 'Πάγιο €')}${inp('heat', 'Κατανάλωση €')}</div>
+    <div class="small muted" data-bldinfo>${bldInfo(f)}</div></div>`;
+}
 const vehCat = (f) => f.cat === 'Αυτοκίνητο' || (f.cat === 'Δίτροχα' && K.cars().some(K.twoWheel));
 const ftOf = (f) => (f.touched?.ft && f.ft ? f.ft : K.fuelFromText(f.desc, f.car));
 /** suggestions under «Περιγραφή» while typing (most used first) */
@@ -256,7 +281,7 @@ export default {
         if (id.includes('@')) { occ = recurringMovements('2100-01-01', 'all').find((x) => x.id === id); r = occ; }   // όχι το σκέτο recx (✓ / αλλαγή): έχει μόνο ό,τι άλλαξε
         if (!r) r = store.state.data[sp]?.recs.get(id);
         if (!r) return `<h1>Δεν βρέθηκε</h1><a class="btn" href="#/">Αρχική</a>`;
-        f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === PB && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '', meta: { c: r._t?.type || r._t?.d, cu: r._cu, m: r._m, u: r._u } };
+        f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === PB && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), consOnly: r.m1 == null, q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '', meta: { c: r._t?.type || r._t?.d, cu: r._cu, m: r._m, u: r._u } };
         if (r.kind === 'Έξοδο' && r.both != null) { f.payer = 'Και οι 2'; f.bothX = String(Math.round(((r.a || 0) - r.both) * 100) / 100).replace('.', ','); }
       }
     } else if (!f || f.id || f.kindKey !== a || location.hash.includes('?')) { f = blank(a); f.kindKey = a; if (f.desc) { const m0 = memory().get(norm(f.desc)); if (m0 && m0.kind === f.kind) { if (!f.cat && m0.cat) f.cat = m0.cat; f.for = m0.for ?? f.for; } } if (location.hash.includes('?')) history.replaceState(null, '', `#/add/${a}`); }
@@ -315,13 +340,14 @@ export default {
           ${f.cat === 'Μισθός' ? `<label class="row small" style="margin:-2px 2px 10px"><input type="checkbox" name="extra" style="width:auto" ${f.extra ? 'checked' : ''}> Έκτακτο (αναδρομικά, δώρο κ.λπ.) — μετράει επιπλέον του μισθού</label>` : ''}`;
       })() : ''}
       ${lesPay && f.stu ? '' : `<label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off"><span class="ac-list" data-ac hidden></span></span></label>`}
+      ${isBldF(f) ? bldHtml(f) : ''}
       ${k === 'Μεταφορά' ? `
         <label class="f"><span>Έδωσε</span>${seg('payer', [...people, KID].map((p) => [p, p]), f.payer)}</label>
         <label class="f"><span>Πήρε</span>${seg('for', [...people, KID].map((p) => [p, p]), f.for)}</label>`
       : lesPay ? (f.stu ? `<label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp" value="${esc(f.nimp || '')}"></label>
         <label class="f"><span>📝 Σημείωση</span><input name="nnote" value="${esc(f.nnote || '')}"></label>` : '')
       : `${k === 'Έσοδο' && (!f.id || f.payer === me) ? '' : `<label class="f"><span>${k === 'Έσοδο' ? 'Πήρε' : 'Πλήρωσε'}</span>${seg('payer', (k === 'Έξοδο' ? [...people, 'Και οι 2'] : people).map((p) => [p, p]), f.payer)}</label>`}
-        ${(() => { if (k !== 'Έξοδο' || f.occ) return ''; if (!f.cred && !norm(`${f.desc || ''} ${f.cat || ''}`).includes('κοινοχρηστ')) return ''; const cl = P.credits(f.id, f.cred); if (!cl.length) return '';
+        ${(() => { if (k !== 'Έξοδο' || f.occ) return ''; if (!f.cred && !norm(`${f.desc || ''} ${f.cat || ''}`).includes('κοινοχρηστ')) return ''; const cl = P.bldCredits(f.id, f.cred); if (!cl.length) return '';
           return `<label class="f"><span>💳 Πληρωμή από πιστωτικό</span>${seg('cred', [['', 'Όχι'], ...cl.map((c) => [c.id, `${c.name} · ${eur(c.avail)}`])], f.cred || '')}</label>`; })()}
         ${(() => { if (k !== 'Έξοδο' || f.occ || f.payer !== me) return ''; const cp = P.cardPeople(); if (!cp.length && !f.via) return '';
           return `<div style="margin:-2px 2px 10px">${cp.map((p) => `<label class="row small" style="margin:4px 0"><input type="checkbox" data-via="${esc(p.id)}" style="width:auto" ${f.via === p.id ? 'checked' : ''}> 💳 Με την κάρτα ${esc(genOf(p.name))}</label>`).join('')}</div>`; })()}
@@ -355,15 +381,10 @@ export default {
             <label class="f"><span>${ftOf(f) === 'Αέριο' ? 'Κιλά' : 'Λίτρα'} (προαιρετικά)</span><input name="q" inputmode="decimal" value="${esc(f.q ?? '')}"></label></div>` : ''}
           ${svcHere ? svcFields(f) : ''}</div>`;
       })() : ''}
-      ${k === 'Έξοδο' && (f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="row small" style="font-weight:600;margin-bottom:6px"><span class="grow">📄 Λογαριασμός (προαιρετικά)</span>${f.id ? `<a href="#/bills/${encodeURIComponent(f.bill || billType(f.desc))}?all" style="color:var(--brand);text-decoration:none;font-weight:600">Καρτέλα ›</a>` : ''}</div>
+      ${k === 'Έξοδο' && (f.bill || billType(f.desc)) && !isBld(f.bill || billType(f.desc)) ? `<div class="note" style="margin-bottom:10px"><div class="row small" style="font-weight:600;margin-bottom:6px"><span class="grow">📄 Λογαριασμός (προαιρετικά)</span>${f.id ? `<a href="#/bills/${encodeURIComponent(f.bill || billType(f.desc))}?all" style="color:var(--brand);text-decoration:none;font-weight:600">Καρτέλα ›</a>` : ''}</div>
         <div class="${hasCons(f) ? 'grid3' : 'grid2'}"><label class="f"><span>Είδος</span><input name="bill" value="${esc(f.bill || billType(f.desc))}"></label>
-        ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? (() => {
-          const ms = [-3, -2, -1, 0, 1].map((k) => monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, k).slice(0, 7)));
-          const cur = f.period || ms[2];
-          return `<label class="f"><span>Για τον μήνα</span><select name="period">${[...new Set([...ms, cur])].map((m) => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`;
-        })() : `<label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}"></label>`}
-        ${hasCons(f) ? `<label class="f"><span>${({ 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'Μονάδες', 'Κοινόχρηστα': 'Μονάδες θέρμ.' })[f.bill || billType(f.desc)] || 'Κατανάλωση'}</span><input name="cons" inputmode="decimal" value="${esc(f.cons ?? '')}"></label>` : ''}</div>
-        ${/κοινοχρ/.test(norm(f.bill || billType(f.desc))) ? `<div class="grid2"><label class="f"><span>🔥 Κατανάλωση θέρμανσης €</span><input name="heat" inputmode="decimal" value="${esc(String(f.heat ?? '').replace('.', ','))}"></label><label class="f"><span>Πάγιο θέρμανσης €</span><input name="fix" inputmode="decimal" value="${esc(String(f.fix ?? '').replace('.', ','))}"></label></div>` : ''}</div>` : ''}
+        <label class="f"><span>Περίοδος</span><input name="period" value="${esc(f.period || '')}"></label>
+        ${hasCons(f) ? `<label class="f"><span>${({ 'Ρεύμα': 'kWh', 'Νερό': 'm³', 'Θέρμανση': 'Μονάδες' })[f.bill || billType(f.desc)] || 'Κατανάλωση'}</span><input name="cons" inputmode="decimal" value="${esc(f.cons ?? '')}"></label>` : ''}</div></div>` : ''}
       ${!f.id && k !== 'Μεταφορά' && !lesPay ? (() => {
         const n = norm(f.desc).trim(); const t0 = f.d || today();
         const defs = n ? store.records('rec').filter((r) => norm(r.name).trim() === n) : [];
@@ -459,7 +480,7 @@ export default {
       if (!f.touched.cat && m.kind === f.kind && m.cat) f.cat = m.cat;
       if (!f.touched.for && m.kind === f.kind) f.for = m.for ?? f.for;
       if (!f.touched.for && m.kind === f.kind && f.kind === 'Έξοδο' && m.oth && m.oth.length) { f.oth = m.oth.map((o) => ({ ...o })); f.withOth = 1; }
-      if (!f.bill) f.bill = billType(f.desc);
+      if (!f.bill || (!f.id && isBld(f.bill))) f.bill = billType(f.desc);
       rerender(); if (!parseAmount(f.a)) root.querySelector('[name=a]')?.focus();     // στο ποσό μόνο αν λείπει
     });
     root.querySelector('[name=cat]')?.addEventListener('change', () => { f.touched.cat = 1; read(); ui.render(); });
@@ -480,6 +501,7 @@ export default {
     const bA = root.querySelector('[name=both]'), bX = root.querySelector('[name=bothX]'), aI = root.querySelector('[name=a]');
     const fill = (src, dst) => { const t = parseAmount(aI.value), v = parseAmount(src.value); if (t != null && v != null) dst.value = String(Math.round((t - v) * 100) / 100).replace('.', ','); };
     bA?.addEventListener('input', () => fill(bA, bX)); bX?.addEventListener('input', () => fill(bX, bA));
+    ['m0', 'm1', 'heat'].forEach((n) => root.querySelector(`[name=${n}]`)?.addEventListener('input', () => { read(); const b = root.querySelector('[data-bldinfo]'); if (b) b.innerHTML = bldInfo(f); }));
     root.querySelector('[name=mm]')?.addEventListener('change', () => { read(); f.mmTouched = 1; });
     root.querySelector('[name=desc]')?.addEventListener('blur', () => { if ((f.cat !== 'Μισθός' && f.cat !== 'Ιδιαίτερα') || f.mmTouched) return; read(); const m = monthFromText(`${f.desc} ${f.note || ''}`, f.d); if (m && m !== f.mm) { f.mm = m; ui.render(); } });
     // νέα κίνηση: έτοιμη για το ποσό, με το πληκτρολόγιο ανοιχτό. Μόνο στο άνοιγμα: όταν η φόρμα ξαναχτίζεται αργότερα, μένεις στο πεδίο που πάτησες
@@ -577,6 +599,8 @@ export default {
       } else if (f.kind === 'Έξοδο') f.both = '';
       if (f.kind === 'Έσοδο' && !f.id) f.payer = store.state.user;            // δικό σου έσοδο — δεν περνάς έσοδο του άλλου
       if (f.kind === 'Μεταφορά' && f.payer === f.for) { ui.toast('«Έδωσε» και «Πήρε» δεν μπορεί να είναι ίδιοι'); return; }
+      const bld = isBldF(f) ? bldMeter(f) : null;
+      if (bld && (bld.u < 0 || (bld.m0 != null && bld.m1 == null))) { ui.toast(bld.m1 == null ? 'Γράψε και τις μονάδες «μετά»' : 'Οι μονάδες «μετά» είναι λιγότερες από τις «πριν»', 4000); return; }
       if (f._saving) return;                     // διπλό πάτημα
       if (!f.id) {                               // υπάρχει ήδη ίδια κίνηση την ίδια μέρα;
         const dup = DUP.sameDay({ kind: f.kind, a: amt, desc: f.desc, cat: f.cat, d: f.d });
@@ -586,7 +610,7 @@ export default {
       f._saving = 1; setTimeout(() => { if (f) f._saving = 0; }, 1500);
       const rec = { type: 'tx', d: f.d, a: amt, desc: f.desc.trim(), cat: f.kind === 'Μεταφορά' ? 'Μεταφορά μεταξύ μας' : f.cat, kind: f.kind,
         payer: f.payer, for: f.for, both: parseAmount(f.both), share: aShare(f.share, amt), trip: f.trip || null, note: f.note || null,
-        bill: f.bill || billType(f.desc) || null, period: f.period || (/κοινοχρ/.test(norm(f.bill || billType(f.desc) || '')) ? monthLabel(addMonths(`${(f.d || today()).slice(0, 7)}-01`, -1).slice(0, 7)) : null), cons: parseAmount(f.cons), heat: parseAmount(String(f.heat ?? '')), fix: parseAmount(String(f.fix ?? '')),
+        bill: f.bill || billType(f.desc) || null, period: f.period || (bld ? bldPeriod(f.d, f.id) : null), cons: bld ? bld.u : parseAmount(f.cons), heat: bld ? parseAmount(cm2(f.heat)) : null, fix: bld ? parseAmount(cm2(f.fix)) : null, ...(bld ? { m0: bld.m0, m1: bld.m1 } : {}),
         stu: f.kind === 'Έσοδο' && f.cat === 'Ιδιαίτερα' ? f.stu || null : null, md: null, ...(f.id && f.inst && typeof f.inst === 'object' ? { inst: f.inst } : {}),
         extra: f.kind === 'Έσοδο' && f.cat === 'Μισθός' && (f.extra === true || f.extra === 'on') ? true : null,
         car: f.kind === 'Έξοδο' && f.car && (K.isFuelText(f.desc) || vehCat(f)) ? f.car : null,
