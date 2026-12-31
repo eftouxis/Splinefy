@@ -150,6 +150,14 @@ function coverFromTx(r) {
   }
   return best;
 }
+/** σημειώσεις για το συνεργείο (type cnote: car, text, rem = μέρα υπενθύμισης, done = μέρα που έγινε): οι ανοιχτές, πρώτα όσες έχουν μέρα */
+export const notes = (carId) => records('cnote', SP).filter((n) => !n.done && (!carId || n.car === carId))
+  .sort((a, b) => ((a.rem || '9') < (b.rem || '9') ? -1 : (a.rem || '9') > (b.rem || '9') ? 1 : String(a.text).localeCompare(String(b.text), 'el')));
+export const notesDone = (carId) => records('cnote', SP).filter((n) => n.done && n.car === carId).sort((a, b) => (a.done < b.done ? 1 : -1));
+/** όσες ήρθε η μέρα τους, για την αρχική */
+export const notesDue = () => { const t = today(); return notes().filter((n) => n.rem && n.rem <= t && car(n.car) && !car(n.car).sold); };
+/** υπενθύμιση που σημαίνει επίσκεψη σε συνεργείο: δίπλα της φαίνονται και οι σημειώσεις του οχήματος (όχι σε ασφάλεια, τέλη) */
+export const isVisit = (r) => !isPeriod(r) || /κτεο|καυσαερ/.test(norm(r.what));
 /** reminders with their next due date */
 export function reminders(carId) {
   const t = today(); const s = carId ? summary(carId) : null;

@@ -14,7 +14,7 @@ import { coming } from '../namedays.js';
 import * as PP from '../people.js';
 import * as PL from '../plan.js';
 import * as K from '../cars.js';
-import { remDone, remSnooze, odoSheet } from './cars.js';
+import { remDone, remSnooze, odoSheet, noteDone, noteSnooze } from './cars.js';
 import * as TD from '../tidy.js';
 import * as TR from '../trash.js';
 import * as O2 from '../office.js';
@@ -149,7 +149,7 @@ export default {
     }));
     root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.toast(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
-    root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); (a === 'done' ? remDone : a === 'odo' ? odoSheet : remSnooze)(ui, id); }));
+    root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); ({ done: remDone, odo: odoSheet, ndone: noteDone, nsnz: noteSnooze }[a] || remSnooze)(ui, id); }));
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
     bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui); bindCalExp(root, ui); bindSit(root, ui);
     root.querySelectorAll('[data-stu]').forEach((el) => el.addEventListener('click', () => ui.go(`#/lessons/s/${el.dataset.stu}`)));   // πληρωμή μαθήματος → η καρτέλα του μαθητή
@@ -263,14 +263,19 @@ function roomCard() {
 function carCard() {
   const rs = K.reminders().filter((r) => (r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold);
   const stale = K.kmStale(14);                       // υπενθύμιση ανά km: χωρίς km εδώ και 2 εβδομάδες δεν ξέρει πότε έρχεται
-  if (!rs.length && !stale.length) return '';
+  const due = K.notesDue();                          // σημειώσεις για το συνεργείο που ήρθε η μέρα τους
+  if (!rs.length && !stale.length && !due.length) return '';
+  // δίπλα στο σέρβις που πλησιάζει, και όσες σημειώσεις δεν έχουν δική τους γραμμή (μία φορά για κάθε όχημα)
+  const seen = new Set(); const withNotes = (r) => { if (seen.has(r.car) || !K.isVisit(r)) return ''; seen.add(r.car); const l = K.notes(r.car).filter((n) => !due.includes(n)); return l.length ? `<div class="small muted">📝 ${l.map((n) => esc(n.text)).join(' · ')}</div>` : ''; };
   const btn = (a, id, l, t) => `<button class="btn sm ghost" data-crem="${a}|${esc(id)}" title="${t}" style="width:auto;padding:4px 9px;font-size:15px">${l}</button>`;
-  const vs = [...rs.map((r) => K.car(r.car)), ...stale.map((x) => x.c)];
+  const vs = [...rs.map((r) => K.car(r.car)), ...stale.map((x) => x.c), ...due.map((n) => K.car(n.car))];
   const title = vs.every((c) => c?.vk === 'bike') ? '🚲 Υπενθυμίσεις ποδηλάτου' : vs.every((c) => !K.twoWheel(c)) ? '🚗 Υπενθυμίσεις αυτοκινήτου' : '🔧 Υπενθυμίσεις οχημάτων';
   const late = rs.some((r) => r.status === 'late');
-  return `<div class="card" data-go="#/cars" style="cursor:pointer;border-left:4px solid ${late ? 'var(--red)' : rs.length ? '#e0a030' : 'var(--teal)'}"><div class="row"><b class="grow">${title}</b><span class="muted">›</span></div>
-    ${rs.map((r) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center" data-nav="#/cars/${esc(r.car)}"><span class="grow">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')} — <b class="${r.status === 'late' ? 'neg' : ''}">${r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${Math.round(-r.kmLeft)} km` : r.days == null || (r.kmLeft != null && !r.months && !r.until) ? `σε ${Math.round(r.kmLeft)} km` : r.days < 0 ? `${r.period ? 'έληξε' : 'πέρασε'} (${r.next.split('-').reverse().join('/')})` : r.days === 0 ? 'σήμερα' : `${r.period ? 'λήγει ' : ''}σε ${r.days} μέρες`}</b>${r.kmLeft != null && r.kmLeft > 0 && r.kmLeft < 1500 && r.days != null && (r.months || r.until) ? ` · ${Math.round(r.kmLeft)} km` : ''}</span>
+  return `<div class="card" data-go="#/cars" style="cursor:pointer;border-left:4px solid ${late ? 'var(--red)' : rs.length || due.length ? '#e0a030' : 'var(--teal)'}"><div class="row"><b class="grow">${title}</b><span class="muted">›</span></div>
+    ${rs.map((r) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center" data-nav="#/cars/${esc(r.car)}"><span class="grow">${esc(r.what)} · ${esc(K.car(r.car)?.name || '')} — <b class="${r.status === 'late' ? 'neg' : ''}">${r.kmLeft != null && r.kmLeft <= 0 ? `πέρασαν ${Math.round(-r.kmLeft)} km` : r.days == null || (r.kmLeft != null && !r.months && !r.until) ? `σε ${Math.round(r.kmLeft)} km` : r.days < 0 ? `${r.period ? 'έληξε' : 'πέρασε'} (${r.next.split('-').reverse().join('/')})` : r.days === 0 ? 'σήμερα' : `${r.period ? 'λήγει ' : ''}σε ${r.days} μέρες`}</b>${r.kmLeft != null && r.kmLeft > 0 && r.kmLeft < 1500 && r.days != null && (r.months || r.until) ? ` · ${Math.round(r.kmLeft)} km` : ''}${withNotes(r)}</span>
       <span class="row" style="gap:4px;flex:none">${r.kmLeft != null && !r.period ? btn('odo', r.car, '+ km', 'Νέα km κοντέρ') : ''}${btn('snz', r.id, '💤', 'Αργότερα')}${btn('done', r.id, '✓', r.period ? 'Ανανεώθηκε' : 'Έγινε')}</span></div>`).join('')}
+    ${due.map((n) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center" data-nav="#/cars/${esc(n.car)}"><span class="grow">📝 ${esc(n.text)} · ${esc(K.car(n.car).name)}</span>
+      <span class="row" style="gap:4px;flex:none">${btn('nsnz', n.id, '💤', 'Αργότερα')}${btn('ndone', n.id, '✓', 'Έγινε')}</span></div>`).join('')}
     ${stale.filter((x) => !rs.some((r) => r.car === x.c.id && r.kmLeft != null)).map((x) => `<div class="row small" style="margin-top:4px;gap:8px;align-items:center" data-nav="#/cars/${esc(x.c.id)}"><span class="grow">${K.icon(x.c)} Γράψε τα km · ${esc(x.c.name)} — <span class="muted">${x.d ? `τελευταία πριν ${x.days} μέρες` : 'δεν έχεις γράψει ακόμα'}</span></span>
       <span class="row" style="gap:4px;flex:none">${btn('odo', x.c.id, '+ km', 'Νέα km κοντέρ')}</span></div>`).join('')}</div>`;
 }
