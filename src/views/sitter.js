@@ -42,15 +42,18 @@ async function leave(ui, id) {
   const v = S.visits().find((x) => x.id === id); if (!v) return;
   if (v.t2) { if (S.unpaid().some((x) => x.id === id)) paySheet(ui, id); return; }
   if (lost(v)) { visitSheet(ui, v, 'Τι ώρα έφυγε;'); return; }
-  const t2 = S.nowHM(); if (t2 === v.t1) { await store.del(S.SP, id); return; }       // πατήθηκε κατά λάθος: μηδέν λεπτά
-  await store.put(S.SP, id, { t2 }); paySheet(ui, id);
+  if (S.since(v) < S.SHORT) {                                                         // λάθος πάτημα: ούτε ώρες, ούτε έξοδο, ούτε γεγονός
+    const { d, t1, rate, note, ge, au } = v; await store.del(S.SP, id, { quiet: true });
+    ui.toast(`Πολύ μικρή διάρκεια, κάτω από ${S.SHORT} λεπτά. Δεν καταγράφηκε.`, 8000, { label: 'Αναίρεση', fn: () => store.put(S.SP, id, { type: 'sv', d, t1, t2: null, rate, note, ge, au }) }); return;
+  }
+  await store.put(S.SP, id, { t2: S.nowHM() }); paySheet(ui, id);
 }
 let calT = null;
 const toCal = () => { clearTimeout(calT); calT = setTimeout(() => SC.push(), 3000); };      // και ό,τι έκλεισε ο άλλος, μόλις έρθει με τον συγχρονισμό
 toCal();
 // 📅 ο χρόνος από το ημερολόγιο: αφού έρθουν πρώτα οι αλλαγές των άλλων συσκευών, για να μη ξεκινήσει κάτι που ήδη έκλεισε
 setInterval(() => { if (document.visibilityState === 'visible' && store.state.user && !document.querySelector('.sheet-bg') && (syncedThisSession() || window.__ui?.sync().offline)) SC.auto(); }, 5000);
-store.on(() => { native.sitter(); if (SC.todo().length) toCal(); });               // το widget ακολουθεί κάθε αλλαγή, και χωρίς ίντερνετ
+store.on(() => { native.sitter(); if (SC.todo().length || SC.gone().length) toCal(); });               // το widget ακολουθεί κάθε αλλαγή, και χωρίς ίντερνετ
 export function bindHome(root, ui) {
   const on = (sel, fn) => root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('[data-sit-in]', async (b) => {
@@ -82,7 +85,7 @@ function visitSheet(ui, v = null, title = '') {
     let busy = false;
     const save = async (thenPay) => {
       if (busy) return; const x = read();
-      const bad = !x.d || x.d > today() ? 'Διάλεξε μέρα ως σήμερα' : !S.okTime(x.t1) ? 'Λείπει η ώρα που ήρθε' : !(x.rate > 0) ? 'Λείπει η τιμή της ώρας' : !x.t2 && (thenPay || x.d !== today()) ? 'Λείπει η ώρα που έφυγε' : x.t2 && x.t1 === x.t2 ? 'Ήρθε και έφυγε την ίδια ώρα' : '';
+      const bad = !x.d || x.d > today() ? 'Διάλεξε μέρα ως σήμερα' : !S.okTime(x.t1) ? 'Λείπει η ώρα που ήρθε' : !(x.rate > 0) ? 'Λείπει η τιμή της ώρας' : !x.t2 && (thenPay || x.d !== today()) ? 'Λείπει η ώρα που έφυγε' : x.t2 && S.minutes(x) < S.SHORT ? `Πολύ μικρή διάρκεια, κάτω από ${S.SHORT} λεπτά` : '';
       if (bad) { ui.toast(bad); return; }
       busy = true;
       const o = x.t2 && S.overlap({ ...x, id: v?.id });
@@ -119,7 +122,7 @@ function paySheet(ui, left = null) {
     <div class="small muted center">Μπαίνει στα κοινά έξοδα, μισά-μισά</div>
     <button class="btn primary" data-ok>Πληρώθηκε</button></div>
     <div data-cov hidden><div class="note center">Καλύπτεται από όσα έχετε προπληρώσει</div><button class="btn primary" data-cover>Εντάξει, χωρίς νέο έξοδο</button></div>
-    <button class="btn" data-no>${list.length ? 'Θα πληρωθεί αργότερα' : 'Άκυρο'}</button>${just ? '<button class="btn ghost" data-still>↶ Είναι ακόμα εδώ</button>' : ''}`, (el, close) => {
+    <button class="btn" data-no>${list.length ? 'Θα πληρωθεί αργότερα' : 'Άκυρο'}</button>${just ? '<button class="btn ghost" data-still>↶ Είναι ακόμα εδώ</button><button class="btn ghost" style="color:var(--red)" data-wrong>Λάθος πάτημα, να μη γραφτεί</button>' : ''}`, (el, close) => {
     const A = el.querySelector('[name=a]'), amt = () => parseAmount(A.value);
     const diff = () => {
       const a = amt(), d = due(), x = a == null ? 0 : Math.round((a - d) * 100) / 100, box = el.querySelector('[data-diff]');
@@ -142,6 +145,7 @@ function paySheet(ui, left = null) {
     el.querySelectorAll('[data-seg=payer] button').forEach((b) => { b.onclick = () => { payer = b.dataset.val; el.querySelectorAll('[data-seg=payer] button').forEach((x) => x.classList.toggle('on', x === b)); }; });
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-still]')?.addEventListener('click', async () => { close(); await store.put(S.SP, left, { t2: null }); });
+    el.querySelector('[data-wrong]')?.addEventListener('click', async () => { close(); await SC.remove([S.visits().find((v) => v.id === left)]); });
     el.querySelector('[data-cover]').onclick = async () => { if (busy) return; busy = true; const l = chosen(); close(); await S.cover(l); ui.toast('Καλύφθηκε από την προπληρωμή ✓'); };
     el.querySelector('[data-ok]').onclick = async () => {
       if (busy) return; const a = amt(), d = el.querySelector('[name=d]').value, cat = el.querySelector('[name=cat]').value;

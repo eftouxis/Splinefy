@@ -24,6 +24,8 @@ export const value = (v, t2 = v.t2) => round2((minutes(v, t2) * (Number(v.rate) 
 /** πόσα λεπτά είναι εδώ, μετρώντας και τις μέρες (αν ξεχάστηκε ανοιχτή) */
 export const since = (v) => Math.round((Date.parse(`${today()}T00:00Z`) - Date.parse(`${v.d}T00:00Z`)) / 60000) + min(nowHM()) - min(v.t1);
 
+/** κάτω από τόσα λεπτά είναι λάθος πάτημα: δεν γράφεται */
+export const SHORT = 2;
 /** όλες οι φορές, η πιο πρόσφατη πρώτη */
 export const visits = () => store.records('sv', [SP]).slice().sort((a, b) => (a.d + a.t1 < b.d + b.t1 ? 1 : -1));
 export const openVisits = () => visits().filter((v) => !v.t2);

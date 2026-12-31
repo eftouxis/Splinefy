@@ -83,3 +83,27 @@ test('σβήστηκε φορά πάνω σε δικό του γεγονός: ο
   const store = await start('2026-05-20T19:30:00', [ev('x', 'Καλλιόπη', '2026-05-20T19:00', '2026-05-20T21:00')]); await visit(store, 'a', '2026-05-20', '19:10', '19:11'); await C.push(); assert.equal(G.length, 1);
   await C.remove([S.closed()[0]]); goTo('2026-05-20T19:40:00'); await C.auto(); assert.equal(S.openVisits().length, 0); assert.equal(G.length, 1);
 });
+test('σβήστηκε όσο γραφόταν στο ημερολόγιο: το γεγονός δεν μένει, και ο χρόνος δεν ξαναξεκινάει', async () => {
+  const store = await start('2026-05-20T18:20:00'); await visit(store, 'a', '2026-05-20', '18:14', '18:17'); await S.pay({ list: S.unpaid(), a: 0.4, payer: 'x' });
+  const real = globalThis.fetch; let hit = false;
+  globalThis.fetch = async (u, o) => { const r = await real(u, o); if (o?.body && JSON.parse(o.body).op === 'save' && !hit) { hit = true; const v = S.closed()[0]; await C.remove([v], S.ownPay(v)); } return r; };
+  try { await C.push(); } finally { globalThis.fetch = real; }
+  assert.equal(hit, true); assert.equal(S.visits().length, 0); assert.equal(G.length, 0); assert.equal(C.gone().length, 0); await C.auto(); assert.equal(S.openVisits().length, 0);
+});
+test('ό,τι είχε μείνει από παλιά διαγραφή καθαρίζεται μόνο του· χωρίς ίντερνετ ξαναδοκιμάζει', async () => {
+  const store = await start('2026-05-20T18:20:00'); await visit(store, 'a', '2026-05-20', '18:14', '18:17'); await C.push(); assert.equal(G.length, 1);
+  await store.del('shared', 'a'); await X.fetchRange('2026-05-19', '2026-06-10'); assert.equal(C.gone().length, 1); assert.equal(C.plans(0).length, 0); await C.auto(); assert.equal(S.openVisits().length, 0);
+  const real = globalThis.fetch; globalThis.fetch = async () => { throw new TypeError('offline'); };
+  try { await C.push(); await C.push(); } finally { globalThis.fetch = real; }
+  assert.equal(G.length, 1); assert.equal(C.gone().length, 1); await C.push(); assert.equal(G.length, 0); assert.equal(C.gone().length, 0);
+});
+test('δοκιμή πριν από το πραγματικό γεγονός: με τη διαγραφή παίρνει πίσω τις ώρες του, και ο χρόνος ξεκινάει κανονικά', async () => {
+  const store = await start('2026-06-05T15:05:00', [ev('x', 'Καλλιόπη', '2026-06-05T17:00', '2026-06-05T20:00')]); await visit(store, 'a', '2026-06-05', '15:00', '15:04'); await C.push(); assert.equal(G[0].a, ISO('2026-06-05T15:00'));
+  await C.remove([S.closed()[0]]); assert.equal(G.length, 1); assert.equal(G[0].a, ISO('2026-06-05T17:00')); assert.equal(G[0].b, ISO('2026-06-05T20:00'));
+  goTo('2026-06-05T17:03:00'); await C.auto(); assert.equal(S.openVisits()[0]?.t1, '17:00');
+});
+test('τα έξοδα από το ημερολόγιο δεν ρωτούν «ποιος πλήρωσε» για τη φύλαξη', async () => {
+  const store = await start('2026-05-20T21:00:00', [ev('x', 'Καλλιόπη', '2026-05-20T17:00', '2026-05-20T20:00'), ev('y', 'Κούρεμα', '2026-05-20T17:00', '2026-05-20T18:00')]);
+  const E = await import('../src/calexp.js'); await store.put('shared', 'old', { type: 'tx', kind: 'Έξοδο', d: '2026-04-01', a: 20, desc: 'Καλλιόπη', payer: 'x', for: 'Κοινό' }); await E.setCals(['home']);
+  assert.deepEqual(X.inRange('2026-05-20', '2026-05-20', true).filter((e) => E.judge(e)).map((e) => e.s), ['Κούρεμα']);
+});

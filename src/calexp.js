@@ -6,6 +6,7 @@ import * as store from './store.js';
 import * as X from './calendar.js';
 import { memory } from './ledger.js';
 import { isLesson } from './gcal.js';
+import { conf as sitConf, named } from './sitter.js';
 import { norm, addDays, today } from './util.js';
 
 const KW = /(κουρε|κομμωτ|κουρει|barber|γιατρ|παιδιατρ|οδοντ|ορθοδοντ|οφθαλμ|δερματολ|γυναικολ|καρδιολ|ορθοπαιδ|ωρλ|αλλεργιολ|ενδοκριν|μικροβιολ|αιματολ|φυσικοθερ|ψυχολογ|ψυχοθερ|λογοθερ|εργοθερ|διαιτολ|βετεριν|κτηνιατρ|κτεο|service|σερβις|συνεργει|λαστιχ|λαδια|πλυσιμο αυτοκ|μανικιουρ|πεντικιουρ|νυχια|μασαζ|αισθητικ|αποτριχ|φροντιστ|διδακτρ|συνδρομ|ενοικ|νοικι|ασφαλ|τελη κυκλ|εφορια|πληρωμ|πληρωσ|δοση )/;
@@ -19,11 +20,13 @@ export const dayOfE = (e) => X.dayOf(e.a, e.ad);
 const lessonMemo = new Map();
 const lesson = (e) => { const k = `${e.s}|${e.l || ''}`; if (!lessonMemo.has(k)) { let v = false; try { v = isLesson(X.title(e), e.l || ''); } catch (_) { /* */ } lessonMemo.set(k, v); } return lessonMemo.get(k); };
 setInterval(() => lessonMemo.clear(), 60000).unref?.();
+/** 🧸 φύλαξη παιδιού: την πληρωμή τη ρωτάει το «Έφυγε» της εφαρμογής της, όχι και από εδώ */
+const sitter = (e) => !!sitConf() && named(X.title(e));
 // γενέθλια, ακυρωμένα, αργίες, και τα ιδιαίτερα μαθήματα (μαθητής = έσοδο: αυτά τα ρωτάει το «Πλήρωσε;» των Μαθημάτων)
 // μόνο τα ημερολόγια που διάλεξες (π.χ. το κοινό του σπιτιού) — κανένα = ανενεργό
 export const chosen = () => P().cals || [];
 export async function setCals(ids) { await setP({ cals: ids }); lessonMemo.clear(); mm = null; try { await loadHist(true); } catch (_) { /* */ } }
-const skip = (e) => !chosen().includes(e.cal) || e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`) || lesson(e);
+const skip = (e) => !chosen().includes(e.cal) || e.bt || X.isX(e) || /γενεθλ|birthday|contacts|holiday|αργι|εορτ/i.test(`${X.cal(e.cal)?.name || ''} ${e.cal}`) || lesson(e) || sitter(e);
 
 /** από πότε μετράει (ορίζεται μία φορά, την πρώτη φορά που τρέχει) */
 export function since() {
