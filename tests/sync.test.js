@@ -54,3 +54,10 @@ test('σβήστηκε εδώ, άλλαξε αλλού: φαίνεται, και
   await TR.settle(l.find((x) => x.key.endsWith('|a'))); assert.equal(TR.clashes().length, 1); await s.restore(TR.clashes()[0].t);
   assert.equal(TR.clashes().length, 0); assert.equal(get(s, 'b').a, 9); assert.equal(get(s, 'a'), null);
 });
+test('σβησμένη φορά φύλαξης: ο καθαρισμός του ημερολογίου από άλλη συσκευή δεν ρωτάει, αλλαγή ώρας ρωτάει', async () => {
+  const TR = await import('../src/trash.js'); const s = await fresh('2026-05-27T12:00:00');
+  await s.put('shared', 'v', { type: 'sv', d: '2026-05-27', t1: '11:00', t2: '11:03', rate: 8, ge: 'g1', gt: '1|2', gn: 1 }); goTo('2026-05-27T12:01:00'); await s.batch(() => s.del('shared', 'v'));
+  await s.applyRemote('shared', [other(s, 1000, { r: 'v', s: { ge: null, gt: null, gn: null, go: null } })]); assert.equal(TR.clashes().length, 0);
+  assert.match(TR.title(TR.recent()[0]), /27\/0?5\/2026 · 11:00–11:03/);
+  await s.applyRemote('shared', [other(s, 2000, { r: 'v', s: { t2: '12:00' } })]); assert.equal(TR.clashes().length, 1);
+});

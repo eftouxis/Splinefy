@@ -24,6 +24,7 @@ export function describe(r, sp) {
     case 'rec': return join(r.name, r.a != null ? eur(r.a) : '', '↻');
     case 'recx': { const [rid, d] = String(r.id).split('@'); return join(nameOf(sp, rid) || t, dd(d)); }
     case 'lx': return join(`Μάθημα ${nameOf(sp, r.stu)}`.trim(), dd(r.d));
+    case 'sv': return join(t, dd(r.d), r.t1 ? `${r.t1}${r.t2 ? `–${r.t2}` : ''}` : '');
     case 'sched': return `Πρόγραμμα ${nameOf(sp, r.stu)}`.trim();
     case 'lnote': return join(`Σημείωση ${nameOf(sp, r.stu)}`.trim(), r.text);
     default: return join(`${t}`, r.name || r.title || r.desc || r.disease || r.text || '', r.a != null ? eur(r.a) : '', dd(r.d));
@@ -56,13 +57,14 @@ export const present = (t) => (t.items || []).some((i) => { const r = store.anyR
 
 // ---- σβήστηκε σε μία συσκευή ενώ μια άλλη, που δεν το ήξερε ακόμα, το άλλαζε: μένει σβησμένο, αλλά το λέμε ----
 const devOf = (t) => String(t).split('.')[2], QUIET = new Set(['used', 'uses']);      // το άνοιγμα μιας κάρτας δεν είναι αλλαγή
+const AUTO = { sv: new Set(['ge', 'gt', 'gn', 'go']) };                                     // ό,τι γράφει μόνη της η εφαρμογή (σύνδεση με το ημερολόγιο, sitcal.js): δεν το άλλαξε κάποιος
 const okRec = (sp) => store.anyRecord(sp, 'delok');
 /** [{t: η ομάδα διαγραφής, key, by, ed: ποιος το άλλαξε}] όσα δεν έχουν απαντηθεί */
 export function clashes() {
   const out = [];
   for (const t of recent()) for (const i of t.items || []) {
     const r = store.anyRecord(i.sp, i.id); if (!r?._x) continue;
-    if (!Object.entries(r._t).some(([f, w]) => !f.startsWith('*') && !QUIET.has(f) && w > r._x && devOf(w) !== devOf(r._x))) continue;
+    if (!Object.entries(r._t).some(([f, w]) => !f.startsWith('*') && !QUIET.has(f) && !AUTO[r.type]?.has(f) && w > r._x && devOf(w) !== devOf(r._x))) continue;
     const key = `${t.id}|${i.id}`; if ((okRec(t._sp)?.keys || []).includes(key)) continue;
     out.push({ t, key, by: t.by, ed: r._u }); break;                                    // μία φορά ανά διαγραφή
   }
