@@ -137,3 +137,8 @@ test('κοινόχρηστα: μονάδες από τον μετρητή, τε�
   assert.deepEqual(ids(), ['p1', 'p2']);                       // τίποτα δεν δείχνει ποιο είναι της πολυκατοικίας
   await b({ d: '2026-05-04', cred: 'p1', credA: 50 }); assert.deepEqual(ids(), ['p1']); assert.deepEqual(ids(null, 'p2'), ['p1', 'p2']);
 });
+
+test('θέρμανση: μετράει στον μήνα που αφορά, όχι στον μήνα που πληρώθηκε', () => {
+  assert.equal(L.periodMonth('Δεκέμβριος 2025', '2026-03-10'), '2025-12'); assert.equal(L.periodMonth('Ιούλιος + Αύγουστος 2022', '2022-08-31'), '2022-08');
+  assert.equal(L.periodMonth('Μάιος 2026', '2026-07-20'), '2026-05'); assert.equal(L.periodMonth('', '2026-01-05'), '2025-12');
+});

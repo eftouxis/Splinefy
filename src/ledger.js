@@ -1,7 +1,7 @@
 // Ledger logic — same rules as the Excel file (columns M..X).
 import { PA, PB, KID } from './who.js';
 import { records, setting, state, typeVersion } from './store.js';
-import { today, addDays, addMonths, monthKey, monthLabel, norm, dayOf, nth } from './util.js';
+import { today, addDays, addMonths, monthKey, monthLabel, MONTHS, norm, dayOf, nth } from './util.js';
 import { tsOf } from './hlc.js';
 
 export const KINDS = { exp: 'Έξοδο', inc: 'Έσοδο', trf: 'Μεταφορά' };
@@ -180,6 +180,12 @@ export function lastMeter(d = today(), except = null) {
   let b = null;
   for (const r of bldTx(except)) if (r.m1 != null && r.d <= d && (!b || r.d > b.d || (r.d === b.d && r.m1 > b.m1))) b = r;
   return b ? b.m1 : null;
+}
+/** «Δεκέμβριος 2025» → «2025-12» (δύο μήνες μαζί: ο τελευταίος)· χωρίς περίοδο, ο προηγούμενος της πληρωμής */
+export function periodMonth(period, d) {
+  const t = norm(period || ''), y = (t.match(/\d{4}/g) || []).pop(); let i = -1, at = -1;
+  MONTHS.forEach((m, k) => { const p = t.lastIndexOf(norm(m)); if (p > at) { at = p; i = k; } });
+  return y && i >= 0 ? `${y}-${String(i + 1).padStart(2, '0')}` : addMonths(`${d.slice(0, 7)}-01`, -1).slice(0, 7);
 }
 /** ποιον μήνα αφορούν: τον προηγούμενο, ή αυτόν που πληρώνεις αν ο προηγούμενος έχει ήδη περαστεί */
 export function bldPeriod(d = today(), except = null) {
