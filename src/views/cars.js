@@ -49,9 +49,9 @@ function remRow(r, withCar) {
 /** «📝 Για το συνεργείο»: πάνω πάνω στη σελίδα του οχήματος, με ✓ σε κάθε γραμμή */
 function notesHtml(id, sold) {
   const l = K.notes(id), dn = K.notesDone(id), t = today(); if (sold && !l.length && !dn.length) return '';
-  return `<h2>📝 Για το συνεργείο</h2><div class="list" style="margin-bottom:12px">${l.map((n) => `<div class="item" data-note="${esc(n.id)}"><div class="grow"><div class="t">${esc(n.text)}</div>${n.rem ? `<div class="s ${n.rem <= t ? 'neg' : ''}">🔔 ${dFull(n.rem)}</div>` : ''}</div><button class="btn sm ghost" data-ndone="${esc(n.id)}" title="Έγινε" style="width:auto">✓</button></div>`).join('')}
+  return `<h2>📝 Για το συνεργείο</h2><div class="list" style="margin-bottom:12px">${l.map((n) => `<div class="item" data-note="${esc(n.id)}"><div class="grow"><div class="t">${esc(K.noteParts(n).title)}</div>${n.rem ? `<div class="s ${n.rem <= t ? 'neg' : ''}">🔔 ${dFull(n.rem)}</div>` : ''}</div><button class="btn sm ghost" data-ndone="${esc(n.id)}" title="Έγινε" style="width:auto;font-size:22px;padding:2px 8px">☐</button></div>`).join('')}
     <div class="item" data-addnote><div class="dot">+</div><div class="grow t" style="color:var(--teal)">Νέα σημείωση</div></div></div>
-    ${dn.length ? `<details class="more"><summary>Έγιναν (${dn.length}) ▾</summary><div class="list" style="margin-bottom:12px">${dn.map((n) => `<div class="item" data-note="${esc(n.id)}"><div class="dot">✓</div><div class="grow"><div class="t">${esc(n.text)}</div><div class="s">${dFull(n.done)}</div></div></div>`).join('')}</div></details>` : ''}`;
+    ${dn.length ? `<details class="more"><summary>Έγιναν (${dn.length}) ▾</summary><div class="list" style="margin-bottom:12px">${dn.map((n) => `<div class="item" data-note="${esc(n.id)}"><div class="dot">✓</div><div class="grow"><div class="t">${esc(K.noteParts(n).title)}</div><div class="s">${dFull(n.done)}</div></div></div>`).join('')}</div></details>` : ''}`;
 }
 const noteRec = (id) => store.records('cnote', ['shared']).find((x) => x.id === id);
 export async function noteDone(ui, id) {
@@ -60,21 +60,22 @@ export async function noteDone(ui, id) {
   ui.toast('Έγινε ✓', 5000, { label: 'Αναίρεση', fn: () => store.put('shared', id, { done: null }) });
 }
 export function noteSnooze(ui, id) {
-  const n = noteRec(id); if (n) snoozeSheet(ui, n.text, null, (d) => store.put('shared', id, { rem: d }));
+  const n = noteRec(id); if (n) snoozeSheet(ui, K.noteParts(n).title, null, (d) => store.put('shared', id, { rem: d }));
 }
 function noteSheet(ui, carId, n) {
-  const c = K.car(carId);
+  const c = K.car(carId); const p = n ? K.noteParts(n) : { title: '', body: '' };
   sheet(`<div class="mid">📝 Για το συνεργείο · ${esc(c?.name || '')}</div>
-    <label class="f" style="margin-top:10px"><span>Τι να δουν / να κάνουν</span><textarea name="text" rows="3">${esc(n?.text || '')}</textarea></label>
+    <label class="f" style="margin-top:10px"><span>Τίτλος</span><input name="title" value="${esc(p.title)}"></label>
+    <label class="f"><span>Περιγραφή (προαιρετικά)</span><textarea name="text" rows="${p.body.length > 120 ? 9 : 4}">${esc(p.body)}</textarea></label>
     <label class="f"><span>🔔 Υπενθύμιση στις (προαιρετικά)</span><input type="date" name="rem" value="${esc(n?.rem || '')}"></label>
     <button class="btn primary" data-ok>Αποθήκευση</button>${n?.done ? '<button class="btn" data-undone>Δεν έγινε ακόμα</button>' : ''}${n ? '<button class="btn" data-del style="color:var(--red)">Διαγραφή</button>' : ''}<button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-    const tx = el.querySelector('[name=text]'); if (!n) tx.focus();
+    const ti = el.querySelector('[name=title]'), tx = el.querySelector('[name=text]'); if (!n) ti.focus();
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-del]')?.addEventListener('click', async () => { await store.del('shared', n.id); close(); });
     el.querySelector('[data-undone]')?.addEventListener('click', async () => { await store.put('shared', n.id, { done: null }); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
-      const text = tx.value.trim(); if (!text) { ui.toast('Γράψε τη σημείωση'); return; }
-      await store.put('shared', n?.id || null, { type: 'cnote', car: carId, text, rem: el.querySelector('[name=rem]').value || null });
+      const title = ti.value.trim(), text = tx.value.trim(); if (!title && !text) { ui.toast('Γράψε τη σημείωση'); return; }
+      await store.put('shared', n?.id || null, { type: 'cnote', car: carId, title: title || null, text: text || null, rem: el.querySelector('[name=rem]').value || null });
       close(); ui.toast('Αποθηκεύτηκε ✓');
     };
   });
@@ -95,7 +96,7 @@ ${c.vk === 'bike' ? '' : `      <div class="grid3" style="margin-top:10px">
         <div><div class="small muted">Αέριο kg/100</div><b>${n1(s.gas)}</b></div>
         <div><div class="small muted">Καύσιμα €/100km</div><b>${s.eur100 ? n1(s.eur100) + ' €' : '–'}</b></div>
       </div>
-`}${K.notes(c.id).length ? `      <div class="small" style="margin-top:8px">📝 ${K.notes(c.id).map((n) => esc(n.text)).join(' · ')}</div>` : ''}      <div class="small muted" style="margin-top:8px">${c.vk === 'bike' ? `<span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'service', view: 'all' })}>Φέτος: σέρβις & επισκευές <b>${eur0(s.year.service)}</b></span>${s.last ? ` · ${km(s.last)} km` : ''}` : `Φέτος: <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'fuel', view: 'all' })}>καύσιμα ${eur0(s.year.fuel)}</span> · <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'service', view: 'all' })}>συνεργεία κ.λπ. ${eur0(s.year.service)}</span> · <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'all', view: 'all' })}>σύνολο <b>${eur0(s.year.total)}</b></span> · (κατανάλωση, km/μήνα, €/km: τελευταίοι 12 μήνες)`}</div></div>`; }).join('')}
+`}${K.notes(c.id).length ? `      <div class="small" style="margin-top:8px">📝 ${K.notes(c.id).map((n) => esc(K.noteParts(n).title)).join(' · ')}</div>` : ''}      <div class="small muted" style="margin-top:8px">${c.vk === 'bike' ? `<span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'service', view: 'all' })}>Φέτος: σέρβις & επισκευές <b>${eur0(s.year.service)}</b></span>${s.last ? ` · ${km(s.last)} km` : ''}` : `Φέτος: <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'fuel', view: 'all' })}>καύσιμα ${eur0(s.year.fuel)}</span> · <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'service', view: 'all' })}>συνεργεία κ.λπ. ${eur0(s.year.service)}</span> · <span ${lst({ q: '', from: `${today().slice(0, 4)}-01-01`, to: today(), car: c.id, ck: 'all', view: 'all' })}>σύνολο <b>${eur0(s.year.total)}</b></span> · (κατανάλωση, km/μήνα, €/km: τελευταίοι 12 μήνες)`}</div></div>`; }).join('')}
     <h2>Υπενθυμίσεις</h2>
     <div class="list">${rems.map((r) => remRow(r, true)).join('') || '<div class="item muted">Καμία</div>'}<div class="item" data-addrem><div class="dot">+</div><div class="grow t" style="color:var(--teal)">Νέα υπενθύμιση</div></div></div>
     <div class="note small" style="margin-top:12px">Καύσιμα και συνεργεία τα γράφεις στα Έξοδα (Μεταφορικά / Αυτοκίνητο): το αυτοκίνητο διαλέγεται μόνο του από την περιγραφή (π.χ. «CNG» → αυτό με αέριο, «βενζίνη» + όνομα αυτοκινήτου → εκείνο). Αν βάλεις και χιλιόμετρα / λίτρα, βγαίνει η κατανάλωση.</div>`;

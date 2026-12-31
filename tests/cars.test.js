@@ -18,3 +18,10 @@ test('σημειώσεις για το συνεργείο: με μέρα πρώ�
 test('οι σημειώσεις φαίνονται δίπλα σε σέρβις και ΚΤΕΟ, όχι σε ασφάλεια', () => {
   assert.equal(K.isVisit({ what: 'Σέρβις', km: 10000 }), true); assert.equal(K.isVisit({ what: 'ΚΤΕΟ', kind: 'period' }), true); assert.equal(K.isVisit({ what: 'Ασφάλεια', kind: 'period' }), false);
 });
+test('τίτλος σημείωσης: δικός της, αλλιώς βγαίνει από το κείμενο χωρίς να χάνεται τίποτα', () => {
+  assert.deepEqual(K.noteParts({ title: 'Τιμόνι', text: 'βαρύ' }), { title: 'Τιμόνι', body: 'βαρύ' });
+  assert.deepEqual(K.noteParts({ text: 'Έλεγχος τιμονιού (1.000 χλμ.) • Σύμπτωμα: βαρύ • Τεστ: ναι' }), { title: 'Έλεγχος τιμονιού (1.000 χλμ.)', body: '• Σύμπτωμα: βαρύ • Τεστ: ναι' });
+  assert.deepEqual(K.noteParts({ text: 'Φρένα\nπίσω' }), { title: 'Φρένα', body: 'πίσω' });
+  assert.deepEqual(K.noteParts({ text: 'τρίζει' }), { title: 'τρίζει', body: '' });
+  const long = 'λέξη '.repeat(40).trim(); const p = K.noteParts({ text: long }); assert.equal(p.body, long); assert.ok(p.title.length <= 61);
+});

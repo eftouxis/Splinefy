@@ -150,9 +150,16 @@ function coverFromTx(r) {
   }
   return best;
 }
-/** σημειώσεις για το συνεργείο (type cnote: car, text, rem = μέρα υπενθύμισης, done = μέρα που έγινε): οι ανοιχτές, πρώτα όσες έχουν μέρα */
+/** σημειώσεις για το συνεργείο (type cnote: car, title, text = περιγραφή, rem = μέρα υπενθύμισης, done = μέρα που έγινε): οι ανοιχτές, πρώτα όσες έχουν μέρα */
 export const notes = (carId) => records('cnote', SP).filter((n) => !n.done && (!carId || n.car === carId))
-  .sort((a, b) => ((a.rem || '9') < (b.rem || '9') ? -1 : (a.rem || '9') > (b.rem || '9') ? 1 : String(a.text).localeCompare(String(b.text), 'el')));
+  .sort((a, b) => ((a.rem || '9') < (b.rem || '9') ? -1 : (a.rem || '9') > (b.rem || '9') ? 1 : noteParts(a).title.localeCompare(noteParts(b).title, 'el')));
+/** τίτλος και περιγραφή. Χωρίς τίτλο (όλα σε ένα κείμενο): ό,τι είναι πριν από την πρώτη αλλαγή γραμμής ή κουκκίδα, αλλιώς οι πρώτες λέξεις και μέσα όλο το κείμενο */
+export function noteParts(n) {
+  const text = String(n.text || '').trim(); if (n.title) return { title: n.title, body: text };
+  const m = /\s*\n|\s+[•·]\s/.exec(text); const cut = m ? m.index : text.length;
+  if (cut <= 80) return { title: text.slice(0, cut), body: text.slice(cut).trim() };
+  return { title: `${text.slice(0, 60).replace(/\s+\S*$/, '')}…`, body: text };
+}
 export const notesDone = (carId) => records('cnote', SP).filter((n) => n.done && n.car === carId).sort((a, b) => (a.done < b.done ? 1 : -1));
 /** όσες ήρθε η μέρα τους, για την αρχική */
 export const notesDue = () => { const t = today(); return notes().filter((n) => n.rem && n.rem <= t && car(n.car) && !car(n.car).sold); };

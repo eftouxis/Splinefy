@@ -117,7 +117,7 @@ export async function updateNow() {
     }
     // 📝 σημείωση για το συνεργείο με μέρα υπενθύμισης: στις 9:00 εκείνη τη μέρα
     if (P.appCars !== false) for (const n of K.notes()) { const c = K.car(n.car);
-      if (n.rem && n.rem >= t && c && !c.sold) ns.push({ id: `cn:${n.id}|${n.rem}`, at: at9(n.rem), title: `📝 Συνεργείο · ${c.name}`, text: n.text, hash: `#/cars/${n.car}` }); }
+      if (n.rem && n.rem >= t && c && !c.sold) ns.push({ id: `cn:${n.id}|${n.rem}`, at: at9(n.rem), title: `📝 Συνεργείο · ${c.name}`, text: K.noteParts(n).title, hash: `#/cars/${n.car}` }); }
     // «Γράψε τα km» (two-wheelers with a km reminder): 19:00 when it is 2 weeks without km, then weekly — tap → the km sheet
     if (P.appKm !== false) for (const x of K.kmStale(14)) {
       const due = x.d ? dayAfter(x.d, 14) : t; let first = due > t ? due : t;
@@ -150,7 +150,7 @@ export async function updateNow() {
     for (const m of M.active()) for (const d of M.status(m).ds) if (d.given == null && !d.missed && d.at >= now - H && d.at < now + 48 * H) items.push({ d: M.local(d.at).slice(0, 10), at: d.at, h: '#/meds', t: `💊 ${M.hm(d.at)} ${m.name}${m.who ? ' · ' + m.who : ''}` });
     for (const c of C.all()) if (c.due && c.due <= dayAfter(t, 14) && (!c.who || c.who === store.state.user || c._sp === 'shared')) items.push({ d: c.due, keep: 1, h: '#/chores', t: `✅ ${c.name}` });
     for (const r of K.reminders()) if ((r.status === 'late' || r.status === 'soon') && !r.snoozed && !K.car(r.car)?.sold) items.push({ d: r.next || t, keep: 1, h: `#/cars/${r.car}`, t: `🔧 ${r.what} · ${K.car(r.car)?.name || ''}` });
-    for (const n of K.notesDue()) items.push({ d: n.rem, keep: 1, h: `#/cars/${n.car}`, t: `📝 ${n.text} · ${K.car(n.car).name}` });
+    for (const n of K.notesDue()) items.push({ d: n.rem, keep: 1, h: `#/cars/${n.car}`, t: `📝 ${K.noteParts(n).title} · ${K.car(n.car).name}` });
     for (const x of K.kmStale(14)) items.push({ d: t, keep: 1, h: `#/cars/${x.c.id}/km`, t: `${K.icon(x.c)} Γράψε τα km · ${x.c.name}` });
     items.sort((a, b) => (a.d === b.d ? (a.at || 0) - (b.at || 0) : a.d < b.d ? -1 : 1));
     // 📌 1–3 cards (QR) for apk ≤ 18 · «wc» = the cards picked in Κάρτες → 📲 Widget (apk 19+, up to 15)
