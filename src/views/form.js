@@ -317,8 +317,7 @@ export default {
       ${lesPay && f.stu ? '' : `<label class="f"><span>Περιγραφή</span><span class="ac"><input name="desc" value="${esc(f.desc)}" autocomplete="off"><span class="ac-list" data-ac hidden></span></span></label>`}
       ${k === 'Μεταφορά' ? `
         <label class="f"><span>Έδωσε</span>${seg('payer', [...people, KID].map((p) => [p, p]), f.payer)}</label>
-        <label class="f"><span>Πήρε</span>${seg('for', [...people, KID].map((p) => [p, p]), f.for)}</label>
-        <div class="note small">${KID} = ο λογαριασμός του (κατάθεση ή ανάληψη). Ό,τι παίρνει ${oN(PB)} από εκεί, το χρωστάει ${ston(PA)}, που κρατάει τον κουμπαρά.<br>Με άλλους (μαμά, αδερφή, φίλοι): <a href="#/debts">Οφειλές</a> → το άτομο → «Μου έδωσε» / «Της έδωσα».</div>`
+        <label class="f"><span>Πήρε</span>${seg('for', [...people, KID].map((p) => [p, p]), f.for)}</label>`
       : lesPay ? (f.stu ? `<label class="f"><span>📌 Για την επόμενη φορά</span><input name="nimp" value="${esc(f.nimp || '')}"></label>
         <label class="f"><span>📝 Σημείωση</span><input name="nnote" value="${esc(f.nnote || '')}"></label>` : '')
       : `${k === 'Έσοδο' && (!f.id || f.payer === me) ? '' : `<label class="f"><span>${k === 'Έσοδο' ? 'Πήρε' : 'Πλήρωσε'}</span>${seg('payer', (k === 'Έξοδο' ? [...people, 'Και οι 2'] : people).map((p) => [p, p]), f.payer)}</label>`}
@@ -430,7 +429,11 @@ export default {
       else if (name === 'forx') {
         forPick(f, v, store.state.user);
         f.touched.for = 1;
-      } else { f[name] = v; f.touched[name] = 1; }
+      } else {
+        // Μεταφορά: αλλάζει το «Έδωσε» → αλλάζει μαζί και το «Πήρε» (Α ↔ Β· από το παιδί: μένει όποιος έπαιρνε, αλλιώς εγώ)
+        if (name === 'payer' && f.kind === 'Μεταφορά' && v !== f.payer) { f.for = v === PA ? PB : v === PB ? PA : f.for === KID ? store.state.user : f.for; f.touched.for = 1; }
+        f[name] = v; f.touched[name] = 1;
+      }
       ui.render();
     }));
     root.querySelector('[data-hvon]')?.addEventListener('click', () => { read(); f.hvOn = 1; ui.render(); setTimeout(() => root.querySelector('[name=hvT]')?.focus(), 30); });
