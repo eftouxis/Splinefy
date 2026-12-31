@@ -432,6 +432,8 @@ export default {
       } else {
         // Μεταφορά: αλλάζει το «Έδωσε» → αλλάζει μαζί και το «Πήρε» (Α ↔ Β· από το παιδί: μένει όποιος έπαιρνε, αλλιώς εγώ)
         if (name === 'payer' && f.kind === 'Μεταφορά' && v !== f.payer) { f.for = v === PA ? PB : v === PB ? PA : f.for === KID ? store.state.user : f.for; f.touched.for = 1; }
+        // … και αντίστροφα από το «Πήρε». Το παιδί στο «Έδωσε» μένει (ανάληψη: πρώτα από πού, μετά ποιος)
+        if (name === 'for' && f.kind === 'Μεταφορά' && v !== f.for && (f.payer !== KID || v === KID)) { f.payer = v === PA ? PB : v === PB ? PA : f.payer === KID ? store.state.user : f.payer; f.touched.payer = 1; }
         f[name] = v; f.touched[name] = 1;
       }
       ui.render();
