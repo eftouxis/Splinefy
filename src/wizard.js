@@ -20,6 +20,11 @@ export const winners = (g) => { const t = totals(g), m = Math.max(...t); return 
 export const dealer = (g, r) => (g.dealer + r) % g.names.length;
 /** ποιος μοιράζει στον 1ο γύρο, ώστε στον γύρο r να μοιράζει ο i: από εκεί και πέρα συνεχίζει κανονικά με τη σειρά */
 export const dealFrom = (g, r, i) => { const n = g.names.length; return (((i - r) % n) + n) % n; };
+/** ο παίκτης της θέσης a πάει στη θέση b, οι ενδιάμεσοι κάνουν χώρο */
+export const shift = (l, a, b) => { const o = [...l]; o.splice(b, 0, ...o.splice(a, 1)); return o; };
+/** νέα σειρά στο τραπέζι, p[νέα θέση] = παλιά: μαζί με το όνομα πάνε προβλέψεις, μπάζες και όποιος μοιράζει τώρα */
+export const reorder = (g, p) => { const at = (l) => p.map((i) => l[i]), r = g.done.length;
+  return { names: at(g.names), done: g.done.map((d) => ({ ...d, b: at(d.b), w: at(d.w) })), dealer: dealFrom(g, r, p.indexOf(dealer(g, r))) }; };
 /** σειρά που λένε την πρόβλεψη: ξεκινά ο επόμενος από αυτόν που μοιράζει */
 export const order = (g, r) => g.names.map((_, k) => (dealer(g, r) + 1 + k) % g.names.length);
 /** κανόνας ±1: το σύνολο των προβλέψεων δεν γίνεται ίσο με τις μπάζες του γύρου */
@@ -34,5 +39,10 @@ const KEY = 'wizDraft', zeros = (g) => g.names.map(() => 0);
 export function draft(g) {
   let x = null; try { x = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* */ }
   return x && x.id === g.id && x.r === g.done.length && x.b?.length === g.names.length ? x : { id: g.id, r: g.done.length, ph: 'b', b: zeros(g), w: zeros(g), wt: false };
+}
+/** νέα σειρά σε παρτίδα που παίζεται, μαζί με τον γύρο που γράφεται τώρα · v: άλλα πεδία που αλλάζουν μαζί */
+export function reseat(g, p, v = {}) {
+  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]) });
+  return store.put(SP, g.id, { ...reorder(g, p), ...v });
 }
 export function setDraft(x) { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch (_) { /* */ } }

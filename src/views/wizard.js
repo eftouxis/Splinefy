@@ -37,6 +37,30 @@ const step = (k, i, v, lo, hi, name) => `<div class="row" role="group" aria-labe
 const tricks = (w, n) => { const s = W.sum(w), d = n - s;
   return `<div class="center ${d ? 'neg' : 'pos'}" style="font-weight:700;margin:12px 0">Μπάζες: ${s} από ${n}${d > 0 ? (d === 1 ? '. Λείπει 1' : `. Λείπουν ${d}`) : d < 0 ? (d === -1 ? '. Περισσεύει 1' : `. Περισσεύουν ${-d}`) : ''}</div>`; };
 
+// σύρσιμο παικτών: [data-mvs] γύρω γύρω, [data-mv=θέση] ο καθένας, [data-grip] από πού πιάνεται
+let dragging = false;
+const grip = '<span data-grip data-sw aria-hidden="true" style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;color:var(--muted);font-size:20px;line-height:1;padding:12px 8px;margin:-12px 0 -12px -8px;flex:none">⠿</span>';
+function movable(box, done) {
+  const it = [...box.querySelectorAll('[data-mv]')];
+  it.forEach((e, a) => (e.matches('[data-grip]') ? e : e.querySelector('[data-grip]')).addEventListener('pointerdown', (ev) => {
+    if (dragging || !ev.isPrimary || ev.button) return;
+    const h = ev.currentTarget, x0 = ev.clientX, y0 = ev.clientY, c = it.map((q) => { const r = q.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    let b = a, go = false; dragging = true; try { h.setPointerCapture(ev.pointerId); } catch (_) { /* */ }
+    const move = (m) => {
+      if (m.pointerId !== ev.pointerId) return; const dx = m.clientX - x0, dy = m.clientY - y0;
+      if (!go) { if (Math.hypot(dx, dy) < 8) return; go = true; it.forEach((q) => { q.style.transition = q === e ? 'none' : 'transform .15s'; }); e.style.position = 'relative'; e.style.zIndex = 5; e.style.opacity = '.85'; }
+      const far = c.map(([x, y]) => Math.hypot(c[a][0] + dx - x, c[a][1] + dy - y)); b = far.indexOf(Math.min(...far));
+      W.shift([...c.keys()], a, b).forEach((i, k) => { it[i].style.transform = i === a ? `translate(${dx}px,${dy}px)` : `translate(${c[k][0] - c[i][0]}px,${c[k][1] - c[i][1]}px)`; });
+    };
+    const end = (m) => {
+      if (m.pointerId !== ev.pointerId) return;
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', end); h.removeEventListener('pointercancel', end); dragging = false;
+      if (go && b !== a && m.type === 'pointerup') done(W.shift([...c.keys()], a, b)); else it.forEach((q) => { q.style.transform = q.style.opacity = q.style.zIndex = ''; });
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  }));
+}
+
 // ---- νέα παρτίδα / ρυθμίσεις ----
 const auto = /^Παίκτης \d$/;
 function blank() {
@@ -49,8 +73,8 @@ function formHtml() {
   return `<div class="card">
     ${F.id ? '' : `<label class="f"><span>Πόσοι παίζουν</span></label><div class="seg" style="margin:-8px 0 12px">${W.NUM.map((n) => `<button data-n="${n}" class="${F.n === n ? 'on' : ''}">${n}</button>`).join('')}</div>`}
     <div class="small muted" style="margin:0 0 8px 2px">Παίκτες με τη σειρά που κάθεστε, δεξιόστροφα</div>
-    <div class="grid2">${ix.map((i) => `<label class="f"><span>${dot(i)} Παίκτης ${i + 1}</span><input name="wn${i}" data-nm="${i}" maxlength="16" autocomplete="off" value="${esc(F.names[i])}"></label>`).join('')}</div>
-    <label class="f"><span>Ποιος μοιράζει στον 1ο γύρο</span></label><div class="chips" style="margin:-6px 0 12px">${ix.map((i) => `<button class="chip ${F.dealer === i ? 'on' : ''}" data-dl="${i}">${esc(nm(i))}</button>`).join('')}</div>
+    <div class="grid2" data-mvs>${ix.map((i) => `<label class="f" data-mv="${i}"><span style="display:flex;align-items:center;gap:6px">${grip}${dot(i)} Παίκτης ${i + 1}</span><input name="wn${i}" data-nm="${i}" maxlength="16" autocomplete="off" value="${esc(F.names[i])}"></label>`).join('')}</div>
+    ${F.min ? '' : `<label class="f"><span>Ποιος μοιράζει στον 1ο γύρο</span></label><div class="chips" style="margin:-6px 0 12px">${ix.map((i) => `<button class="chip ${F.dealer === i ? 'on' : ''}" data-dl="${i}">${esc(nm(i))}</button>`).join('')}</div>`}
     ${pl.length ? `<div class="row"><span class="small muted grow" style="font-weight:600">Αποθηκευμένοι παίκτες</span><button class="btn sm ghost" data-tidy>${F.tidy ? 'Τέλος' : 'Αφαίρεση'}</button></div>
     <div class="chips" style="margin-bottom:8px">${pl.map((x, i) => (F.tidy ? `<button class="chip" data-forget="${i}">${esc(x)} ✕</button>` : `<button class="chip ${used.includes(x) ? 'on' : ''}" data-pick="${i}" ${!used.includes(x) && full ? 'disabled style="opacity:.45"' : ''}>${esc(x)}</button>`)).join('')}</div>` : ''}
     <div class="row" style="margin-bottom:10px"><div class="grow"><b>Γύροι</b><div class="small muted">Μέχρι ${W.maxRounds(F.n)} για ${F.n} παίκτες</div></div>${step('r', 0, F.rounds, Math.max(1, F.min || 0), W.maxRounds(F.n), 'Γύροι')}</div>
@@ -64,14 +88,14 @@ function roundHtml(g) {
   const x = W.draft(g), r = g.done.length, n = r + 1, bid = x.ph === 'b', bad = W.clash(g, x.b, n), s = W.sum(x.b);
   return `<div class="card" data-sw><div class="row"><div class="mid grow">Γύρος ${n} από ${g.rounds}</div><span class="muted">${n === 1 ? '1 φύλλο' : `${n} φύλλα`}</span></div>
     <div style="font-weight:600;margin:8px 0 2px">${bid ? 'Προβλέψεις' : 'Μπάζες που πήραν'}</div>${bid ? '' : '<div class="small muted">Ξεκινούν από την πρόβλεψη. Άλλαξε όσες δεν βγήκαν.</div>'}
-    ${bid ? `<div class="small muted" style="margin:8px 0 6px">Ποιος μοιράζει</div><div class="chips" style="margin-bottom:6px">${g.names.map((x, i) => `<button class="chip ${W.dealer(g, r) === i ? 'on' : ''}" data-deal="${i}">${esc(x)}</button>`).join('')}</div>` : ''}
-    ${g.names.map((_, i) => `<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)">${dot(i)}<div class="grow"><b style="overflow-wrap:anywhere">${esc(g.names[i])}</b><div class="small muted">${bid ? (i === W.order(g, r)[0] ? 'λέει πρώτος στη σειρά' : i === W.dealer(g, r) ? 'μοιράζει' : '') : `είπε ${x.b[i]}: ${sp(W.pts(x.b[i], x.w[i]))} πόντοι`}</div></div>${step(bid ? 'b' : 'w', i, (bid ? x.b : x.w)[i], 0, n, g.names[i])}</div>`).join('')}
+    ${bid && !r ? `<div class="small muted" style="margin:8px 0 6px">Ποιος μοιράζει πρώτος</div><div class="chips" style="margin-bottom:6px">${g.names.map((x, i) => `<button class="chip ${W.dealer(g, r) === i ? 'on' : ''}" data-deal="${i}">${esc(x)}</button>`).join('')}</div>` : ''}
+    <div data-mvs>${g.names.map((_, i) => `<div class="row" data-mv="${i}" style="padding:7px 0;border-bottom:1px solid var(--line)">${grip}${dot(i)}<div class="grow"><b style="overflow-wrap:anywhere">${esc(g.names[i])}</b><div class="small muted">${bid ? (i === W.order(g, r)[0] ? 'λέει πρώτος στη σειρά' : i === W.dealer(g, r) ? 'μοιράζει' : '') : `είπε ${x.b[i]}: ${sp(W.pts(x.b[i], x.w[i]))} πόντοι`}</div></div>${step(bid ? 'b' : 'w', i, (bid ? x.b : x.w)[i], 0, n, g.names[i])}</div>`).join('')}</div>
     ${bid ? `<div class="center ${bad ? 'neg' : 'muted'}" style="font-weight:600;margin:12px 0">Σύνολο ${s} για ${n === 1 ? '1 μπάζα' : `${n} μπάζες`}${bad ? '. Με τον κανόνα ±1 δεν επιτρέπεται' : ''}</div><button class="btn primary" style="width:100%" data-next ${bad ? 'disabled' : ''}>Συνέχεια στις μπάζες</button>`
     : `${tricks(x.w, n)}<div class="row"><button class="btn" data-prev>‹ Προβλέψεις</button><button class="btn primary grow" data-save ${W.sum(x.w) !== n ? 'disabled' : ''}>Γράψε τον γύρο</button></div>`}</div>`;
 }
 function gameHtml(g) {
   const t = W.totals(g), m = Math.max(...t), run = g.names.map(() => 0), end = W.over(g), w = W.winners(g);
-  return `<div style="display:grid;grid-template-columns:repeat(${g.names.length},minmax(0,1fr));gap:8px;margin-bottom:12px">${g.names.map((x, i) => `<div class="card center" style="margin:0;padding:6px 4px 12px;border-top:5px solid ${COL[i]}"><div style="height:32px;font-size:24px;line-height:32px" data-crown="${i}">${g.done.length && t[i] === m ? '👑' : ''}</div><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x)}</div><div class="big" data-tot="${i}">${sg(t[i])}</div></div>`).join('')}</div>
+  return `<div data-mvs style="display:grid;grid-template-columns:repeat(${g.names.length},minmax(0,1fr));gap:8px;margin-bottom:12px">${g.names.map((x, i) => `<div class="card center" data-mv="${i}" data-grip data-sw style="touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;margin:0;padding:6px 4px 12px;border-top:5px solid ${COL[i]}"><div style="height:32px;font-size:24px;line-height:32px" data-crown="${i}">${g.done.length && t[i] === m ? '👑' : ''}</div><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x)}</div><div class="big" data-tot="${i}">${sg(t[i])}</div></div>`).join('')}</div>
     ${end ? `<div class="card center"><div style="font-size:44px;line-height:1.2">🧙</div><div class="mid" data-win>${w.length > 1 ? 'Ισοπαλία: ' : 'Νίκη για: '}${esc(and(w))}</div><div class="muted" style="margin-bottom:12px">${sg(m)} πόντοι, ${g.done.length === 1 ? '1 γύρος' : `${g.done.length} γύροι`}</div><button class="btn primary" style="width:100%" data-again>Νέα παρτίδα, ίδιοι παίκτες</button></div>` : roundHtml(g)}
     ${g.done.length ? `<div class="card"><div class="mid">Πίνακας</div><div class="small muted" style="margin-bottom:6px">Πάτα έναν γύρο για διόρθωση. Κάτω από το σύνολο: πρόβλεψη/μπάζες και πόντοι του γύρου.</div>
     <table class="t" style="table-layout:fixed"><tr><th style="width:52px">Γύρος</th>${g.names.map((x, i) => `<th class="center" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:inset 0 -3px ${COL[i]}">${esc(x)}</th>`).join('')}</tr>
@@ -123,7 +147,7 @@ const RULES = [
 const rulesHtml = () => RULES.map(([t, h]) => `<div class="card" style="line-height:1.5"><div class="mid">${t}</div>${h}</div>`).join('');
 
 export default {
-  get live() { return tab !== 'game' || (!F && !!G()); },        // όχι ξανασχεδίαση πάνω σε μισή φόρμα
+  get live() { return !dragging && (tab !== 'game' || (!F && !!G())); },        // όχι ξανασχεδίαση πάνω σε μισή φόρμα
   keepScroll: true,
   html() {
     const g = G(); if (!F && !g && tab === 'game') F = blank();
@@ -140,6 +164,10 @@ export default {
     on('[data-tab]', (b) => { tab = b.dataset.tab; top(); });
     // φόρμα
     el.querySelectorAll('[data-nm]').forEach((i) => { i.oninput = () => { F.names[i.dataset.nm] = i.value; const c = el.querySelector(`[data-dl="${i.dataset.nm}"]`); if (c) c.textContent = nm(Number(i.dataset.nm)); }; });
+    el.querySelectorAll('label [data-grip]').forEach((h) => { h.onclick = (e) => e.preventDefault(); });
+    el.querySelectorAll('[data-mvs]').forEach((box) => movable(box, (p) => { hush();
+      if (!F) { const now = G(); if (now) W.reseat(now, p).then(() => ui.render()); return; }
+      const at = (l) => l.map((_, k) => l[p[k] ?? k]); F.names = at(F.names); F.ix = at(F.ix || [0, 1, 2, 3]); F.dealer = p.indexOf(F.dealer); ui.render(); }));
     const rule = el.querySelector('[name=wrule]'); if (rule) rule.onchange = () => { F.rule = rule.checked; };
     on('[data-n]', (b) => { F.n = Number(b.dataset.n); F.rounds = W.maxRounds(F.n); if (F.dealer >= F.n) F.dealer = 0; ui.render(); });
     on('[data-dl]', (b) => { F.dealer = Number(b.dataset.dl); ui.render(); });
@@ -148,9 +176,9 @@ export default {
     on('[data-forget]', async (b) => { await W.setPlayers(W.players().filter((_, i) => i !== Number(b.dataset.forget))); ui.render(); });
     on('[data-cancel]', () => { F = null; top(); });
     on('[data-start]', async () => {
-      const f = F, typed = f.names.slice(0, f.n).map((x) => x.trim()), v = { names: typed.map((x, i) => x || `Παίκτης ${i + 1}`), rounds: f.rounds, dealer: f.dealer, rule: f.rule };
+      const f = F, typed = f.names.slice(0, f.n).map((x) => x.trim()), v = { names: typed.map((x, i) => x || `Παίκτης ${i + 1}`), rounds: f.rounds, dealer: f.dealer, rule: f.rule }; if (f.min) delete v.dealer;      // έχει αρχίσει: η σειρά στο μοίρασμα συνεχίζει μόνη της
       F = null; await W.setPlayers([...new Set([...typed.filter((x) => x && !auto.test(x)), ...W.players()])]);
-      if (f.id) await store.put(W.SP, f.id, v); else open(await W.create(v));
+      if (f.id) await (f.ix ? W.reseat(W.game(f.id), f.ix.slice(0, f.n), v) : store.put(W.SP, f.id, v)); else open(await W.create(v));
       top();
     });
     // παρτίδα
