@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+// The helper: reads the payments of Google Wallet and hands them to Splinefy. Apart from it because Play Protect blocks every apk from outside
+// the Play Store that can read notifications, so it must change as rarely as possible. Same key as the main app: that is how Splinefy trusts it.
+android {
+    namespace 'io.github.eftouxis.splinefy.pay'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.eftouxis.splinefy.pay'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1'
+    }
+    signingConfigs {
+        release {
+            // The key is in the repo only encrypted (splinefy.jks.enc); CI decrypts it with the secret APK_KEY_PASS,
+            // which is also the keystore password. Never replace the key: the phone accepts updates only with the same one.
+            storeFile file(System.getenv('APK_KEYSTORE') ?: '../app/splinefy.jks')
+            storePassword System.getenv('APK_KEY_PASS') ?: ''
+            keyAlias 'splinefy'
+            keyPassword System.getenv('APK_KEY_PASS') ?: ''
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

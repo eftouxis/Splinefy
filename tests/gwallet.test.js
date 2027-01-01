@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fresh, goTo, tx, A, B } from './setup.js';
 import * as G from '../src/gwallet.js';
 
-/** το κινητό: η λίστα των πληρωμών και οι ειδοποιήσεις, όπως στο PayListener.java */
+/** το κινητό: η λίστα των πληρωμών και οι ειδοποιήσεις, όπως στο Pays.java */
 const phone = () => { const p = { l: [], notes: [], conf: null, pay: (id, shop, c, at, cur = '€') => p.l.push({ id, shop, c, at: new Date(at).getTime(), cur }) };
   window.SplinefyApp = { pays: () => JSON.stringify(p.l.filter((x) => !x.x)), payMark: (id, d) => { const x = p.l.find((y) => y.id === id); if (x) x.x = d ? 1 : undefined; }, payNote: (s) => p.notes.push(JSON.parse(s)), payConf: (s) => { p.conf = JSON.parse(s); } }; return p; };
 const start = async () => { localStorage.removeItem('splinefy.gwnoted'); const s = await fresh('2026-05-20T12:00:00'); await s.put('shared', 'settings', { type: 'settings', cats: [{ name: 'Έτοιμο φαγητό', kind: 'Έξοδο' }, { name: 'Ρούχα', kind: 'Έξοδο' }] }); return [s, phone()]; };

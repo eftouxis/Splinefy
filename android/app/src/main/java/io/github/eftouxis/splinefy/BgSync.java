@@ -21,7 +21,7 @@ import android.webkit.WebViewClient;
  *  widgets (src/bg.js) and says done(). It is a page and not Java code because the sign-in to OneDrive belongs to the page: Microsoft lets it
  *  last 24 hours and renews it only by a visit to its own page, with the cookies that this WebView shares with the app. */
 public class BgSync extends JobService {
-    private static final int JOB = 7;
+    private static final int JOB = 7, NOW = 8;
     private static final long EVERY = 3600_000L, LIMIT = 3 * 60_000L;
 
     private static final int NIGHT = 21, MORNING = 9;       // from 21:00 to 09:00 nothing runs; the first one in the morning brings what came meanwhile
@@ -41,10 +41,23 @@ public class BgSync extends JobService {
         } catch (Exception ignored) { }
     }
 
+    /** once, right away and at any hour: a payment has to go in (Pays) */
+    static void now(Context c) {
+        try {
+            JobInfo.Builder b = new JobInfo.Builder(NOW, new ComponentName(c, BgSync.class));
+            if (android.os.Build.VERSION.SDK_INT >= 31) b.setExpedited(true); else b.setOverrideDeadline(0);
+            c.getSystemService(JobScheduler.class).schedule(b.build());
+        } catch (Exception ignored) { }                     // it goes in the next time the app opens or syncs
+    }
+
     @Override public boolean onStartJob(JobParameters p) {
         if (MainActivity.front) return false;               // the app is open: it syncs by itself
+        if (web != null) {                                  // one page at a time: the payment waits for the hourly one to finish
+            if (p.getJobId() == NOW) { new Handler(Looper.getMainLooper()).postDelayed(() -> jobFinished(p, true), 500); return true; }
+            return false;
+        }
         int h = java.time.LocalTime.now().getHour();
-        if (h >= NIGHT || h < MORNING) return false;
+        if (p.getJobId() != NOW && (h >= NIGHT || h < MORNING)) return false;
         try {
             job = p;
             web = new WebView(getApplicationContext());
@@ -70,7 +83,10 @@ public class BgSync extends JobService {
     }
 
     /** Android wants it to stop (e.g. the internet was lost): what was not finished is done in the next one */
-    @Override public boolean onStopJob(JobParameters p) { close(); return false; }
+    @Override public boolean onStopJob(JobParameters p) {
+        if (job != null && job.getJobId() == p.getJobId()) close();
+        return p.getJobId() == NOW;
+    }
 
     private void finish() {
         JobParameters p = job;
@@ -93,6 +109,10 @@ public class BgSync extends JobService {
         @JavascriptInterface public void widget(String json) { TodayWidget.save(getApplicationContext(), json); }
         @JavascriptInterface public void fever(String json) { FeverWidget.save(getApplicationContext(), json); }
         @JavascriptInterface public void sitter(String json) { SitterWidget.save(getApplicationContext(), json); }
+        @JavascriptInterface public void payConf(String json) { Pays.conf(getApplicationContext(), json); }
+        @JavascriptInterface public String pays() { return Pays.waiting(getApplicationContext()); }
+        @JavascriptInterface public void payMark(String id, boolean done) { Pays.mark(getApplicationContext(), id, done); }
+        @JavascriptInterface public void payNote(String json) { Pays.note(getApplicationContext(), json); }
         @JavascriptInterface public void done() { main.post(BgSync.this::finish); }
     }
 }

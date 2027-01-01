@@ -12,6 +12,9 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
+    <permission android:name="io.github.eftouxis.splinefy.PAY" android:protectionLevel="signature" />
+    <queries><package android:name="io.github.eftouxis.splinefy.pay" /></queries>
+
     <application
         android:label="Splinefy"
         android:icon="@mipmap/ic_launcher"
@@ -64,6 +67,8 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_all" />
         </receiver>
         <service android:name=".BgSync" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- 💳 payments from the helper android/pay; only an app signed with our key can send here -->
+        <receiver android:name=".Pays" android:exported="true" android:permission="io.github.eftouxis.splinefy.PAY" />
         <service android:name=".CalWidgetService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
         <activity android:name=".OpenActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" />

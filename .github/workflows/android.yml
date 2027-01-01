@@ -50,3 +50,12 @@ jobs:
           else
             gh release create "apk-v$V" Splinefy.apk --title "Splinefy για Android (έκδοση $V)" --notes "Εγκατάσταση: άνοιξε το Splinefy.apk από το κινητό. Οι αλλαγές της εφαρμογής έρχονται μόνες τους· νέο apk μόνο για αλλαγές στις ειδοποιήσεις / στο widget." --latest
           fi
+      # the helper (android/pay) has its own releases «pay-vN», never «latest»: the app looks at «latest» for its own updates
+      - name: Publish helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'versionCode\s+\K\d+' android/pay/build.gradle)
+          cp android/pay/build/outputs/apk/release/pay-release.apk Splinefy-Pliromes.apk
+          if gh release view "pay-v$V" >/dev/null 2>&1; then echo "pay-v$V υπάρχει ήδη, δεν το αλλάζω"
+          else gh release create "pay-v$V" Splinefy-Pliromes.apk --title "Splinefy Πληρωμές (έκδοση $V)" --notes "Βοηθητική εφαρμογή: διαβάζει μόνο τις πληρωμές του Πορτοφολιού Google και τις δίνει στο Splinefy. Δεν έχει πρόσβαση στο ίντερνετ. Χρειάζεται Splinefy 33 ή νεότερο." --latest=false; fi

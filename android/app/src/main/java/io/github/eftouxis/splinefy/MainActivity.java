@@ -34,6 +34,14 @@ public class MainActivity extends Activity {
     WebView web;
     /** the app is on the screen now (BgSync has nothing to do then) */
     static volatile boolean front;
+    private static java.lang.ref.WeakReference<MainActivity> shown = new java.lang.ref.WeakReference<>(null);
+    /** a payment came (Pays): if the app is on the screen, its page takes it now. false = it is not */
+    static boolean pays() {
+        MainActivity m = shown.get();
+        if (!front || m == null) return false;
+        m.runOnUiThread(() -> m.web.evaluateJavascript("window.__pays&&window.__pays()", null));
+        return true;
+    }
     /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
     volatile String pendingHash;
     private ValueCallback<Uri[]> fileCb;
@@ -381,7 +389,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        front = true;
+        front = true; shown = new java.lang.ref.WeakReference<>(this);
         web.onResume();
     }
 

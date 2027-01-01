@@ -30,6 +30,16 @@ public class Bridge {
     /** 🧸 widget «Ήρθε / Έφυγε»: {name, in, out, hin | open: {at (ms), from, hout}} */
     @JavascriptInterface public void sitter(String json) { SitterWidget.save(a, json); }
 
+    /** 💳 expenses from Google Wallet (Pays): the helper that reads the notifications: «none», «off», «on», and its screen */
+    @JavascriptInterface public String payHelper() { return Pays.helper(a); }
+    @JavascriptInterface public void payOpen() {
+        a.runOnUiThread(() -> { try { a.startActivity(a.getPackageManager().getLaunchIntentForPackage(Pays.HELPER)); } catch (Exception ignored) { } });
+    }
+    /** {on, tok, known}, the payments not answered yet, and «this one is answered» (false = undo) */
+    @JavascriptInterface public void payConf(String json) { Pays.conf(a, json); }
+    @JavascriptInterface public String pays() { return Pays.waiting(a); }
+    @JavascriptInterface public void payMark(String id, boolean done) { Pays.mark(a, id, done); }
+
     /** the page a widget / notification asked for (once), "" if none */
     @JavascriptInterface public String takeHash() { return a.takeHash(); }
 
