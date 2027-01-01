@@ -22,6 +22,7 @@ import { tsOf } from '../hlc.js';
 import * as H from '../health.js';
 import { weatherTop, bindWeather } from './weather.js';
 import { homeCard as sitCard, bindHome as bindSit } from './sitter.js';
+import { refundCard, bindRefund } from './refund.js';
 import { homeCard as calExpCard, bindPay as bindCalExp } from './calexp.js';
 
 let viewSel = null, monthOff = 0;
@@ -97,7 +98,7 @@ export default {
     const recent = list.filter((r) => !r.skipped && r.d <= t && (P.cur || (r.d >= from && r.d <= to)) && (viewSel === 'Κοινά' ? r.kind !== 'Μεταφορά' && fx(r).O === 'Κοινό' : mine(r))).sort(newest).slice(0, RECENT);
     return `
     ${syncBadge()}${weatherTop()}
-    ${sitCard()}${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${carCard()}${roomCard()}
+    ${sitCard()}${LS.hasLessons() ? feastCard(t) : ''}${tidyCard()}${dueCard(dueList(false))}${clashCard()}${syncedThisSession() ? otherCard() + newsCard(t) : ''}${me === PA && LS.hasLessons() ? confirmCard() + notesCard() : ''}${ofcRecCard()}${calExpCard()}${medsCard()}${choresCard()}${refundCard()}${carCard()}${roomCard()}
     <div class="grid3 quick" style="margin-bottom:12px">
       <a class="btn red" href="#/add/exp">− Έξοδο</a><a class="btn green" href="${O2.hasOffice() ? '#/office/in/new' : '#/add/inc'}">${O2.hasOffice() ? '+ Πελάτης' : '+ Έσοδο'}</a><a class="btn blue" href="#/add/trf">⇄ Μεταφορά</a>
     </div>
@@ -151,7 +152,7 @@ export default {
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); ({ done: remDone, odo: odoSheet, ndone: noteDone, nsnz: noteSnooze }[a] || remSnooze)(ui, id); }));
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));
-    bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui); bindCalExp(root, ui); bindSit(root, ui);
+    bindNotes(root, ui); bindTicks(root, ui); bindMeds(root, ui); bindCalExp(root, ui); bindSit(root, ui); bindRefund(root, ui);
     root.querySelectorAll('[data-stu]').forEach((el) => el.addEventListener('click', () => ui.go(`#/lessons/s/${el.dataset.stu}`)));   // πληρωμή μαθήματος → η καρτέλα του μαθητή
     bindEdit(root, ui); bindDue(root, ui, () => dueList(false));
   },
@@ -201,7 +202,7 @@ function otherCard() {
   l.sort((a, b) => (tsOf(b.r._m) - tsOf(a.r._m)));
   const who = me === PA ? ton(PB) : ton(PA);
   // each line: ✏️ = open it to fix something (the change then shows up as news on the other's device)
-  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" ${del ? '' : `data-nav="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}"`}>${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b> <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? AB : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
+  const line = ({ r, sp, isNew, del }) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" ${del ? '' : `data-nav="${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}"`}>${del ? '🗑 διαγράφηκε' : isNew ? '➕' : '✏️'} ${esc(r.desc || r.name || r.cat || '')} <b>${eur(r.a)}</b>${r.rf && !del ? (r.rf.g == null ? ` · ⏳ ακυρώθηκε, περιμένει ${eur(r.rf.w)}` : ` · ✓ επιστράφηκαν ${eur(r.rf.g)}`) : ''} <span class="muted">· ${r.type === 'rec' ? 'επαναλαμβανόμενο' : (r.d || '').split('-').reverse().join('/')} · ${esc(r.payer || '')}${r.for && r.for !== r.payer ? ' → ' + esc(r.for === 'Κοινό' ? AB : r.for) : ''}</span></span>${icoBtns(SEEN_O, `${r.id}~${r._m}`, del ? null : `${r.type === 'rec' ? '#/rec' : '#/edit'}/${esc(sp)}/${esc(r.id)}`)}</div>`;
   const hline = (x) => `<div class="row" style="margin-top:4px;gap:8px;align-items:flex-start"><span class="grow" data-nav="${x.hash}">${x.txt}</span>${icoBtns(SEEN_O, x.key, null)}</div>`;
   return `<div class="card" style="border-left:4px solid var(--teal)"><div class="row"><b class="grow">🔔 Από ${who} (${l.length + hl.length})</b><button class="btn sm" data-seeno title="Εντάξει για όλα">OK για όλα</button></div>
     <div class="small" style="margin-top:6px">${hl.slice(0, 8).map(hline).join('')}${l.slice(0, 10).map(line).join('')}${l.length > 10 ? `<div style="margin-top:4px">… και ${l.length - 10} ακόμα</div>` : ''}</div></div>`;

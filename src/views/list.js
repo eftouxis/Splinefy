@@ -1,3 +1,4 @@
+import { gone, orig } from '../refund.js';
 import { PB, KID, tou } from '../who.js';
 import { esc, eur, today, monthLabel, dShort, norm } from '../util.js';
 import { movements, fx, othSum, SAVE, billType } from '../ledger.js';
@@ -46,7 +47,7 @@ export default {
     const col = state.user === PB ? 'V' : 'U';          // my share, same as the home page
     const mine = (r) => Math.abs(fx(r, '9999-12-31')[col] || 0);
     const O = (r) => fx(r).O;
-    const keep = { mine: (r) => r.kind !== 'Μεταφορά' && mine(r) > 0.004, home: (r) => r.kind !== 'Μεταφορά' && O(r) === 'Κοινό', phil: (r) => O(r) === KID || r.payer === KID, all: () => true }[view];
+    const keep = { mine: (r) => r.kind !== 'Μεταφορά' && (mine(r) > 0.004 || (gone(r) && mine(orig(r)) > 0.004)), home: (r) => r.kind !== 'Μεταφορά' && O(r) === 'Κοινό', phil: (r) => O(r) === KID || r.payer === KID, all: () => true }[view];
     if (catF) list = list.filter((r) => r.kind === catF.kind && (catF.kind === 'Έξοδο' ? (catF.cat === 'Ταξίδι' ? !!r.trip : !r.trip && r.cat === catF.cat) : r.cat === catF.cat));
     const isSave = (r) => r.kind === 'Έξοδο' && SAVE.has(r.cat);
     if (kindF) list = list.filter((r) => r.kind === kindF && !(kindF === 'Έξοδο' && isSave(r)));     // «Έξοδα» όπως στα σύνολα: χωρίς επενδύσεις / αποταμίευση

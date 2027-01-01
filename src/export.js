@@ -2,7 +2,8 @@
 import { PA, PB, KID } from './who.js';
 import * as store from './store.js';
 import { movements, fx } from './ledger.js';
-import { today, norm } from './util.js';
+import { today, norm, eur } from './util.js';
+import { waiting, refunded, orig } from './refund.js';
 import { workbook, download } from './xlsx.js';
 import * as L from './lessons.js';
 
@@ -21,7 +22,7 @@ export async function excel(opts = {}) {
   const rows = [['Ημερομηνία', 'Ποσό', 'Περιγραφή', 'Κατηγορία', 'Τύπος', 'Πλήρωσε / πήρε', 'Για ποιον', 'Ταξίδι', 'Σημείωση', 'Χώρος', `Μερίδιο ${mine[1]}`, 'Κοινά', KID, 'Πάγιο']];
   for (const r of tx) {
     const f = fx(r);
-    rows.push([{ d: r.d }, { m: r.a || 0 }, r.desc || '', r.kind === 'Μεταφορά' ? '' : r.cat || '', r.kind, r.payer || '', r.for || '', r.trip || '', r.note || '', sp[r._sp] || '',
+    rows.push([{ d: r.d }, { m: r.a || 0 }, r.desc || '', r.kind === 'Μεταφορά' ? '' : r.cat || '', r.kind, r.payer || '', r.for || '', r.trip || '', [r.note, waiting(r) && `ακυρώθηκε, περιμένω ${eur(r.rf.w)}`, refunded(r) && `επιστράφηκαν ${eur(r.rf.g)} από ${eur(orig(r).a)}`].filter(Boolean).join(' · '), sp[r._sp] || '',
       f[mine[0]] ? { m: r.kind === 'Έσοδο' ? -f[mine[0]] : f[mine[0]] } : null, f.W ? { m: f.W } : null, f.X ? { m: f.X } : null, r.rec ? 'ναι' : '']);
   }
   const sheets = want('tx') && !opts.stu ? [{ name: 'Κινήσεις', rows, widths: [12, 11, 30, 16, 10, 12, 12, 16, 24, 14, 12, 11, 11, 8] }] : [];

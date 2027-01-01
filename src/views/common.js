@@ -3,6 +3,7 @@ import { esc, eur, dShort, norm, monthLabel, dayOf } from '../util.js';
 import { fx, othSum } from '../ledger.js';
 import { spaceById, state, records } from '../store.js';
 import { tsOf } from '../hlc.js';
+import { waiting, refunded, gone, orig } from '../refund.js';
 
 export const ICON = {
   'Σούπερ μάρκετ': '🛒', 'Φαγητό έτοιμο': '🍽️', 'Σπίτι': '🏠', 'Πάγια έξοδα': '📄', 'Αγορές': '🛍️', 'Ευζωία': '💆', 'Ιατρικά': '💊',
@@ -37,11 +38,14 @@ export function itemHtml(r, opts = {}) {
   const tag = sp && r._sp !== 'shared' && state.spaces.filter((s) => s.members.includes(state.user)).length > 1
     ? `<span class="space-tag">Προσωπικό</span>` : '';
   const future = r.d > opts.today;
-  return `<div class="item" data-edit="${esc(r._sp)}/${esc(r.id)}" style="${future || r.skipped ? 'opacity:.55' : ''}">
+  const wait = waiting(r), all = gone(r);      // ↩ ακυρώθηκε και περιμένω τα χρήματα · επιστράφηκαν όλα
+  const part = !all && opts.amt != null && Math.abs(opts.amt - (r.a || 0)) > 0.004;      // φαίνεται μόνο το μερίδιό μου
+  const was = refunded(r) ? eur(orig(r).a) : '';
+  return `<div class="item" data-edit="${esc(r._sp)}/${esc(r.id)}" style="${future || r.skipped || wait || all ? 'opacity:.55' : ''}">
     <div class="dot">${icon(r)}</div>
-    <div class="grow"><div class="t">${esc(r.desc || r.cat || '')}${r.bill === 'Κοινόχρηστα' && r.period && !norm(r.desc || '').includes(norm(r.period.split(' ')[0])) ? ` <span class="small muted">· ${esc(r.period)}</span>` : ''}${pmTag(r)}${r.rec ? ' <span class="small muted">↻</span>' : ''}</div>
-      <div class="s sx">${[opts.showDate && dShort(r.d), entryTime(r)].filter(Boolean).map((x) => x + ' · ').join('')}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${esc(String(r.cons).replace('.', ','))} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? `μέρος ${genN(PA)} & ${genN(PB)}` : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
-    <div class="right"><div class="amt ${cls}" style="${r.skipped ? 'text-decoration:line-through' : ''}">${sign}${eur(opts.amt != null ? opts.amt : r.a)}</div>${opts.amt != null && Math.abs(opts.amt - (r.a || 0)) > 0.004 ? `<div class="small muted">από ${eur(r.a)}</div>` : ''}</div></div>`;
+    <div class="grow"><div class="t"${all ? ' style="text-decoration:line-through"' : ''}>${esc(r.desc || r.cat || '')}${r.bill === 'Κοινόχρηστα' && r.period && !norm(r.desc || '').includes(norm(r.period.split(' ')[0])) ? ` <span class="small muted">· ${esc(r.period)}</span>` : ''}${pmTag(r)}${r.rec ? ' <span class="small muted">↻</span>' : ''}</div>
+      <div class="s sx">${wait ? `⏳ περιμένω ${eur(r.rf.w)} · ` : was ? `<span class="pos">✓ επιστράφηκαν ${eur(r.rf.g)}</span> · ` : ''}${[opts.showDate && dShort(r.d), entryTime(r)].filter(Boolean).map((x) => x + ' · ').join('')}${r.bill && r.bill !== 'Κοινόχρηστα' && (r.period || r.cons) ? `📄 ${[r.period && esc(r.period), r.cons && `${esc(String(r.cons).replace('.', ','))} ${BU[r.bill] || ''}`.trim()].filter(Boolean).join(' · ')} · ` : ''}${esc(r.kind === 'Μεταφορά' ? 'Μεταφορά' : r.cat || '')} · ${who(r)}${r.trip && r.kind === 'Έξοδο' ? ` · <span style="color:var(--teal)">✈️ ${esc(r.trip)}</span>` : ''}${othSum(r) ? ` · ${(() => { const o = fx(r).O; return o === 'Κοινό' ? `μέρος ${genN(PA)} & ${genN(PB)}` : 'μένει ' + esc(o); })()} ${eur((r.a || 0) - othSum(r))}` : ''}${r.note ? ` · 📝 ${esc(r.note)}` : ''} ${tag}</div></div>
+    <div class="right"><div class="amt ${cls}" style="${r.skipped || all ? 'text-decoration:line-through' : ''}">${sign}${all ? was : eur(opts.amt != null ? opts.amt : r.a)}</div>${was && !all && !part ? `<div class="small muted" style="text-decoration:line-through">${was}</div>` : ''}${part ? `<div class="small muted">από ${eur(r.a)}</div>` : ''}</div></div>`;
 }
 export function bindEdit(root, ui) {
   root.querySelectorAll('[data-edit]').forEach((el) => el.addEventListener('click', () => ui.go(`#/edit/${el.dataset.edit}`)));

@@ -7,6 +7,7 @@ import { today } from './util.js';
 import { movements, fx, othSum } from './ledger.js';
 import { startBal, mySpace } from './views/list.js';
 import { KINDS, entries, people } from './people.js';
+import { steps } from './refund.js';
 
 const SAVE = new Set(['Επενδύσεις', 'Αποταμίευση']);
 export const cfg = () => store.records('pref', [mySpace()]).find((r) => r.id === 'recon') || null;
@@ -28,19 +29,19 @@ export function expected(b = base(), to = today()) {
   const r0 = { inc: 0, exp: 0, inv: 0, partner: 0, phil: 0, others: 0, cred: 0, held: 0, n: 0, months: new Map() };
   const addM = (d, v) => { const m = d.slice(0, 7); r0.months.set(m, (r0.months.get(m) || 0) + v); };
   const inR = (d) => (b.incl ? d >= b.d : d > b.d) && d <= to;
-  for (const r of movements()) {
+  for (const r1 of movements()) for (const [r, s] of steps(r1)) {      // επιστροφή χρημάτων: έφυγαν τη μέρα της αγοράς, γύρισαν τη μέρα που ήρθαν
     if (r.skipped || !inR(r.d)) continue;
-    if (r.cred && r.credA && r.payer === me) { r0.cred += r.credA; addM(r.d, r.credA); }      // πληρώθηκε από πιστωτικό (π.χ. Polygon): δεν βγήκε από τους λογαριασμούς σου
+    if (r.cred && r.credA && r.payer === me) { r0.cred += s * r.credA; addM(r.d, s * r.credA); }      // πληρώθηκε από πιστωτικό (π.χ. Polygon): δεν βγήκε από τους λογαριασμούς σου
     // όσα γράφτηκαν ως χρέος αλλά δεν άλλαξαν ακόμα τους λογαριασμούς (και το αντίθετο): η πληρωμή τους μετράει χωριστά, όταν γίνει
     if (r.payer === me) {
-      const v = (r.via ? r.a || 0 : 0) + (r.taxA || 0) - (r.ooff && r.ofc && r.kind === 'Έξοδο' && me !== PB ? (r.a || 0) - othSum(r) : 0);      // κάρτα άλλου · φόρος ενοικίου που κρατάς · πλήρωσα για το γραφείο
+      const v = s * ((r.via ? r.a || 0 : 0) + (r.taxA || 0) - (r.ooff && r.ofc && r.kind === 'Έξοδο' && me !== PB ? (r.a || 0) - othSum(r) : 0));      // κάρτα άλλου · φόρος ενοικίου που κρατάς · πλήρωσα για το γραφείο
       if (v) { r0.others += v; addM(r.d, v); }
     }
     const f = fx(r, to); const U = A ? f.U : f.V, P = A ? f.P : f.R, Q = A ? f.Q : f.S;
-    const own = -U, partner = -(P - Q), phil = A ? f.T || 0 : 0, oth = r.payer === me && r.oth ? -othSum(r) : 0;
+    const own = -U * s, partner = -(P - Q) * s, phil = A ? (f.T || 0) * s : 0, oth = r.payer === me && r.oth ? -othSum(r) * s : 0;
     if (!(own || partner || phil || oth)) continue;
-    if (own > 0) r0.inc += own; else if (SAVE.has(r.cat)) r0.inv += own; else r0.exp += own;
-    r0.partner += partner; r0.phil += phil; r0.others += oth; r0.n++;
+    if (own > 0 && !r.rf) r0.inc += own; else if (SAVE.has(r.cat)) r0.inv += own; else r0.exp += own;
+    r0.partner += partner; r0.phil += phil; r0.others += oth; if (r.d === r1.d && s > 0) r0.n++;
     const m = r.d.slice(0, 7); r0.months.set(m, (r0.months.get(m) || 0) + own + partner + phil + oth);
   }
   for (const m of store.records('pmov')) {                        // Οφειλές με άλλους: «Μου έδωσε» +, «Του/της έδωσα» −

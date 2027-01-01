@@ -27,6 +27,8 @@ import { rxSheet } from './meds.js';
 import { icon } from './common.js';
 import { type } from '../keys.js';
 import { done } from '../done.js';
+import * as RF from '../refund.js';
+import { refundBox, refundBtn, bindRefundForm } from './refund.js';
 
 /** «Καταχωρίστηκε 01/12 12:31 · Α · Αλλαγή …» — ό,τι ξέρουμε (οι κινήσεις από την αρχική εισαγωγή δεν έχουν ώρα) */
 function metaTxt(m) {
@@ -280,6 +282,7 @@ export default {
         let r = null;
         if (id.includes('@')) { occ = recurringMovements('2100-01-01', 'all').find((x) => x.id === id); r = occ; }   // όχι το σκέτο recx (✓ / αλλαγή): έχει μόνο ό,τι άλλαξε
         if (!r) r = store.state.data[sp]?.recs.get(id);
+        if (r) r = RF.orig(r);                       // μετά από επιστροφή χρημάτων: η φόρμα δείχνει τα αρχικά ποσά, η επιστροφή ξαναμπαίνει στην αποθήκευση
         if (!r) return `<h1>Δεν βρέθηκε</h1><a class="btn" href="#/">Αρχική</a>`;
         f = { ...blank(KEY[r.kind] || 'exp'), ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))), a: cm(r.gross ?? r.a), both: cm(r.both), share: cm(store.state.user === PB && r.share != null ? (r.gross ?? r.a) - r.share : r.share), cons: cm(r.cons), consOnly: r.m1 == null, q: cm(r.q), id, sp, occ: id.includes('@'), touched: { cat: 1, for: 1, payer: 1, ft: r.ft ? 1 : 0 }, tripTouched: 1, withOth: r.oth && r.oth.length ? 1 : 0, mm: r.md ? r.md.slice(0, 7) : '', meta: { c: r._t?.type || r._t?.d, cu: r._cu, m: r._m, u: r._u } };
         if (r.kind === 'Έξοδο' && r.both != null) { f.payer = 'Και οι 2'; f.bothX = String(Math.round(((r.a || 0) - r.both) * 100) / 100).replace('.', ','); }
@@ -322,6 +325,7 @@ export default {
     ${f.id || !f.showKind ? '' : seg('kind', [['Έξοδο', 'Έξοδο'], ['Έσοδο', 'Έσοδο'], ['Μεταφορά', 'Μεταφορά']], k, kk)}
     ${!f.id && k === 'Έξοδο' ? `<div class="grid2" style="margin-top:8px"><label class="btn" style="display:block;text-align:center" data-scanlbl>📷 Φωτογραφία απόδειξης<input type="file" accept="image/*" capture="environment" data-scan hidden></label><label class="btn" style="display:block;text-align:center">📄 PDF απόδειξης<input type="file" accept="application/pdf,.pdf" data-scan hidden></label></div>
       ${f.scanned ? `<div class="note small" style="margin-top:6px">📷 Από την απόδειξη: ${esc(f.scanned)} — έλεγξε ποσό, ημερομηνία και περιγραφή πριν την καταχώριση. <a href="#" data-scaninfo>Τι διάβασε ›</a>${f.scanInfo?.qr && f.scanInfo.via !== 'qr' ? `<br>Δεν βγήκε σωστά; <a href="${esc(f.scanInfo.qr)}" target="_blank" rel="noopener">🔗 Άνοιξε τη σελίδα της απόδειξης</a> → Αποθήκευση → PDF, και μετά πάτα «📄 PDF απόδειξης».` : ''}</div>` : ''}` : ''}
+    ${f.id ? refundBox(f.sp, f.id) : ''}
     <div class="card" style="margin-top:10px">
       <input class="amount" name="a" inputmode="decimal" placeholder="€" value="${esc(f.a)}" autocomplete="off">
       ${calcHtml()}
@@ -415,7 +419,7 @@ export default {
 `}
     </div>
     <button class="btn primary" style="width:100%" data-save>${f.id ? 'Αποθήκευση' : 'Καταχώριση'}</button>
-    ${f.id ? `<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>
+    ${f.id ? `${refundBtn(f.sp, f.id)}<button class="btn" style="width:100%;margin-top:8px;color:var(--red)" data-del>Διαγραφή</button>
       ${metaTxt(f.meta)}` : `<button class="btn" style="width:100%;margin-top:8px" data-saveadd>Καταχώριση και νέα</button>`}
     <button class="btn ghost" style="width:100%;margin-top:8px" data-cancel>Άκυρο</button>`;
   },
@@ -426,6 +430,7 @@ export default {
       root.querySelectorAll('input[name],select[name],textarea[name]').forEach((el) => { if (el.name === 'othp' || el.name === 'otha') return; f[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
       if (root.querySelector('[data-othrow]')) f.oth = rowsOth(root);
     };
+    if (f.id && !f.occ) bindRefundForm(root, ui, f.sp, f.id, (rf) => { if (!f) return; read(); f.rf = rf; ui.render(); });
     bindOth(root, f, read, () => ui.render());
     root.querySelector('[data-back]')?.addEventListener('click', () => { f = null; ui.back(); });
     // δόσεις: εμφανίζεται από 100 € και πάνω, με «12 × 20,50 €»
@@ -627,6 +632,7 @@ export default {
         rec.md = mm < dm ? eomOf(mm) : mm > dm ? `${mm}-01` : null;
         if (!rec.desc && f.cat === 'Μισθός') rec.desc = `Μισθός ${MONTHS_GEN[Number(mm.slice(5)) - 1]}`;
       }
+      if (f.id && f.rf) Object.assign(rec, rec.kind !== 'Έξοδο' ? { rf: null } : RF.keep(rec, f.rf, store.state.data[f.sp].recs.get(f.id)));
       const chx = choreOf(f);                   // πριν γραφτεί η κίνηση
       const lp = rec.kind === 'Έσοδο' && rec.cat === 'Ιδιαίτερα' && rec.stu;
       if (lp) { const st = LS.student(rec.stu); rec.payer = PA; rec.for = ''; rec.desc = st?.full || st?.name || rec.desc; }

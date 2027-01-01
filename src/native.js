@@ -140,6 +140,8 @@ export async function updateNow() {
     if (P.appHealth !== false) { const { tsOf } = await import('./hlc.js'); const me = store.state.user;
       for (const r of store.records('hlog', ['shared'])) { const ts = tsOf(r._t?.type); if (!['temp', 'med'].includes(r.k) || !r._cu || r._cu === me || ts < now - 3 * H) continue;
         ns.push({ id: `hn:${r.id}`, at: ts, title: `${r.k === 'temp' ? '🌡️' : '💊'} ${r._cu}: ${r.k === 'temp' ? `${String(r.val ?? '').replace('.', ',')}°C` : `${r.title || 'φάρμακο'}${r.val != null && r.val !== '' ? ` ${String(r.val).replace('.', ',')} ${r.unit || ''}` : ''}`}`, text: `Υγεία · ${String(r.t || '').slice(11, 16)}`, hash: `#/health/log/${r.child || 'hprofile'}` }); } }
+    // ⏳ ακυρώθηκε αλλά τα χρήματα δεν ήρθαν σε 14 μέρες: μία φορά, στις 9:00
+    if (P.appRef !== false) { const RF = await import('./refund.js'); for (const x of RF.pending()) if (x.warn >= t) ns.push({ id: `rf:${x.r.id}|${x.warn}`, at: at9(x.warn), title: `⏳ Δεν ήρθε η επιστροφή: ${U.eur(x.a)}`, text: `${x.r.desc || x.r.cat} · ακυρώθηκε πριν ${RF.WARN} μέρες, ψάξε το`, hash: `#/edit/${x.r._sp}/${x.r.id}` }); }
     // 💶 έξοδο που πρόσθεσε ο άλλος στο Κοινό
     { const l = (await import('./txnews.js')).txNews(now); if (P.appExp !== false) ns.push(...l); }      // και με κλειστό διακόπτη θυμάται τι είδε, για να μη βγουν μαζεμένα όταν ανοίξει
     const sched = ns.filter((n) => n.at > now - 3 * H && n.at < now + 21 * 24 * H).sort((a, b) => a.at - b.at).slice(0, 200);
