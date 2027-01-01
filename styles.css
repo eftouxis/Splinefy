@@ -441,3 +441,16 @@ html:has(.swp), html:has(.swp) body { overscroll-behavior-x: none; }
 .cphs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; } .cphs[hidden] { display: none; }
 .cph-add { width: 84px; height: 84px; flex: none; border: 0; border-radius: 10px; background: var(--chip); color: var(--teal); font-size: 28px; cursor: pointer; }
 .cph-x { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; cursor: pointer; }
+
+/* Wizard σε πλήρη οθόνη: μόνο σκορ και γύρος */
+body:has(.wz-full) { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+body:has(.wz-full) :is(#nav, .ssn-top, .ssn-fall) { display: none; }
+#app:has(> .wz-full) { max-width: none; padding: 8px 10px; }
+.wz-full .wz-tot { margin-bottom: 8px !important; } .wz-full .wz-tot .card { position: relative; padding: 6px 4px 8px !important; }
+.wz-full .wz-tot [data-crown] { position: absolute; left: 8px; top: 50%; margin-top: -16px; }
+.wz-full > .card { margin: 0; padding: 10px 14px; }
+@media (max-width: 600px) { .wz-full .wz-tot .card { padding-top: 26px !important; } .wz-full .wz-tot [data-crown] { left: 0; right: 0; top: 0; margin: 0; height: 28px !important; line-height: 28px !important; font-size: 20px !important; } }
+@media (min-width: 700px) and (min-height: 640px) {
+  .wz-full .wz-tot { font-size: 19px; } .wz-full .wz-tot .big { font-size: 36px; line-height: 1.15; } .wz-full [data-mv] .grow > b { font-size: 21px; }
+  .wz-full .wz-nums { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)) !important; } .wz-full .wz-nums .btn { height: 58px !important; font-size: 26px !important; }
+}
