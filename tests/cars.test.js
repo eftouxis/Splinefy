@@ -25,3 +25,22 @@ test('τίτλος σημείωσης: δικός της, αλλιώς βγαί�
   assert.deepEqual(K.noteParts({ text: 'τρίζει' }), { title: 'τρίζει', body: '' });
   const long = 'λέξη '.repeat(40).trim(); const p = K.noteParts({ text: long }); assert.equal(p.body, long); assert.ok(p.title.length <= 61);
 });
+test('πιέσεις λάστιχων: μπροστά και πίσω, και στις δύο μονάδες', () => {
+  assert.equal(K.tyres({ name: 'Κόκκινο' }), null);
+  assert.deepEqual(K.tyres({ tf: 2.3, tr: 2, tu: 'bar' }), { f: { v: '2,3', max: false, alt: '33', top: '' }, r: { v: '2', max: false, alt: '29', top: '' }, u: 'bar', u2: 'psi' });
+  assert.deepEqual(K.tyres({ tf: 50, tfm: 65, trm: 65, tu: 'psi' }), { f: { v: '50', max: false, alt: '3,4', top: '65' }, r: { v: '65', max: true, alt: '4,5', top: '' }, u: 'psi', u2: 'bar' });
+  assert.equal(K.tyreUnit(2.25), 'bar'); assert.equal(K.tyreUnit(32), 'psi');
+});
+test('φωτογραφίες: του οχήματος χωριστά από του προβλήματος, κύρια η πρώτη ή όποια διάλεξε', async () => {
+  const store = await fresh('2026-05-20T12:00:00'); const put = (id, f) => store.put('shared', id, f);
+  await put('c1', { type: 'car', name: 'Μπλε', vk: 'scoot' }); assert.equal(K.cover(K.car('c1')), null);
+  await put('p1', { type: 'cph', car: 'c1', file: 'a.jpg', at: 1 }); await put('p2', { type: 'cph', car: 'c1', file: 'b.jpg', at: 2 }); await put('p3', { type: 'cph', car: 'c1', note: 'n1', file: 'c.jpg', at: 3 });
+  assert.deepEqual(ids(K.photos('c1')), ['p2', 'p1']); assert.deepEqual(ids(K.photos('c1', 'n1')), ['p3']);
+  assert.equal(K.cover(K.car('c1')).id, 'p1'); await put('c1', { photo: 'p2' }); assert.equal(K.cover(K.car('c1')).id, 'p2');
+});
+test('έξοδο δίτροχου: από το κείμενο βρίσκει ποδήλατο ή πατίνι, με δύο ίδια ρωτάει', async () => {
+  const store = await fresh('2026-05-20T12:00:00'); const put = (id, f) => store.put('shared', id, f);
+  await put('b1', { type: 'car', name: 'Μπλε', vk: 'bike' }); await put('s1', { type: 'car', name: 'Γκρι', vk: 'scoot' });
+  assert.equal(K.carFromText('Λάστιχο ποδηλάτου', 'Δίτροχα'), 'b1'); assert.equal(K.carFromText('Φρένα πατίνι', 'Δίτροχα'), 's1'); assert.equal(K.carFromText('Σαμπρέλα', 'Δίτροχα'), null);
+  await put('b2', { type: 'car', name: 'Άσπρο', vk: 'bike' }); assert.equal(K.carFromText('Λάστιχο ποδηλάτου', 'Δίτροχα'), null);
+});

@@ -436,3 +436,8 @@ html[data-sky] body { background: transparent; }
 @media (max-width: 380px) { .sp-a { flex-direction: column-reverse; gap: 0; align-items: flex-end; line-height: 1.2; } }
 /* καρτέλα μαθητή: το σύρσιμο φέρνει τον προηγούμενο μαθητή, όχι το «πίσω» του browser */
 html:has(.swp), html:has(.swp) body { overscroll-behavior-x: none; }
+/* φωτογραφίες οχημάτων */
+.cph { object-fit: cover; border-radius: 10px; background: var(--chip); flex: none; display: block; cursor: pointer; font-size: 0; }
+.cphs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; } .cphs[hidden] { display: none; }
+.cph-add { width: 84px; height: 84px; flex: none; border: 0; border-radius: 10px; background: var(--chip); color: var(--teal); font-size: 28px; cursor: pointer; }
+.cph-x { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; cursor: pointer; }

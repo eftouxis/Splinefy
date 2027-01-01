@@ -117,7 +117,7 @@ export async function updateNow() {
     }
     // 📝 σημείωση για το συνεργείο με μέρα υπενθύμισης: στις 9:00 εκείνη τη μέρα
     if (P.appCars !== false) for (const n of K.notes()) { const c = K.car(n.car);
-      if (n.rem && n.rem >= t && c && !c.sold) ns.push({ id: `cn:${n.id}|${n.rem}`, at: at9(n.rem), title: `📝 Συνεργείο · ${c.name}`, text: K.noteParts(n).title, hash: `#/cars/${n.car}` }); }
+      if (n.rem && n.rem >= t && c && !c.sold) ns.push({ id: `cn:${n.id}|${n.rem}`, at: at9(n.rem), title: `📝 ${K.light(c) ? 'Επισκευή' : 'Συνεργείο'} · ${c.name}`, text: K.noteParts(n).title, hash: `#/cars/${n.car}` }); }
     // «Γράψε τα km» (two-wheelers with a km reminder): 19:00 when it is 2 weeks without km, then weekly — tap → the km sheet
     if (P.appKm !== false) for (const x of K.kmStale(14)) {
       const due = x.d ? dayAfter(x.d, 14) : t; let first = due > t ? due : t;

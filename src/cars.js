@@ -5,9 +5,29 @@ import { today, addMonths, addDays, norm } from './util.js';
 const SP = ['shared'];
 export const cars = () => records('car', SP).sort((a, b) => (a.sold ? 1 : 0) - (b.sold ? 1 : 0) || a.name.localeCompare(b.name));
 export const car = (id) => cars().find((c) => c.id === id);
-/** είδος οχήματος: car (default), moto, bike */
-export const icon = (c) => ({ bike: '🚲', moto: '🏍️' })[c?.vk] || '🚗';
-export const twoWheel = (c) => c?.vk === 'bike' || c?.vk === 'moto';
+/** είδος οχήματος: car (default), moto, bike, scoot (ηλεκτρικό πατίνι) */
+export const icon = (c) => ({ bike: '🚲', moto: '🏍️', scoot: '🛴' })[c?.vk] || '🚗';
+export const twoWheel = (c) => c?.vk === 'moto' || light(c);
+/** χωρίς πινακίδα και καύσιμα: ποδήλατο, πατίνι */
+export const light = (c) => c?.vk === 'bike' || c?.vk === 'scoot';
+/** πιέσεις λάστιχων: tf μπροστά, tr πίσω = όσο βάζει · tfm, trm = το μέγιστο που γράφει το λάστιχο («MAX 65 PSI»), στη μονάδα tu ('bar' ή 'psi').
+ *  → για κάθε ρόδα {v: όσο βάζει ή αλλιώς το μέγιστο, max: το v είναι μέγιστο, alt: το ίδιο στην άλλη μονάδα, top: το μέγιστο όταν υπάρχουν και τα δύο}, ή null */
+const PSI = 14.5038, pn = (v, u) => (v == null ? '–' : u === 'psi' ? String(Math.round(v)) : String(Math.round(v * 10) / 10).replace('.', ','));
+/** από τον αριθμό φαίνεται η μονάδα: ως 12 είναι bar (και τα πιο σκληρά ποδηλάτου), από εκεί και πάνω psi */
+export const tyreUnit = (v) => (v > 12 ? 'psi' : 'bar');
+export function tyres(c) {
+  if (!c || [c.tf, c.tr, c.tfm, c.trm].every((v) => v == null)) return null;
+  const u = c.tu || 'bar', u2 = u === 'psi' ? 'bar' : 'psi', own = (v) => (v == null ? '–' : String(v).replace('.', ','));
+  const one = (v, m) => { const x = v ?? m; return { v: own(x), max: v == null && m != null, alt: pn(x == null ? null : u === 'psi' ? x / PSI : x * PSI, u2), top: v != null && m != null ? own(m) : '' }; };
+  return { f: one(c.tf, c.tfm), r: one(c.tr, c.trm), u, u2 };
+}
+/** φωτογραφίες (type cph): του οχήματος (note = null) ή μιας σημείωσης, πρώτα οι πιο νέες */
+export const photos = (carId, note = null) => records('cph', SP).filter((p) => p.car === carId && (p.note || null) === note).sort((a, b) => (b.at || 0) - (a.at || 0));
+export const photo = (id) => records('cph', SP).find((p) => p.id === id);
+/** η κύρια: αυτή που διάλεξε, αλλιώς η πρώτη που ανέβηκε */
+export const cover = (c) => { const l = photos(c.id); return l.find((p) => p.id === c.photo) || l[l.length - 1] || null; };
+/** πώς λέγεται η λίστα με όσα θέλουν φτιάξιμο */
+export const fixName = (c) => (light(c) ? 'Για επισκευή' : 'Για το συνεργείο');
 const FUELW = /(cng|αεριο|βενζιν|καυσιμ|diesel|πετρελ|fuel)/;
 export const isFuelText = (desc) => FUELW.test(norm(desc));
 /** which car an expense is about, from its description (name in text, else the car that usually takes that fuel) */
@@ -17,7 +37,7 @@ export function carFromText(desc, cat) {
   if (byName) return byName.id;
   if (/(cng|αεριο)/.test(t)) return list.find((c) => c.fuel === 'Αέριο')?.id || null;
   if (/(βενζιν|καυσιμ)/.test(t)) return list.find((c) => c.fuel === 'Βενζίνη')?.id || null;
-  if (cat === 'Δίτροχα') { const tw = list.filter(twoWheel); return tw.length === 1 ? tw[0].id : null; }
+  if (cat === 'Δίτροχα') { const k = /ποδηλατ/.test(t) ? 'bike' : /πατιν/.test(t) ? 'scoot' : null, tw = list.filter((c) => (k ? c.vk === k : twoWheel(c))); return tw.length === 1 ? tw[0].id : null; }
   const cs = list.filter((c) => !twoWheel(c));
   return cat === 'Αυτοκίνητο' && cs.length === 1 ? cs[0].id : null;
 }
