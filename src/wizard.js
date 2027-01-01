@@ -35,14 +35,22 @@ export const setPlayers = (list) => store.put(SP, 'wizp', { type: 'wizp', list }
 export const create = (f) => store.put(SP, null, { type: 'wiz', d: today(), at: Date.now(), done: [], ...f });
 
 const KEY = 'wizDraft', zeros = (g) => g.names.map(() => 0);
-/** ο τρέχων γύρος: ph b = προβλέψεις, w = μπάζες · wt: οι μπάζες πειράχτηκαν (αλλιώς ξεκινούν από την πρόβλεψη) */
+/** ο τρέχων γύρος: ph b = προβλέψεις, w = μπάζες · wt: οι μπάζες πειράχτηκαν (αλλιώς ξεκινούν από την πρόβλεψη)
+ * s: ποιοι είπαν πρόβλεψη (το 0 είναι κι αυτό πρόβλεψη) · e: ποιου η πρόβλεψη διορθώνεται */
 export function draft(g) {
   let x = null; try { x = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* */ }
-  return x && x.id === g.id && x.r === g.done.length && x.b?.length === g.names.length ? x : { id: g.id, r: g.done.length, ph: 'b', b: zeros(g), w: zeros(g), wt: false };
+  return x && x.id === g.id && x.r === g.done.length && x.b?.length === g.names.length ? { ...x, s: x.s || x.b.map((v) => x.ph === 'w' || v > 0) } : { id: g.id, r: g.done.length, ph: 'b', b: zeros(g), w: zeros(g), wt: false, s: g.names.map(() => false) };
+}
+/** ποιος λέει τώρα πρόβλεψη · null = είπαν όλοι */
+export const turn = (g, x) => x.e ?? order(g, x.r).find((i) => !x.s[i]) ?? null;
+/** κανόνας ±1: τι δεν επιτρέπεται να πει ο i, που προβλέπει τελευταίος · null = ό,τι θέλει */
+export function banned(g, x, i) {
+  const n = x.r + 1, left = n - sum(x.b.filter((_, k) => k !== i));
+  return g.rule && i === dealer(g, x.r) && x.s.every((v, k) => v || k === i) && left >= 0 ? left : null;
 }
 /** νέα σειρά σε παρτίδα που παίζεται, μαζί με τον γύρο που γράφεται τώρα · v: άλλα πεδία που αλλάζουν μαζί */
 export function reseat(g, p, v = {}) {
-  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]) });
+  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]), s: p.map((i) => x.s[i]), e: x.e == null ? null : p.indexOf(x.e) });
   return store.put(SP, g.id, { ...reorder(g, p), ...v });
 }
 export function setDraft(x) { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch (_) { /* */ } }

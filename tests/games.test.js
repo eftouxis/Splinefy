@@ -13,6 +13,12 @@ test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', (
   assert.deepEqual(W.totals(g), [20, 50, 40]); assert.deepEqual(W.winners(g), ['Δύο']); assert.ok(W.over(g));
   assert.deepEqual(W.order(g, 0), [0, 1, 2]); assert.deepEqual(W.order(g, 1), [1, 2, 0]);
   for (const r of [0, 1, 7]) for (const i of [0, 1, 2]) { const h = { ...g, dealer: W.dealFrom(g, r, i) }; assert.equal(W.dealer(h, r), i); assert.equal(W.dealer(h, r + 1), (i + 1) % 3); }
+  const x = { r: 1, b: [0, 0, 0], s: [false, false, false] }, q = { ...g, dealer: 2 };      // στον 2ο γύρο μοιράζει ο πρώτος, λέει πρώτος ο δεύτερος
+  assert.equal(W.turn(q, x), 1); assert.equal(W.banned(q, x, 0), null);
+  x.s[1] = true; assert.equal(W.turn(q, x), 2); x.s[2] = true; x.b[2] = 1;                  // και το 0 είναι πρόβλεψη
+  assert.equal(W.turn(q, x), 0); assert.equal(W.banned(q, x, 0), 1); assert.equal(W.banned({ ...q, rule: 0 }, x, 0), null);
+  assert.equal(W.banned(q, { ...x, b: [0, 2, 1] }, 0), null);
+  x.s[0] = true; assert.equal(W.turn(q, x), null); assert.equal(W.turn(q, { ...x, e: 2 }), 2);
   const p = W.shift([0, 1, 2], 0, 2), h = { ...g, rounds: 5, ...W.reorder(g, p) };      // ο πρώτος πάει τελευταίος
   assert.deepEqual(p, [1, 2, 0]); assert.deepEqual(h.names, ['Δύο', 'Τρία', 'Ένα']); assert.deepEqual(W.totals(h), [50, 40, 20]);
   assert.equal(h.names[W.dealer(h, 2)], g.names[W.dealer(g, 2)]);
