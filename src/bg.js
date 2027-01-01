@@ -16,7 +16,9 @@ export async function run() {
     if (!W.ready) return;
     await sync.handleRedirect().catch(() => false);
     await store.init();
-    if (!store.state.user || !(await sync.signedIn())) return;
+    if (!store.state.user) return;
+    await import('./gwallet.js').then((g) => g.run(true)).catch((e) => console.warn('pays', e));      // 💳 πληρωμή με το κινητό: πρώτα αυτή, και χωρίς ίντερνετ
+    if (!(await sync.signedIn())) return;
     const r = await sync.syncAll();
     // Η Microsoft κρατάει τη σύνδεση μιας σελίδας 24 ώρες: ανανεώνεται μόνη της, χωρίς κωδικό. Μία προσπάθεια σε κάθε έλεγχο
     if (r.signin && !sessionStorage.getItem(TRIED)) { sessionStorage.setItem(TRIED, '1'); await sync.signIn(true); await new Promise(() => {}); }      // η σελίδα φεύγει και ξαναέρχεται εδώ

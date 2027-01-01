@@ -82,7 +82,7 @@ export function askContact(q) {
 /** «Διαγραφή όλων από αυτή τη συσκευή»: και ό,τι κράτησε το κινητό (ειδοποιήσεις, widget, κλειδί του script) */
 export function clearPhone() {
   if (!N) return; clearTimeout(timer);
-  for (const [f, v] of [['schedule', '[]'], ['widget', '{}'], ['calWidget', '{}'], ['fever', '{}'], ['sitter', '{}']]) try { N[f](v); } catch (_) { /* παλιότερο apk */ }
+  for (const [f, v] of [['schedule', '[]'], ['widget', '{}'], ['calWidget', '{}'], ['fever', '{}'], ['sitter', '{}'], ['payConf', '{}']]) try { N[f](v); } catch (_) { /* παλιότερο apk */ }
 }
 
 const H = 36e5;
@@ -163,6 +163,7 @@ export async function updateNow() {
     if (typeof N.fever === 'function') { try { const HL = await import('./health.js'); const fv = JSON.stringify({ kids: HL.feverWidget() }); if (fv !== update.fever) { update.fever = fv; N.fever(fv); } } catch (e) { console.warn('fever', e); } }
     // 🧸 widget «Ήρθε / Έφυγε» (apk 29+)
     await sitter();
+    (await import('./gwallet.js')).conf();          // 💳 τα καταστήματα που θυμάται (apk 31+)
     const sig = JSON.stringify([sched, w]);
     if (sig === update.last) return; update.last = sig;
     N.schedule(JSON.stringify(sched)); N.widget(JSON.stringify(w));

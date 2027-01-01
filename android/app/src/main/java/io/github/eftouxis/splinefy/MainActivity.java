@@ -34,6 +34,14 @@ public class MainActivity extends Activity {
     WebView web;
     /** the app is on the screen now (BgSync has nothing to do then) */
     static volatile boolean front;
+    private static java.lang.ref.WeakReference<MainActivity> shown = new java.lang.ref.WeakReference<>(null);
+    /** a payment came (PayListener): if the app is on the screen, its page takes it now. false = it is not */
+    static boolean pays() {
+        MainActivity m = shown.get();
+        if (!front || m == null) return false;
+        m.runOnUiThread(() -> m.web.evaluateJavascript("window.__pays&&window.__pays()", null));
+        return true;
+    }
     /** a page asked for by a widget / notification, until the page has taken it (the page may be reloading when it comes) */
     volatile String pendingHash;
     private ValueCallback<Uri[]> fileCb;
@@ -314,6 +322,16 @@ public class MainActivity extends Activity {
         if (has && keysUntil != 0) web.postDelayed(this::tryKeyboard, 80);
     }
 
+    /** «Notification access»: straight to our own switch where Android has such a page, else the list of apps */
+    void payAllow() {
+        if (Build.VERSION.SDK_INT >= 30) try {
+            startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, PayListener.me(this).flattenToString()));
+            return;
+        } catch (Exception ignored) { }
+        try { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) { }
+    }
+
     void keepAwake(boolean on) {
         runOnUiThread(() -> {
             if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -381,7 +399,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        front = true;
+        front = true; shown = new java.lang.ref.WeakReference<>(this);
         web.onResume();
     }
 

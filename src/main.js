@@ -36,6 +36,7 @@ import sitterView from './views/sitter.js';
 import cardsView from './views/cards.js';
 import calView from './views/cal.js';
 import calExpView from './views/calexp.js';
+import payView, { take as takePays } from './views/pay.js';
 import goalsView from './views/goals.js';
 import trashView from './views/trash.js';
 import * as TR from './trash.js';
@@ -60,7 +61,7 @@ const ROUTES = [
   [/^#\/lessons(?:\/(\w+))?(?:\/(.+))?$/, lessons, 'lessons'],
   [/^#\/rec(?:\/([\w-]+))?(?:\/(.+))?$/, rec, 'settings'], [/^#\/cats$/, cats, 'settings'], [/^#\/who$/, welcome, 'settings'],
   [/^#\/stats(?:\/(\w+))?(?:\/(.+))?$/, stats, 'stats'], [/^#\/cars(?:\/([\w-]+))?(?:\/(km))?$/, carsView, 'apps'], [/^#\/people(?:\/([\w-]+))?$/, peopleView, 'debts'],
-  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/calexp(?:\/(.+))?$/, calExpView, 'apps'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/wizard$/, wizardView, 'apps'], [/^#\/phase10$/, phase10View, 'apps'], [/^#\/duel$/, duelView, 'apps'], [/^#\/sitter(?:\/(.+))?$/, sitterView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/trash$/, trashView, 'settings'], [/^#\/weather$/, weatherView, 'home'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
+  [/^#\/trips(?:\/(.+))?$/, tripsView, 'apps'], [/^#\/bills(?:\/(.+))?$/, billsView, 'apps'], [/^#\/inv$/, investView, 'apps'], [/^#\/recon$/, reconView, 'apps'], [/^#\/books(?:\/(b)\/([\w-]+))?$/, booksView, 'apps'], [/^#\/chores$/, choresView, 'apps'], [/^#\/food$/, foodView, 'apps'], [/^#\/meds(?:\/(.+))?$/, medsView, 'apps'], [/^#\/apps$/, appsView, 'apps'], [/^#\/cal(?:\/(new))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, calView, 'apps'], [/^#\/calexp(?:\/(.+))?$/, calExpView, 'apps'], [/^#\/pay(?:\/(.+))?$/, payView, 'settings'], [/^#\/kid$/, philView, 'apps'], [/^#\/health(?:\/(\w+))?(?:\/([\w-]+))?$/, healthView, 'apps'], [/^#\/pet(?:\/(\w+))?$/, petView, 'apps'], [/^#\/gym(?:\/(\w+))?$/, gymView, 'apps'], [/^#\/wizard$/, wizardView, 'apps'], [/^#\/phase10$/, phase10View, 'apps'], [/^#\/duel$/, duelView, 'apps'], [/^#\/sitter(?:\/(.+))?$/, sitterView, 'apps'], [/^#\/cards(?:\/([\w-]+))?(?:\/(\d+))?$/, cardsView, 'apps'], [/^#\/trash$/, trashView, 'settings'], [/^#\/weather$/, weatherView, 'home'], [/^#\/odebt(?:\/([^/]+))?$/, odebtView, 'debts'], [/^#\/goals$/, goalsView, 'apps'], [/^#\/debts$/, debtsView, 'debts'], [/^#\/couple$/, coupleView, 'debts'], [/^#\/office(?:\/(\w+))?(?:\/(.+))?$/, officeView, 'office'],
 ];
 let current = null, syncState = { busy: false, msg: '', err: '', last: 0, fresh: false };
 /** true once this app session has synced (or cannot sync): news cards wait for it, so an «OK» from another device is known first */
@@ -366,6 +367,9 @@ async function start() {
   navigator.storage?.persist?.().catch(() => {});      // να μη σβήσει ο browser τα αποθηκευμένα όταν γεμίσει η συσκευή (και ό,τι δεν ανέβηκε ακόμα)
   native.takeHash();                                // widget / ειδοποίηση: κατευθείαν σε εκείνη τη σελίδα (όχι πρώτα η Αρχική)
   render(); window.__splinefyUp = true;           // η Αρχική φάνηκε: ο φύλακας εκκίνησης (boot.js) σταματά
+  // 💳 πληρωμές από το Πορτοφόλι Google: όσες ήρθαν με κλειστή εφαρμογή, και όποια έρθει όσο είναι ανοιχτή (MainActivity.pays)
+  if (native.isApp) { window.__pays = () => takePays(ui).catch((e) => console.warn('pays', e)); window.__pays();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(window.__pays, 200); }); }
   setTimeout(() => syncNow(false), 300);          // πρώτα φαίνεται η σελίδα, μετά ξεκινάει ο συγχρονισμός
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); else refreshSyncBadge(); }, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' || syncTimer) syncNow(false); });      // φεύγεις από την εφαρμογή με αλλαγή που δεν ανέβηκε: τώρα, όχι σε 5΄΄

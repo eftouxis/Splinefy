@@ -9,8 +9,8 @@ android {
         applicationId 'io.github.eftouxis.splinefy'
         minSdk 29
         targetSdk 34
-        versionCode 30
-        versionName '30'
+        versionCode 31
+        versionName '31'
     }
     signingConfigs {
         release {

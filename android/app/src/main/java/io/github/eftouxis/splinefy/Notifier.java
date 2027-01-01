@@ -22,7 +22,7 @@ import java.util.Set;
 
 /** Planned notifications: the page sends the list, one alarm wakes us at the next one, we show what is due and plan the next. */
 public class Notifier {
-    static final String CH = "reminders";
+    static final String CH = "reminders", QUIET = "pays";
     private static final long LATE = 3 * 3600_000L;     // shown up to 3 hours late (phone was off), never older ones
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("notif", Context.MODE_PRIVATE); }
@@ -37,6 +37,12 @@ public class Notifier {
         if (nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "Υπενθυμίσεις", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("Φάρμακα, Εργασίες, οχήματα, νέα έξοδα");
+            nm.createNotificationChannel(ch);
+        }
+        if (nm.getNotificationChannel(QUIET) == null) {
+            NotificationChannel ch = new NotificationChannel(QUIET, "Έξοδα από το Πορτοφόλι", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("Πληρωμές με το κινητό, για καταχώριση");
+            ch.setSound(null, null);
             nm.createNotificationChannel(ch);
         }
     }
@@ -69,11 +75,12 @@ public class Notifier {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
     }
 
-    private static void show(Context c, JSONObject o) {
+    /** quiet: appears without a sound (the one it is about has just made its own) */
+    static void show(Context c, JSONObject o) {
         String id = o.optString("id");
         Intent open = new Intent(c, MainActivity.class).putExtra("hash", o.optString("hash", "#/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b = new Notification.Builder(c, CH)
+        Notification.Builder b = new Notification.Builder(c, o.optBoolean("quiet") ? QUIET : CH)
                 .setSmallIcon(smallIcon(id, o.optString("title")))
                 .setColor(0xFF1F3A4D)
                 .setContentTitle(o.optString("title"))
@@ -107,7 +114,7 @@ public class Notifier {
         if (id.startsWith("ch:")) return R.drawable.ic_n_check;
         if (id.startsWith("cr:") || id.startsWith("km:")) return R.drawable.ic_n_car;
         if (id.startsWith("pq:")) return R.drawable.ic_n_lesson;
-        if (id.startsWith("ce:") || id.startsWith("tx:")) return R.drawable.ic_n_euro;
+        if (id.startsWith("ce:") || id.startsWith("tx:") || id.startsWith("gw:")) return R.drawable.ic_n_euro;
         return R.drawable.ic_notif;
     }
 
