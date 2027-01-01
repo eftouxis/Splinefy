@@ -12,6 +12,7 @@ test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', (
   const g = { names: N, rounds: 2, dealer: 2, rule: 1, done: [{ b: [1, 0, 0], w: [1, 0, 0] }, { b: [0, 1, 0], w: [1, 1, 0] }] };
   assert.deepEqual(W.totals(g), [20, 50, 40]); assert.deepEqual(W.winners(g), ['Δύο']); assert.ok(W.over(g));
   assert.deepEqual(W.order(g, 0), [0, 1, 2]); assert.deepEqual(W.order(g, 1), [1, 2, 0]);
+  for (const r of [0, 1, 7]) for (const i of [0, 1, 2]) { const h = { ...g, dealer: W.dealFrom(g, r, i) }; assert.equal(W.dealer(h, r), i); assert.equal(W.dealer(h, r + 1), (i + 1) % 3); }
   assert.ok(W.clash(g, [1, 1, 0], 2)); assert.ok(!W.clash({ ...g, rule: 0 }, [1, 1, 0], 2));
 });
 test('Phase 10: τελειώνει στην πρώτη Φάση 10, λιγότεροι πόντοι κερδίζουν', () => {

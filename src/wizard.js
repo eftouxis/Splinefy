@@ -18,6 +18,8 @@ export const over = (g) => g.done.length >= g.rounds;
 export const totals = (g) => g.names.map((_, i) => sum(g.done.map((r) => pts(r.b[i], r.w[i]))));
 export const winners = (g) => { const t = totals(g), m = Math.max(...t); return g.names.filter((_, i) => t[i] === m); };
 export const dealer = (g, r) => (g.dealer + r) % g.names.length;
+/** ποιος μοιράζει στον 1ο γύρο, ώστε στον γύρο r να μοιράζει ο i: από εκεί και πέρα συνεχίζει κανονικά με τη σειρά */
+export const dealFrom = (g, r, i) => { const n = g.names.length; return (((i - r) % n) + n) % n; };
 /** σειρά που λένε την πρόβλεψη: ξεκινά ο επόμενος από αυτόν που μοιράζει */
 export const order = (g, r) => g.names.map((_, k) => (dealer(g, r) + 1 + k) % g.names.length);
 /** κανόνας ±1: το σύνολο των προβλέψεων δεν γίνεται ίσο με τις μπάζες του γύρου */
