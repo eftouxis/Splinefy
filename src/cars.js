@@ -10,17 +10,22 @@ export const icon = (c) => ({ bike: '🚲', moto: '🏍️', scoot: '🛴' })[c?
 export const twoWheel = (c) => c?.vk === 'moto' || light(c);
 /** χωρίς πινακίδα και καύσιμα: ποδήλατο, πατίνι */
 export const light = (c) => c?.vk === 'bike' || c?.vk === 'scoot';
-/** πιέσεις λάστιχων: tf μπροστά, tr πίσω = όσο βάζει · tfm, trm = το μέγιστο που γράφει το λάστιχο («MAX 65 PSI»), στη μονάδα tu ('bar' ή 'psi').
- *  → για κάθε ρόδα {v: όσο βάζει ή αλλιώς το μέγιστο, max: το v είναι μέγιστο, alt: το ίδιο στην άλλη μονάδα, top: το μέγιστο όταν υπάρχουν και τα δύο}, ή null */
-const PSI = 14.5038, pn = (v, u) => (v == null ? '–' : u === 'psi' ? String(Math.round(v)) : String(Math.round(v * 10) / 10).replace('.', ','));
-/** από τον αριθμό φαίνεται η μονάδα: ως 12 είναι bar (και τα πιο σκληρά ποδηλάτου), από εκεί και πάνω psi */
-export const tyreUnit = (v) => (v > 12 ? 'psi' : 'bar');
+/** πιέσεις λάστιχων, όπως τις έγραψε: tf μπροστά, tr πίσω · tfl, trl φορτωμένο · tfm, trm το μέγιστο που γράφει το λάστιχο («MAX 65 PSI»).
+ *  Η μονάδα φαίνεται από τον αριθμό: ως 12 είναι bar, από εκεί και πάνω psi. Δείχνονται πάντα σε psi, με τα bar από κάτω */
+const PSI = 14.5038;
+export const TYRE = ['tf', 'tr', 'tfl', 'trl', 'tfm', 'trm'];
+export const isBar = (v) => v <= 12;
+export const toPsi = (v) => (v == null ? null : isBar(v) ? Math.round(v * PSI) : v);
+const cm = (v) => String(v).replace('.', ','), toBar = (v) => (isBar(v) ? v : Math.round((v / PSI) * 10) / 10);
+/** → για κάθε ρόδα {v: psi, bar, max: το v είναι το μέγιστο γιατί δεν έγραψε πίεση, load: φορτωμένο, top: το μέγιστο όταν υπάρχει και πίεση}, ή null */
 export function tyres(c) {
-  if (!c || [c.tf, c.tr, c.tfm, c.trm].every((v) => v == null)) return null;
-  const u = c.tu || 'bar', u2 = u === 'psi' ? 'bar' : 'psi', own = (v) => (v == null ? '–' : String(v).replace('.', ','));
-  const one = (v, m) => { const x = v ?? m; return { v: own(x), max: v == null && m != null, alt: pn(x == null ? null : u === 'psi' ? x / PSI : x * PSI, u2), top: v != null && m != null ? own(m) : '' }; };
-  return { f: one(c.tf, c.tfm), r: one(c.tr, c.trm), u, u2 };
+  if (!c || TYRE.every((k) => c[k] == null)) return null;
+  const one = (v, l, m) => { const x = v ?? m, p = (y) => (y == null ? '' : cm(toPsi(y))); return { v: p(x) || '–', bar: x == null ? '' : cm(toBar(x)), max: v == null && m != null, load: p(l), top: v != null ? p(m) : '' }; };
+  return { f: one(c.tf, c.tfl, c.tfm), r: one(c.tr, c.trl, c.trm) };
 }
+/** στοιχεία & ανταλλακτικά: [πεδίο, όνομα] που ταιριάζουν στο είδος του οχήματος */
+export const specs = (c) => [['ztyre', 'Διάσταση λάστιχου'], light(c) || c?.vk === 'moto' ? ['ztube', 'Σαμπρέλα'] : null, ['zpads', 'Τακάκια'],
+  ...(light(c) ? [] : [['zoil', 'Λάδι κινητήρα'], ['zbulb', 'Λάμπες']]), ...(light(c) || c?.vk === 'moto' ? [] : [['zwip', 'Υαλοκαθαριστήρες']]), ['zvin', 'Αριθμός πλαισίου']].filter(Boolean);
 /** φωτογραφίες (type cph): του οχήματος (note = null) ή μιας σημείωσης, πρώτα οι πιο νέες */
 export const photos = (carId, note = null) => records('cph', SP).filter((p) => p.car === carId && (p.note || null) === note).sort((a, b) => (b.at || 0) - (a.at || 0));
 export const photo = (id) => records('cph', SP).find((p) => p.id === id);

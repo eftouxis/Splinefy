@@ -58,30 +58,42 @@ function notesHtml(c) {
 /** πιέσεις λάστιχων στη σελίδα του οχήματος: πάτημα = αλλαγή */
 function tyresHtml(c) {
   const p = K.tyres(c); if (!p && c.sold) return '';
-  return `<div class="list" style="margin-bottom:12px"><div class="item" data-tyres>${p ? `<div class="grow"><div class="t">Πιέσεις λάστιχων</div></div>${[['Μπροστά', p.f], ['Πίσω', p.r]].map(([l, x]) => `<div style="text-align:center;min-width:78px;align-self:flex-start"><div class="small muted">${l}</div>${x.max ? '<span class="small">έως</span> ' : ''}<b>${x.v}</b> <span class="small">${p.u}</span><div class="small muted">${x.alt} ${p.u2}</div>${x.top ? `<div class="small muted">έως ${x.top}</div>` : ''}</div>`).join('')}` : '<div class="dot">+</div><div class="grow t" style="color:var(--teal)">Πιέσεις λάστιχων</div>'}</div></div>`;
+  const col = (l, x) => `<div style="text-align:center;min-width:78px;align-self:flex-start"><div class="small muted">${l}</div>${x.max ? '<span class="small">έως</span> ' : ''}<b>${x.v}</b> <span class="small">psi</span>${x.bar ? `<div class="small muted">${x.bar} bar</div>` : ''}${x.load ? `<div class="small">φορτωμένο <b>${x.load}</b></div>` : ''}${x.top ? `<div class="small muted">έως ${x.top}</div>` : ''}</div>`;
+  return `<div class="list" style="margin-bottom:12px"><div class="item" data-tyres>${p ? `<div class="grow"><div class="t">Πιέσεις λάστιχων</div></div>${col('Μπροστά', p.f)}${col('Πίσω', p.r)}` : '<div class="dot">+</div><div class="grow t" style="color:var(--teal)">Πιέσεις λάστιχων</div>'}</div></div>`;
 }
-const tyreLine = (c) => { const p = K.tyres(c); return p ? `      <div class="small" style="margin-top:8px">Λάστιχα: μπροστά ${p.f.max ? 'έως ' : ''}<b>${p.f.v}</b> · πίσω ${p.r.max ? 'έως ' : ''}<b>${p.r.v}</b> ${p.u}</div>` : ''; };
+const tyreLine = (c) => { const p = K.tyres(c); return p ? `      <div class="small" style="margin-top:8px">Λάστιχα: μπροστά ${p.f.max ? 'έως ' : ''}<b>${p.f.v}</b> · πίσω ${p.r.max ? 'έως ' : ''}<b>${p.r.v}</b> psi</div>` : ''; };
+/** στοιχεία & ανταλλακτικά: φαίνονται μόνο όσα έχει γράψει */
+function specsHtml(c) {
+  const l = K.specs(c).filter(([k]) => c[k]); if (!l.length && c.sold) return '';
+  return `<h2>🔩 Στοιχεία & ανταλλακτικά</h2><div class="list" style="margin-bottom:12px" data-specs>${l.map(([k, n]) => `<div class="item"><div class="grow"><div class="s">${n}</div><div class="t" style="white-space:normal;overflow-wrap:anywhere">${esc(c[k])}</div></div></div>`).join('')}<div class="item"><div class="dot">${l.length ? '✎' : '+'}</div><div class="grow t" style="color:var(--teal)">${l.length ? 'Αλλαγή' : 'Στοιχεία & ανταλλακτικά'}</div></div></div>`;
+}
+function specSheet(ui, c) {
+  const F = K.specs(c);
+  sheet(`<div class="mid">${K.icon(c)} Στοιχεία & ανταλλακτικά · ${esc(c.name)}</div><div style="margin-top:10px">${F.map(([k, n]) => `<label class="f"><span>${n}</span><input name="${k}" autocomplete="off" value="${esc(c[k] || '')}"></label>`).join('')}</div>
+    <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
+    el.querySelector('[data-no]').onclick = close;
+    el.querySelector('[data-ok]').onclick = async () => { await store.put('shared', c.id, Object.fromEntries(F.map(([k]) => [k, el.querySelector(`[name=${k}]`).value.trim() || null]))); close(); ui.toast('Αποθηκεύτηκε ✓'); };
+  });
+}
 function photosHtml(c) {
   const l = K.photos(c.id); if (!l.length && c.sold) return '';
   return `<h2>📷 Φωτογραφίες</h2><div class="cphs">${l.map((p) => PH.thumb(p)).join('')}<button class="cph-add" data-addph aria-label="Νέα φωτογραφία">+</button></div>`;
 }
 function tyreSheet(ui, c) {
-  const cm = (v) => (v == null ? '' : String(v).replace('.', ',')); let tu = c.tu || (K.light(c) ? 'psi' : 'bar'), mine = !!c.tu;
-  sheet(`<div class="mid">${K.icon(c)} Πιέσεις λάστιχων · ${esc(c.name)}</div>
-    <div class="small muted" style="margin:10px 2px 6px">Όσο βάζω</div><div class="grid2"><label class="f"><span>Μπροστά</span><input name="tf" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c.tf))}"></label><label class="f"><span>Πίσω</span><input name="tr" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c.tr))}"></label></div>
-    <div class="small muted" style="margin:0 2px 6px">Μέγιστο που γράφει το λάστιχο (MAX)</div><div class="grid2"><label class="f"><span>Μπροστά</span><input name="tfm" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c.tfm))}"></label><label class="f"><span>Πίσω</span><input name="trm" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(cm(c.trm))}"></label></div>
-    <div class="seg" data-seg="tu" style="margin-bottom:12px"><button type="button" data-val="bar">bar</button><button type="button" data-val="psi">psi</button></div>
+  const val = (k) => (c[k] == null ? '' : String(c[k]).replace('.', ','));
+  const two = (title, a, b) => `<div class="small muted" style="margin:10px 2px 6px">${title}</div><div class="grid2">${[[a, 'Μπροστά'], [b, 'Πίσω']].map(([k, l]) => `<label class="f"><span>${l} <span data-h="${k}"></span></span><input name="${k}" inputmode="decimal" data-nocalc autocomplete="off" value="${esc(val(k))}"></label>`).join('')}</div>`;
+  sheet(`<div class="mid">${K.icon(c)} Πιέσεις λάστιχων (psi) · ${esc(c.name)}</div>
+    ${two('Πίεση (INFLATE TO)', 'tf', 'tr')}${two('Φορτωμένο', 'tfl', 'trl')}${two('Μέγιστο (MAX)', 'tfm', 'trm')}
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
-    const g = (n) => { const v = el.querySelector(`[name=${n}]`).value.trim(); return v ? parseAmount(v, true) : null; };
-    const draw = () => el.querySelectorAll('[data-val]').forEach((b) => b.classList.toggle('on', b.dataset.val === tu)); draw();
-    el.querySelector('[data-seg]').addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.val; if (v) { tu = v; mine = true; draw(); } });
-    el.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { const v = g(i.name); if (v && !mine) { tu = K.tyreUnit(v); draw(); } }));      // 2,3 → bar, 50 → psi, μέχρι να διαλέξει ο ίδιος
+    const g = (k) => { const v = el.querySelector(`[name=${k}]`).value.trim(); return (v && parseAmount(v, true)) || null; };
+    const hint = (k) => { const v = g(k); el.querySelector(`[data-h=${k}]`).innerHTML = v && K.isBar(v) ? `<b style="color:var(--teal)">bar = ${K.toPsi(v)} psi</b>` : ''; };      // 2,3 → κατάλαβε bar και το λέει αμέσως
+    K.TYRE.forEach((k) => { hint(k); el.querySelector(`[name=${k}]`).addEventListener('input', () => hint(k)); });
     if (!K.tyres(c)) el.querySelector('[name=tf]').focus();
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
-      const [tf, tr, tfm, trm] = ['tf', 'tr', 'tfm', 'trm'].map((n) => g(n) || null);
-      if ((tf && tfm && tf > tfm) || (tr && trm && tr > trm)) { ui.toast('Η πίεση είναι πάνω από το μέγιστο του λάστιχου', 4000); return; }
-      await store.put('shared', c.id, { tf, tr, tfm, trm, tu: tf || tr || tfm || trm ? tu : null }); close(); ui.toast('Αποθηκεύτηκε ✓');
+      const x = Object.fromEntries(K.TYRE.map((k) => [k, g(k)])), P = (k) => K.toPsi(x[k]) || 0;
+      if ([['tf', 'tfl', 'tfm'], ['tr', 'trl', 'trm']].some(([a, l, m]) => x[m] && Math.max(P(a), P(l)) > P(m))) { ui.toast('Η πίεση είναι πάνω από το μέγιστο του λάστιχου', 4000); return; }
+      await store.put('shared', c.id, { ...x, tu: null }); close(); ui.toast('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -180,6 +192,7 @@ const detail = {
     ${tyresHtml(c)}
     ${notesHtml(c)}
     ${photosHtml(c)}
+    ${specsHtml(c)}
     ${rows ? `<div class="card" style="overflow-x:auto"><table class="t st"><tr><th>Έτος</th><th class="r">km</th>${bike ? '' : '<th class="r">Καύσιμα</th>'}${hasP ? '<th class="r">l/100</th>' : ''}${hasG ? '<th class="r">kg/100</th>' : ''}<th class="r">${bike ? 'Σέρβις' : 'Συνεργ.'}</th><th class="r">Σύνολο</th><th class="r">€/km</th></tr>${rows}</table>
       <div class="small muted" style="margin-top:6px">ποσά σε € · πάτα ένα ποσό για τις κινήσεις του</div></div>` : ''}
     ${K.isBi(id) ? `<div class="note small" style="margin-bottom:12px">⛽ Το ${esc(c.name)} καίει αέριο και βενζίνη. Η κατανάλωση μετράει ανά 100 km συνολικής οδήγησης: π.χ. «kg/100: 5» και «l/100: 1» σημαίνει ότι κάθε 100 km θέλουν περίπου 5 kg αέριο <b>και</b> 1 λίτρο βενζίνη. Το πιο χρήσιμο νούμερο είναι το €/100 km (τι κοστίζουν τα καύσιμα ανά 100 km). Αρκεί να γράφεις σε κάθε γέμισμα τι έβαλες και πόσο, και τα χιλιόμετρα του κοντέρ όποτε μπορείς.</div>` : ''}
@@ -203,6 +216,7 @@ const detail = {
     PH.paint(root);
     root.querySelectorAll('[data-ph]').forEach((i) => { if (!i.closest('[data-note]')) i.addEventListener('click', () => PH.view(ui, i.dataset.ph)); });
     root.querySelector('[data-addph]')?.addEventListener('click', () => PH.addSheet(ui, K.car(id)));
+    root.querySelector('[data-specs]')?.addEventListener('click', () => specSheet(ui, K.car(id)));
     root.querySelector('[data-tyres]')?.addEventListener('click', () => tyreSheet(ui, K.car(id)));
     root.querySelector('[data-addnote]')?.addEventListener('click', () => noteSheet(ui, id, null));
     root.querySelector('[data-editcar]')?.addEventListener('click', () => carSheet(ui, K.car(id)));

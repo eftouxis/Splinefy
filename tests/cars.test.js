@@ -25,11 +25,15 @@ test('τίτλος σημείωσης: δικός της, αλλιώς βγαί�
   assert.deepEqual(K.noteParts({ text: 'τρίζει' }), { title: 'τρίζει', body: '' });
   const long = 'λέξη '.repeat(40).trim(); const p = K.noteParts({ text: long }); assert.equal(p.body, long); assert.ok(p.title.length <= 61);
 });
-test('πιέσεις λάστιχων: μπροστά και πίσω, και στις δύο μονάδες', () => {
+test('πιέσεις λάστιχων: πάντα σε psi, το 2,3 το καταλαβαίνει ως bar', () => {
   assert.equal(K.tyres({ name: 'Κόκκινο' }), null);
-  assert.deepEqual(K.tyres({ tf: 2.3, tr: 2, tu: 'bar' }), { f: { v: '2,3', max: false, alt: '33', top: '' }, r: { v: '2', max: false, alt: '29', top: '' }, u: 'bar', u2: 'psi' });
-  assert.deepEqual(K.tyres({ tf: 50, tfm: 65, trm: 65, tu: 'psi' }), { f: { v: '50', max: false, alt: '3,4', top: '65' }, r: { v: '65', max: true, alt: '4,5', top: '' }, u: 'psi', u2: 'bar' });
-  assert.equal(K.tyreUnit(2.25), 'bar'); assert.equal(K.tyreUnit(32), 'psi');
+  assert.deepEqual(K.tyres({ tf: 2.3, tr: 30, tfl: 2.5 }), { f: { v: '33', bar: '2,3', max: false, load: '36', top: '' }, r: { v: '30', bar: '2,1', max: false, load: '', top: '' } });
+  assert.deepEqual(K.tyres({ tf: 50, tfm: 65, trm: 65 }), { f: { v: '50', bar: '3,4', max: false, load: '', top: '65' }, r: { v: '65', bar: '4,5', max: true, load: '', top: '' } });
+  assert.equal(K.tyres({ tfl: 40 }).f.load, '40');
+});
+test('στοιχεία & ανταλλακτικά: μόνο όσα έχει το είδος', () => {
+  const f = (vk) => K.specs({ vk }).map((x) => x[0]);
+  assert.ok(f('bike').includes('ztube') && !f('bike').includes('zoil')); assert.ok(f().includes('zwip') && !f().includes('ztube')); for (const k of [undefined, 'moto', 'bike', 'scoot']) assert.ok(f(k).includes('zvin'));
 });
 test('φωτογραφίες: του οχήματος χωριστά από του προβλήματος, κύρια η πρώτη ή όποια διάλεξε', async () => {
   const store = await fresh('2026-05-20T12:00:00'); const put = (id, f) => store.put('shared', id, f);
