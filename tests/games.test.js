@@ -19,6 +19,11 @@ test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', (
   assert.equal(W.turn(q, x), 0); assert.equal(W.banned(q, x, 0), 1); assert.equal(W.banned({ ...q, rule: 0 }, x, 0), null);
   assert.equal(W.banned(q, { ...x, b: [0, 2, 1] }, 0), null);
   x.s[0] = true; assert.equal(W.turn(q, x), null); assert.equal(W.turn(q, { ...x, e: 2 }), 2);
+  let y = { id: 'q', r: 1, ph: 'b', b: [0, 0, 0], w: [0, 0, 0], wt: false, s: [false, false, false] };      // αναίρεση: ένα βήμα κάθε φορά
+  assert.equal(W.back(q, y), null); assert.equal(W.canUndo({ ...q, done: [] }, y), ''); assert.equal(W.canUndo({ ...q, done: [{}] }, y), 'round'); assert.equal(W.canUndo({ ...q, done: [{}] }, { ...y, re: true }), '');
+  y = W.stepTo(y, (z) => { z.b[1] = 2; z.s[1] = true; }); y = W.stepTo(y, (z) => { z.b[1] = 1; }); y = W.stepTo(y, (z) => { z.ph = 'w'; });
+  y = W.back(q, y); assert.deepEqual([y.ph, y.b[1]], ['b', 1]); y = W.back(q, y); assert.equal(y.b[1], 2); y = W.back(q, y); assert.deepEqual([y.s[1], y.u.length], [false, 0]);
+  assert.deepEqual(W.back(q, { ...y, b: [0, 2, 1], s: [false, true, true] }).s, [false, true, false]);      // πρόχειρο χωρίς βήματα (παλιότερη έκδοση)
   const p = W.shift([0, 1, 2], 0, 2), h = { ...g, rounds: 5, ...W.reorder(g, p) };      // ο πρώτος πάει τελευταίος
   assert.deepEqual(p, [1, 2, 0]); assert.deepEqual(h.names, ['Δύο', 'Τρία', 'Ένα']); assert.deepEqual(W.totals(h), [50, 40, 20]);
   assert.equal(h.names[W.dealer(h, 2)], g.names[W.dealer(g, 2)]);

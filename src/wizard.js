@@ -36,10 +36,30 @@ export const create = (f) => store.put(SP, null, { type: 'wiz', d: today(), at: 
 
 const KEY = 'wizDraft', zeros = (g) => g.names.map(() => 0);
 /** ο τρέχων γύρος: ph b = προβλέψεις, w = μπάζες · wt: οι μπάζες πειράχτηκαν (αλλιώς ξεκινούν από την πρόβλεψη)
- * s: ποιοι είπαν πρόβλεψη (το 0 είναι κι αυτό πρόβλεψη) · e: ποιου η πρόβλεψη διορθώνεται */
+ * s: ποιοι είπαν πρόβλεψη (το 0 είναι κι αυτό πρόβλεψη) · e: ποιου η πρόβλεψη διορθώνεται
+ * u: τα προηγούμενα βήματα για την αναίρεση · re: ο γύρος είχε γραφτεί και ξανάνοιξε */
 export function draft(g) {
   let x = null; try { x = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* */ }
   return x && x.id === g.id && x.r === g.done.length && x.b?.length === g.names.length ? { ...x, s: x.s || x.b.map((v) => x.ph === 'w' || v > 0) } : { id: g.id, r: g.done.length, ph: 'b', b: zeros(g), w: zeros(g), wt: false, s: g.names.map(() => false) };
+}
+const snap = ({ ph, b, w, wt, s, e }) => ({ ph, b: [...b], w: [...w], wt, s: [...s], e: e ?? null });
+/** το πρόχειρο μετά την αλλαγή fn, με το προηγούμενο βήμα φυλαγμένο */
+export function stepTo(x, fn) { const y = { ...x, ...snap(x), u: [...(x.u || []), snap(x)].slice(-40) }; fn(y); return y; }
+/** ένα βήμα πίσω μέσα στον γύρο · null = δεν έχει άλλο */
+export function back(g, x) {
+  const u = x.u || []; if (u.length) return { ...x, ...u[u.length - 1], u: u.slice(0, -1) };
+  if (x.ph === 'w') return { ...x, ph: 'b', e: null };
+  const i = order(g, x.r).filter((k) => x.s[k]).pop(); if (i === undefined) return null;
+  return { ...x, e: null, s: x.s.map((v, k) => v && k !== i), b: x.b.map((v, k) => (k === i ? 0 : v)) };
+}
+/** τι κάνει η «Αναίρεση»: 'step' μέσα στον γύρο, 'round' ανοίγει ξανά τον τελευταίο γραμμένο (μία φορά, για να μη σβήνονται γύροι στη σειρά) */
+export const canUndo = (g, x) => (back(g, x) ? 'step' : g.done.length && !x.re ? 'round' : '');
+export async function undo(g) {
+  const x = draft(g), k = canUndo(g, x); if (k === 'step') { setDraft(back(g, x)); return; }
+  if (k !== 'round') return;
+  const d = g.done[g.done.length - 1];
+  setDraft({ id: g.id, r: g.done.length - 1, ph: 'w', b: [...d.b], w: [...d.w], wt: true, s: d.b.map(() => true), e: null, u: [], re: true });
+  await store.put(SP, g.id, { done: g.done.slice(0, -1) });
 }
 /** ποιος λέει τώρα πρόβλεψη · null = είπαν όλοι */
 export const turn = (g, x) => x.e ?? order(g, x.r).find((i) => !x.s[i]) ?? null;
@@ -50,7 +70,7 @@ export function banned(g, x, i) {
 }
 /** νέα σειρά σε παρτίδα που παίζεται, μαζί με τον γύρο που γράφεται τώρα · v: άλλα πεδία που αλλάζουν μαζί */
 export function reseat(g, p, v = {}) {
-  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]), s: p.map((i) => x.s[i]), e: x.e == null ? null : p.indexOf(x.e) });
+  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]), s: p.map((i) => x.s[i]), e: x.e == null ? null : p.indexOf(x.e), u: [] });
   return store.put(SP, g.id, { ...reorder(g, p), ...v });
 }
 export function setDraft(x) { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch (_) { /* */ } }
