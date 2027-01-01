@@ -38,8 +38,10 @@ export function bindPayCard(root, ui) {
 // πάτημα σε ειδοποίηση: γίνεται μία φορά και η διεύθυνση φεύγει από το ιστορικό
 let acting = null;
 async function act(h, ui) {
-  if (acting === h) return; acting = h; setTimeout(() => { acting = null; }, 1500);
   const { k, ok } = readLink(h), i = k.indexOf('/'), what = k.slice(0, i), id = k.slice(i + 1);
+  // το κινητό δίνει την ίδια σελίδα δύο φορές (applyHash και takeHash): η «Αλλαγή» ξανανοίγει τη φόρμα, οι άλλες γίνονται μία φορά
+  if (acting === h && what !== 'edit') { ui.replace('#/'); return; }
+  acting = h; setTimeout(() => { acting = null; }, 1500);
   await G.run();                                                   // ό,τι μπαίνει μόνο του μπαίνει πρώτα: η «Αλλαγή» ανοίγει την κίνηση
   const r = G.txOf(id), x = G.find(id);
   if (what === 'edit' && (r || x)) { ui.replace(r ? `#/edit/${r._sp}/${r.id}` : G.formHash(x)); return; }
