@@ -2,11 +2,10 @@
 // και οι σύνδεσμοι των ειδοποιήσεων #/pay/edit|undo|skip|put/<id>
 import { esc, eur, today, addDays, dShort, readLink } from '../util.js';
 import * as G from '../gwallet.js';
-import { isApp, appVersion, getApk } from '../native.js';
+import { isApp } from '../native.js';
 import { done } from '../done.js';
 import { icon } from './common.js';
 
-const APK = 31;
 const allowed = () => { try { return !!window.SplinefyApp.payAllowed(); } catch (_) { return false; } };
 const when = (x) => { const t = today(), h = new Date(x.at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false }); return `${x.d === t ? 'σήμερα' : x.d === addDays(t, -1) ? 'χθες' : dShort(x.d)} ${h}`; };
 const money = (x) => (x.eu ? eur(x.a) : `${x.a.toFixed(2).replace('.', ',')} ${esc(x.cur)}`);
@@ -68,7 +67,7 @@ export default {
     const list = l.length ? `<h2>Καταστήματα που θυμάται</h2><div class="list">${l.map(([k, r]) => `<div class="item" style="display:block"><div style="overflow-wrap:anywhere"><b>${esc(r.n)}</b> <span class="small muted">${esc(r.c || '')} · ${esc(G.forTxt(r.f))}</span>${r.s && r.s !== r.n ? `<div class="small muted">${esc(r.s)}</div>` : ''}</div>
       <div class="row" style="gap:8px;margin-top:6px"><div class="seg grow" data-gwk="${esc(k)}"><button type="button" data-ask="" class="${r.ask ? '' : 'on'}">Μόνο του</button><button type="button" data-ask="1" class="${r.ask ? 'on' : ''}">Να ρωτάει</button></div><button class="btn sm ghost" data-forget="${esc(k)}" style="width:auto">Ξέχνα το</button></div></div>`).join('')}</div>` : '';
     if (!isApp) return `${top}<div class="card">Δουλεύει μόνο στην εφαρμογή για Android.</div>${list}`;
-    if (!G.ready()) return `${top}<div class="card">Χρειάζεται η νέα έκδοση της εφαρμογής (${APK}, έχεις ${appVersion()}).<button class="btn primary" data-apk style="width:100%;margin-top:10px">Λήψη</button></div>${list}`;
+    if (!G.ready()) return `${top}<div class="card">Δεν είναι διαθέσιμο ακόμα σε αυτό το κινητό.</div>${list}`;
     return `${top}${allowed() ? `<div class="card"><label class="row" style="gap:10px"><input type="checkbox" data-on style="width:auto" ${G.on() ? 'checked' : ''}><span class="grow">Έξοδα από τις πληρωμές με το κινητό</span></label>
       <div class="small muted" style="margin-top:8px">Την πρώτη φορά σε κάθε κατάστημα ρωτάει. Μετά μπαίνει μόνο του.</div></div>` : steps()}${payCard()}${list}`;
   },
@@ -76,7 +75,7 @@ export default {
     if (link) { act(link, ui); return; }
     G.conf();                     // πριν δοθεί η άδεια: το κινητό διαβάζει τότε και όσες ειδοποιήσεις είναι ήδη στην οθόνη
     const S = window.SplinefyApp, on = (q, f) => root.querySelector(q)?.addEventListener('click', f);
-    on('[data-back]', () => ui.back()); on('[data-apk]', getApk); on('[data-allow]', () => S.payAllow()); on('[data-info]', () => S.appInfo());
+    on('[data-back]', () => ui.back()); on('[data-allow]', () => S.payAllow()); on('[data-info]', () => S.appInfo());
     root.querySelector('[data-on]')?.addEventListener('change', async (e) => { await G.setOn(e.target.checked); G.conf(); });
     root.querySelectorAll('[data-gwk]').forEach((s) => s.addEventListener('click', async (e) => { const v = e.target.dataset.ask; if (v === undefined) return; await G.setAsk(s.dataset.gwk, !!v); G.conf(); ui.render(); }));
     root.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => { await G.forget(b.dataset.forget); G.conf(); ui.toast('Την επόμενη φορά θα ρωτήσει'); ui.render(); }));

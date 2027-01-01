@@ -30,18 +30,6 @@ public class Bridge {
     /** 🧸 widget «Ήρθε / Έφυγε»: {name, in, out, hin | open: {at (ms), from, hout}} */
     @JavascriptInterface public void sitter(String json) { SitterWidget.save(a, json); }
 
-    /** 💳 expenses from Google Wallet (PayListener): may we read notifications, and Android's page where that is allowed */
-    @JavascriptInterface public boolean payAllowed() { return PayListener.allowed(a); }
-    @JavascriptInterface public void payAllow() { a.runOnUiThread(a::payAllow); }
-    /** Android's page of this app: there «⋮ → allow restricted settings», which an app from outside the Play Store needs first */
-    @JavascriptInterface public void appInfo() {
-        a.runOnUiThread(() -> { try { a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()))); } catch (Exception ignored) { } });
-    }
-    /** {on, tok, known}, the payments not answered yet, and «this one is answered» (false = undo) */
-    @JavascriptInterface public void payConf(String json) { PayListener.conf(a, json); }
-    @JavascriptInterface public String pays() { return PayListener.waiting(a); }
-    @JavascriptInterface public void payMark(String id, boolean done) { PayListener.mark(a, id, done); }
-
     /** the page a widget / notification asked for (once), "" if none */
     @JavascriptInterface public String takeHash() { return a.takeHash(); }
 
