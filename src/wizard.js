@@ -44,35 +44,56 @@ export const players = () => store.records('wizp', [SP])[0]?.list || [];
 export const setPlayers = (list) => store.put(SP, 'wizp', { type: 'wizp', list });
 export const create = (f) => store.put(SP, null, { type: 'wiz', d: today(), at: Date.now(), done: [], ...f });
 
-const KEY = 'wizDraft', zeros = (g) => g.names.map(() => 0);
-/** ο τρέχων γύρος: ph b = προβλέψεις, w = μπάζες · wt: οι μπάζες πειράχτηκαν (αλλιώς ξεκινούν από την πρόβλεψη)
- * s: ποιοι είπαν πρόβλεψη (το 0 είναι κι αυτό πρόβλεψη) · e: ποιου η πρόβλεψη διορθώνεται
+const KEY = 'wizDraft', PREV = 'wizPrev', zeros = (g) => g.names.map(() => 0);
+/** ο τρέχων γύρος: ph b = προβλέψεις, w = μπάζες · k: ποιων οι μπάζες μπήκαν (των άλλων το w είναι η προεπιλογή, δηλαδή η πρόβλεψη)
+ * s: ποιοι είπαν πρόβλεψη (το 0 είναι κι αυτό πρόβλεψη) · e: ποιου ο αριθμός διορθώνεται
  * u: τα προηγούμενα βήματα για την αναίρεση · re: ο γύρος είχε γραφτεί και ξανάνοιξε */
 export function draft(g) {
   let x = null; try { x = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* */ }
-  return x && x.id === g.id && x.r === g.done.length && x.b?.length === g.names.length ? { ...x, s: x.s || x.b.map((v) => x.ph === 'w' || v > 0) } : { id: g.id, r: g.done.length, ph: 'b', b: zeros(g), w: zeros(g), wt: false, s: g.names.map(() => false) };
+  return x && x.id === g.id && x.r === g.done.length && x.b?.length === g.names.length ? { ...x, s: x.s || x.b.map((v) => x.ph === 'w' || v > 0), k: x.k || x.b.map(() => false), ...(x.k ? {} : { u: [], w: [...x.b] }) } : { id: g.id, r: g.done.length, ph: 'b', b: zeros(g), w: zeros(g), s: g.names.map(() => false), k: g.names.map(() => false) };
 }
-const snap = ({ ph, b, w, wt, s, e }) => ({ ph, b: [...b], w: [...w], wt, s: [...s], e: e ?? null });
+const snap = ({ ph, b, w, s, k, e }) => ({ ph, b: [...b], w: [...w], s: [...s], k: [...k], e: e ?? null });
 /** το πρόχειρο μετά την αλλαγή fn, με το προηγούμενο βήμα φυλαγμένο */
 export function stepTo(x, fn) { const y = { ...x, ...snap(x), u: [...(x.u || []), snap(x)].slice(-40) }; fn(y); return y; }
 /** ένα βήμα πίσω μέσα στον γύρο · null = δεν έχει άλλο */
 export function back(g, x) {
   const u = x.u || []; if (u.length) return { ...x, ...u[u.length - 1], u: u.slice(0, -1) };
-  if (x.ph === 'w') return { ...x, ph: 'b', e: null };
+  if (x.ph === 'w') { const j = order(g, x.r).filter((i) => x.k[i]).pop(); return j === undefined ? { ...x, ph: 'b', e: null } : { ...x, e: null, k: x.k.map((v, i) => v && i !== j) }; }
   const i = order(g, x.r).filter((k) => x.s[k]).pop(); if (i === undefined) return null;
   return { ...x, e: null, s: x.s.map((v, k) => v && k !== i), b: x.b.map((v, k) => (k === i ? 0 : v)) };
 }
-/** τι κάνει η «Αναίρεση»: 'step' μέσα στον γύρο, 'round' ανοίγει ξανά τον τελευταίο γραμμένο (μία φορά, για να μη σβήνονται γύροι στη σειρά) */
-export const canUndo = (g, x) => (back(g, x) ? 'step' : g.done.length && !x.re ? 'round' : '');
+/** τι κάνει η «Αναίρεση»: 'step' μέσα στον γύρο, 'round' ανοίγει ξανά τον τελευταίο γραμμένο (μία φορά, για να μη σβήνονται γύροι στη σειρά).
+ *  Παρτίδα που τελείωσε δεν έχει αναίρεση: ό,τι είναι λάθος διορθώνεται από τον Πίνακα */
+export const canUndo = (g, x) => (over(g) ? '' : back(g, x) ? 'step' : g.done.length && !x.re ? 'round' : '');
 export async function undo(g) {
   const x = draft(g), k = canUndo(g, x); if (k === 'step') { setDraft(back(g, x)); return; }
   if (k !== 'round') return;
   const d = g.done[g.done.length - 1];
-  setDraft({ id: g.id, r: g.done.length - 1, ph: 'w', b: [...d.b], w: [...d.w], wt: true, s: d.b.map(() => true), e: null, u: [], re: true });
+  let p = null; try { p = JSON.parse(localStorage.getItem(PREV)); } catch (_) { /* */ }
+  const r = g.done.length - 1, same = p?.x?.id === g.id && p.x.r === r && p.t === d.t && `${p.b}|${p.w}` === `${d.b}|${d.w}`;      // ο γύρος δεν διορθώθηκε στο μεταξύ
+  const o = order(g, r), yes = d.b.map(() => true);
+  setDraft({ ...(same ? p.x : { id: g.id, r, ph: 'w', b: [...d.b], w: [...d.w], s: yes, k: yes.map((_, i) => o.indexOf(i) < o.length - 2), e: null, u: [] }), re: true });
   await store.put(SP, g.id, { done: g.done.slice(0, -1) });
 }
 /** ποιος λέει τώρα πρόβλεψη · null = είπαν όλοι */
-export const turn = (g, x) => x.e ?? order(g, x.r).find((i) => !x.s[i]) ?? null;
+export const turn = (g, x) => x.e ?? order(g, x.r).find((i) => !(x.ph === 'w' ? x.k : x.s)[i]) ?? null;
+/** από τις προβλέψεις στις μπάζες: προεπιλογή του καθενός η πρόβλεψή του */
+export const toTricks = (x) => { x.w = x.w.map((v, i) => (x.k[i] ? v : x.b[i])); x.ph = 'w'; x.e = null; };
+/** όσες μπάζες μένουν για τον i, αφού βγουν όσες μπήκαν στους άλλους */
+export const most = (x, i) => x.r + 1 - sum(x.w.filter((_, j) => x.k[j] && j !== i));
+/** ο i έκανε v μπάζες. Ό,τι βγαίνει μόνο του συμπληρώνεται: του τελευταίου είναι όσες μένουν, και αν δεν μένει καμία οι υπόλοιποι έχουν 0. true = μπήκαν όλες */
+export function take(x, i, v) {
+  x.w[i] = v; x.k[i] = true; x.e = null;
+  const rest = x.k.map((y, j) => (y ? -1 : j)).filter((j) => j >= 0), left = most(x, -1);
+  if (rest.length === 1 || left === 0) for (const j of rest) { x.w[j] = left; x.k[j] = true; }
+  return x.k.every(Boolean);
+}
+/** ο γύρος τελείωσε: γράφεται στην παρτίδα · was: το πρόχειρο πριν από το τελευταίο πάτημα, για την αναίρεση */
+export async function close(g, x, was) {
+  const d = { b: x.b, w: x.w, t: Date.now() };
+  try { localStorage.setItem(PREV, JSON.stringify({ t: d.t, b: d.b, w: d.w, x: was })); } catch (_) { /* */ }
+  await store.put(SP, g.id, { done: [...g.done, d] });
+}
 /** κανόνας ±1: τι δεν επιτρέπεται να πει ο i, που προβλέπει τελευταίος · null = ό,τι θέλει */
 export function banned(g, x, i) {
   const n = x.r + 1, left = n - sum(x.b.filter((_, k) => k !== i));
@@ -80,7 +101,7 @@ export function banned(g, x, i) {
 }
 /** νέα σειρά σε παρτίδα που παίζεται, μαζί με τον γύρο που γράφεται τώρα · v: άλλα πεδία που αλλάζουν μαζί */
 export function reseat(g, p, v = {}) {
-  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]), s: p.map((i) => x.s[i]), e: x.e == null ? null : p.indexOf(x.e), u: [] });
+  const x = draft(g); setDraft({ ...x, b: p.map((i) => x.b[i]), w: p.map((i) => x.w[i]), s: p.map((i) => x.s[i]), k: p.map((i) => x.k[i]), e: x.e == null ? null : p.indexOf(x.e), u: [] });
   return store.put(SP, g.id, { ...reorder(g, p), ...v });
 }
 export function setDraft(x) { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch (_) { /* */ } }

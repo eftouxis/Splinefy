@@ -13,17 +13,22 @@ test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', (
   assert.deepEqual(W.totals(g), [20, 50, 40]); assert.deepEqual(W.winners(g), ['Δύο']); assert.ok(W.over(g));
   assert.deepEqual(W.order(g, 0), [0, 1, 2]); assert.deepEqual(W.order(g, 1), [1, 2, 0]);
   for (const r of [0, 1, 7]) for (const i of [0, 1, 2]) { const h = { ...g, dealer: W.dealFrom(g, r, i) }; assert.equal(W.dealer(h, r), i); assert.equal(W.dealer(h, r + 1), (i + 1) % 3); }
-  const x = { r: 1, b: [0, 0, 0], s: [false, false, false] }, q = { ...g, dealer: 2 };      // στον 2ο γύρο μοιράζει ο πρώτος, λέει πρώτος ο δεύτερος
+  const x = { r: 1, b: [0, 0, 0], s: [false, false, false], k: [false, false, false] }, q = { ...g, dealer: 2 };      // στον 2ο γύρο μοιράζει ο πρώτος, λέει πρώτος ο δεύτερος
   assert.equal(W.turn(q, x), 1); assert.equal(W.banned(q, x, 0), null);
   x.s[1] = true; assert.equal(W.turn(q, x), 2); x.s[2] = true; x.b[2] = 1;                  // και το 0 είναι πρόβλεψη
   assert.equal(W.turn(q, x), 0); assert.equal(W.banned(q, x, 0), 1); assert.equal(W.banned({ ...q, rule: 0 }, x, 0), null);
   assert.equal(W.banned(q, { ...x, b: [0, 2, 1] }, 0), null);
   x.s[0] = true; assert.equal(W.turn(q, x), null); assert.equal(W.turn(q, { ...x, e: 2 }), 2);
-  let y = { id: 'q', r: 1, ph: 'b', b: [0, 0, 0], w: [0, 0, 0], wt: false, s: [false, false, false] };      // αναίρεση: ένα βήμα κάθε φορά
+  let y = { id: 'q', r: 1, ph: 'b', b: [0, 0, 0], w: [0, 0, 0], s: [false, false, false], k: [false, false, false] };      // αναίρεση: ένα βήμα κάθε φορά
   assert.equal(W.back(q, y), null); assert.equal(W.canUndo({ ...q, done: [] }, y), ''); assert.equal(W.canUndo({ ...q, done: [{}] }, y), 'round'); assert.equal(W.canUndo({ ...q, done: [{}] }, { ...y, re: true }), '');
   y = W.stepTo(y, (z) => { z.b[1] = 2; z.s[1] = true; }); y = W.stepTo(y, (z) => { z.b[1] = 1; }); y = W.stepTo(y, (z) => { z.ph = 'w'; });
   y = W.back(q, y); assert.deepEqual([y.ph, y.b[1]], ['b', 1]); y = W.back(q, y); assert.equal(y.b[1], 2); y = W.back(q, y); assert.deepEqual([y.s[1], y.u.length], [false, 0]);
   assert.deepEqual(W.back(q, { ...y, b: [0, 2, 1], s: [false, true, true] }).s, [false, true, false]);      // πρόχειρο χωρίς βήματα (παλιότερη έκδοση)
+  const T0 = (r, b) => { const z = { id: 'q', r, ph: 'b', b, w: [0, 0, 0], s: [true, true, true], k: [false, false, false], e: null }; W.toTricks(z); return z; };      // μπάζες
+  let z = T0(7, [2, 3, 4]); assert.deepEqual(z.w, [2, 3, 4]); assert.equal(W.take(z, 0, 1), false); assert.equal(W.most(z, 1), 7);      // 1+3+4 = 8 κατά τύχη: δεν κλείνει μόνο του
+  assert.equal(W.take(z, 1, 5), true); assert.deepEqual(z.w, [1, 5, 2]);                     // ο τελευταίος: όσες μένουν
+  z = T0(1, [1, 0, 0]); assert.equal(W.take(z, 1, 2), true); assert.deepEqual(z.w, [0, 2, 0]);
+  assert.equal(W.canUndo({ ...q, rounds: 2 }, { ...z, r: 2 }), '');                          // τελείωσε: χωρίς αναίρεση
   const M = 60000, o = { at: 100 * M, rounds: 3, names: N }, rd = (...t) => t.map((x) => ({ b: [0, 0, 0], w: [0, 0, 0], ...(x ? { t: x * M } : {}) }));      // διάρκεια
   assert.deepEqual(W.played({ ...o, done: rd(110, 125, 165) }), { end: 165 * M, min: 65 });
   assert.equal(W.played({ ...o, done: rd(110, 800, 820) }).min, 30);                         // διάλειμμα: δεν μετράει
