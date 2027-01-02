@@ -36,6 +36,7 @@ test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', (
   assert.equal(W.played({ ...o, done: rd(0, 0, 0) }), null);
   assert.equal(W.played({ ...o, done: rd(0, 0, 0), _t: { done: `${(190 * M).toString(36).padStart(9, '0')}.000.x` } }).min, 90);      // παλιά παρτίδα
   assert.equal(W.played({ ...o, done: rd(0, 0, 160) }).min, 60);
+  assert.deepEqual(['Μαρία', 'Ελένη', 'Φρόσω', 'Άρτεμις', 'Anna', 'Νίκος', 'Αντρέας', 'Μαξ', 'Μάριο', 'Παίκτης 1'].map(W.fem), [1, 1, 1, 1, 1, 0, 0, 0, 0, 0].map(Boolean));
   const p = W.shift([0, 1, 2], 0, 2), h = { ...g, rounds: 5, ...W.reorder(g, p) };      // ο πρώτος πάει τελευταίος
   assert.deepEqual(p, [1, 2, 0]); assert.deepEqual(h.names, ['Δύο', 'Τρία', 'Ένα']); assert.deepEqual(W.totals(h), [50, 40, 20]);
   assert.equal(h.names[W.dealer(h, 2)], g.names[W.dealer(g, 2)]);

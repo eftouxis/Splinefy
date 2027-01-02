@@ -25,6 +25,9 @@ export const shift = (l, a, b) => { const o = [...l]; o.splice(b, 0, ...o.splice
 /** νέα σειρά στο τραπέζι, p[νέα θέση] = παλιά: μαζί με το όνομα πάνε προβλέψεις, μπάζες και όποιος μοιράζει τώρα */
 export const reorder = (g, p) => { const at = (l) => p.map((i) => l[i]), r = g.done.length;
   return { names: at(g.names), done: g.done.map((d) => ({ ...d, b: at(d.b), w: at(d.w) })), dealer: dealFrom(g, r, p.indexOf(dealer(g, r))) }; };
+/** γυναικείο όνομα; Από την κατάληξη: φωνήεν = γυναίκα (Μαρία, Ελένη, Φρόσω), αλλιώς άντρας (Νίκος, Μαξ, Μάριο) */
+export const fem = (name) => { const w = name.trim().split(/\s+/)[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /^(αρτεμις|ιρις|θετις|αλκηστις)$/.test(w) || /[αηωιυεaeiy]$|ου$/.test(w); };
 /** σειρά που λένε την πρόβλεψη: ξεκινά ο επόμενος από αυτόν που μοιράζει */
 export const order = (g, r) => g.names.map((_, k) => (dealer(g, r) + 1 + k) % g.names.length);
 /** κανόνας ±1: το σύνολο των προβλέψεων δεν γίνεται ίσο με τις μπάζες του γύρου */
