@@ -33,6 +33,29 @@ export const order = (g, r) => g.names.map((_, k) => (dealer(g, r) + 1 + k) % g.
 /** κανόνας ±1: το σύνολο των προβλέψεων δεν γίνεται ίσο με τις μπάζες του γύρου */
 export const clash = (g, b, n) => !!g.rule && sum(b) === n;
 
+const hit = (d, i) => d.b[i] === d.w[i], top = (a) => { const m = Math.max(...a); return { n: m, who: a.map((v, i) => (v === m ? i : -1)).filter((i) => i >= 0) }; };
+/** θέση του καθενός: 1 = πρώτος, ίδιοι πόντοι = ίδια θέση */
+export const places = (g) => { const t = totals(g); return t.map((v) => 1 + t.filter((x) => x > v).length); };
+/** 1 = προηγείται, -1 = τελευταίος, 0 = ενδιάμεσα ή όλοι ίσοι */
+export const marks = (g) => { const t = totals(g), a = Math.max(...t), z = Math.min(...t); return t.map((v) => (!g.done.length || a === z ? 0 : v === a ? 1 : v === z ? -1 : 0)); };
+/** σωστές προβλέψεις στη σειρά μέχρι και τον τελευταίο γύρο */
+export const streak = (g, i) => { let n = 0; for (let r = g.done.length - 1; r >= 0 && hit(g.done[r], i); r--) n++; return n; };
+/** το πιο ενδιαφέρον του τελευταίου γύρου: {k: all | none | lead | run | miss | last, i, n} ή null */
+export function news(g) {
+  const r = g.done.length, d = g.done[r - 1], ix = g.names.map((_, i) => i); if (!d) return null;
+  if (ix.every((i) => hit(d, i))) return { k: 'all' }; if (!ix.some((i) => hit(d, i))) return { k: 'none' };
+  const was = marks({ ...g, done: g.done.slice(0, -1) }), now = marks(g), only = (m, v) => (m.filter((x) => x === v).length === 1 ? m.indexOf(v) : -1);
+  const a = only(now, 1); if (r > 1 && a >= 0 && was[a] !== 1) return { k: 'lead', i: a };
+  const s = top(ix.map((i) => streak(g, i))); if (s.n >= 3 && s.who.length === 1) return { k: 'run', i: s.who[0], n: s.n };
+  const o = top(ix.map((i) => Math.abs(d.b[i] - d.w[i]))); if (o.n >= 3 && o.who.length === 1) return { k: 'miss', i: o.who[0], n: o.n };
+  const z = only(now, -1); return r > 1 && z >= 0 && was[z] !== -1 ? { k: 'last', i: z } : null;
+}
+/** για το τέλος: οι περισσότερες σωστές προβλέψεις, το μεγαλύτερο σερί, ο χειρότερος γύρος */
+export function facts(g) {
+  const ix = g.names.map((_, i) => i), cut = (r) => ({ ...g, done: g.done.slice(0, r + 1) }); let worst = { p: 0 };
+  g.done.forEach((d, r) => ix.forEach((i) => { const p = pts(d.b[i], d.w[i]); if (p < worst.p) worst = { p, i, r }; }));
+  return { hits: top(ix.map((i) => g.done.filter((d) => hit(d, i)).length)), run: top(ix.map((i) => Math.max(0, ...g.done.map((_, r) => streak(cut(r), i))))), worst };
+}
 const H = 3600000;
 /** πότε τελείωσε και πόσα λεπτά κράτησε μια παρτίδα · null = δεν είναι γνωστό. Διάλειμμα πάνω από μία ώρα ανάμεσα σε δύο γύρους δεν μετράει.
  *  Παρτίδες πριν από την 3.157 δεν έχουν ώρα σε κάθε γύρο: μετράει η τελευταία φορά που γράφτηκαν οι γύροι τους. */

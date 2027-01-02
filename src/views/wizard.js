@@ -122,12 +122,15 @@ function gotNums(x, i) {
   return `<div class="wz-nums">${upTo(x).map((v) => { const on = x.k[i] && v === x.w[i], said = v === x.b[i];
     return `<button class="btn${on ? ' on' : x.k[i] || v > max ? ` dim${said ? ' pr' : ''}` : ''}" data-got="${i}|${v}" style="${said ? `background:${COL[i]};color:#10161c` : on ? 'background:var(--ink);color:var(--bg)' : ''}" ${v > max ? 'disabled' : ''}>${v}</button>`; }).join('')}</div>`;
 }
-const gotText = (x, i) => `είπε ${x.b[i]}${x.k[i] ? `, έκανε ${x.w[i]}: <b>${sp(W.pts(x.b[i], x.w[i]))}</b>` : ''}`;
+/** μπάζες: τι πόντους παίρνει όποιος μπήκε, αλλιώς ο ρόλος του. Την πρόβλεψη τη δείχνει το χρώμα */
+const gotText = (g, x, i) => (x.k[i] ? `<b>${sp(W.pts(x.b[i], x.w[i]))} πόντοι</b>` : role(g, x.r, i));
+/** σύμβολα από το ίδιο το παιχνίδι: Μάγος για όποιον προηγείται, Γελωτοποιός για τον τελευταίο */
+const face = (name, m) => (m > 0 ? (W.fem(name) ? '🧙‍♀️' : '🧙‍♂️') : m < 0 ? '🤡' : '');
 const rowName = (g, i, sub) => `<div class="grow"><b style="overflow-wrap:anywhere">${esc(g.names[i])}</b><div class="small muted">${sub}</div></div>`;
 /** η γραμμή ενός παίκτη: λέει τώρα / είπε ή περιμένει / μπάζες */
 function rowHtml(g, x, i, t, mv) {
   const ro = role(g, x.r, i);
-  if (x.ph === 'w') return `<div class="wz-got" data-mv="${i}"><div class="row who">${dot(i)}${rowName(g, i, [!x.k[i] && ro, gotText(x, i)].filter(Boolean).join(' · '))}</div>${gotNums(x, i)}</div>`;
+  if (x.ph === 'w') return `<div class="wz-got" data-mv="${i}"><div class="row who">${dot(i)}${rowName(g, i, gotText(g, x, i))}</div>${gotNums(x, i)}</div>`;
   if (i === t) return `<div class="wz-pad" data-mv="${i}" data-pad style="${lit(i)}"><div class="row">${mv ? grip : ''}<b style="width:12px;flex:none">▶</b><div class="grow" style="font-size:24px;font-weight:800;overflow-wrap:anywhere">${esc(g.names[i])}</div><b>πόσες μπάζες;</b></div>${bidNums(g, x, i)}</div>`;
   return `<div class="row" data-mv="${i}" style="margin:0 -8px;padding:7px 8px;border-bottom:1px solid var(--line)">${mv ? grip : ''}${dot(i)}${rowName(g, i, ro)}<button class="btn" style="min-width:60px;height:46px;padding:0;font-size:22px;font-weight:700" data-ed="${i}" aria-label="Πρόβλεψη ${esc(g.names[i])}">${x.s[i] ? x.b[i] : '–'}</button></div>`;
 }
@@ -153,26 +156,42 @@ function roundHtml(g) {
 const wide = window.matchMedia('(min-width: 700px)');
 wide.addEventListener('change', () => { if (isFull()) uiRef?.render(); });
 function boardHtml(g) {
-  const x = W.draft(g), r = x.r, bid = x.ph === 'b', t = bid ? W.turn(g, x) : null, mv = seats(g), tot = W.totals(g), m = Math.max(...tot), c = r + 2 <= 4 ? 2 : r + 2 <= 9 ? 3 : 4;
+  const x = W.draft(g), r = x.r, bid = x.ph === 'b', t = bid ? W.turn(g, x) : null, mv = seats(g), tot = W.totals(g), mk = W.marks(g), c = r + 2 <= 4 ? 2 : r + 2 <= 9 ? 3 : 4;
   return `<div class="wz-full wz-board" data-sw>${fullHead(g, x)}${bid ? (r ? '' : dealPick(g, r)) : `<div class="wz-hint">${HINT}</div>`}
     <div class="wz-cols" ${mv ? 'data-mvs' : ''} style="--c:${c};--c2:${Math.min(c, 3)};--r:${Math.ceil((r + 2) / c)};grid-template-columns:repeat(${g.names.length},minmax(0,1fr))">${g.names.map((name, i) => `<section data-mv="${i}" ${i === t ? 'data-pad' : ''} style="border-top-color:${COL[i]};${i === t ? lit(i) : ''}">
-      <div class="tp" ${mv ? 'data-grip style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab"' : ''}><div class="n">${r && tot[i] === m ? '<span data-crown>👑</span> ' : ''}${esc(name)}</div><div class="s" data-tot="${i}">${sg(tot[i])}</div><div class="o">${role(g, r, i)}</div></div>
-      ${!bid ? `<div class="q">${gotText(x, i)}</div>${gotNums(x, i)}` : i === t ? `<div class="q">πόσες μπάζες;</div>${bidNums(g, x, i)}` : `<button class="btn said" data-ed="${i}" aria-label="Πρόβλεψη ${esc(name)}">${x.s[i] ? `<small>είπε</small>${x.b[i]}` : '<span class="muted">–</span>'}</button>`}</section>`).join('')}</div>
+      <div class="tp" ${mv ? 'data-grip style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab"' : ''}><div class="n">${mk[i] ? `<span data-crown>${face(name, mk[i])}</span> ` : ''}${esc(name)}</div><div class="s" data-tot="${i}">${sg(tot[i])}</div><div class="o">${bid ? role(g, r, i) : gotText(g, x, i)}</div></div>
+      ${!bid ? gotNums(x, i) : i === t ? `<div class="q">πόσες μπάζες;</div>${bidNums(g, x, i)}` : `<button class="btn said" data-ed="${i}" aria-label="Πρόβλεψη ${esc(name)}">${x.s[i] ? `<small>είπε</small>${x.b[i]}` : '<span class="muted">–</span>'}</button>`}</section>`).join('')}</div>
     <div class="foot">${footHtml(g, x)}</div></div>`;
+}
+const NEWS = { all: () => '🎯 Όλοι έπεσαν μέσα!', none: () => '🙈 Κανείς δεν έπεσε μέσα!', lead: (x) => `${face(x, 1)} ${The(x)} περνάει μπροστά!`, run: (x, n) => `🔥 ${The(x)} έχει ${n} σωστές στη σειρά!`, miss: (x, n) => `💥 ${The(x)} έπεσε έξω κατά ${n}!`, last: (x) => `🤡 ${The(x)} πάει ${W.fem(x) ? 'τελευταία' : 'τελευταίος'}!` };
+/** τέλος παρτίδας: βάθρο με τη σειρά 2, 1, 3, 4 και τρία πράγματα που ξεχώρισαν */
+function endHtml(g) {
+  const t = W.totals(g), pl = W.places(g), mk = W.marks(g), f = W.facts(g), w = W.winners(g), by = g.names.map((_, i) => i).sort((a, b) => t[b] - t[a]), ord = [by[1], by[0], ...by.slice(2)], who = (l) => esc(and(l.map((i) => g.names[i])));
+  return `<div class="card center wz-end"><div class="mid" data-win>${w.length > 1 ? 'Ισοπαλία: ' : 'Νίκη για: '}${esc(and(w))}</div><div class="muted">${g.done.length === 1 ? '1 γύρος' : `${g.done.length} γύροι`}</div>
+    <div class="wz-pod">${ord.map((i) => `<div><div class="f">${face(g.names[i], mk[i]) || ['', '', '🥈', '🥉'][pl[i]] || ''}</div><b class="n">${esc(g.names[i])}</b><div class="b" style="height:${[0, 132, 100, 74, 52][pl[i]]}px;${pl[i] === 1 ? lit(i) : ''}"><b data-tot="${i}">${sg(t[i])}</b><small>${pl[i]}${W.fem(g.names[i]) ? 'η' : 'ος'}</small></div></div>`).join('')}</div>
+    <div class="wz-facts">${[f.hits.n && `🔮 Περισσότερες σωστές προβλέψεις: <b>${who(f.hits.who)}</b>, ${f.hits.n} από ${g.done.length}`, f.run.n > 1 && `🔥 Μεγαλύτερο σερί: <b>${who(f.run.who)}</b>, ${f.run.n} στη σειρά`, f.worst.p < 0 && `💥 Χειρότερος γύρος: <b>${esc(g.names[f.worst.i])}</b>, ${sg(f.worst.p)} στον ${f.worst.r + 1}ο`].filter(Boolean).map((x) => `<div>${x}</div>`).join('')}</div>
+    <button class="btn primary" style="width:100%" data-again>Νέα παρτίδα, ίδιοι παίκτες</button>${isFull() ? `<div style="margin-top:8px">${exitBtn}</div>` : ''}</div>`;
+}
+/** κομφετί μόλις γραφτεί ο τελευταίος γύρος: φεύγει μόνο του και δεν πιάνει πατήματα */
+function confetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; const e = document.createElement('div'), R = Math.random; e.className = 'wz-conf'; e.setAttribute('aria-hidden', 'true');
+  e.innerHTML = [...Array(70)].map((_, k) => `<i style="left:${R() * 100}%;background:${COL[k % 4]};animation-duration:${2.2 + R() * 1.8}s;animation-delay:${R() * 0.9}s;--x:${R() * 160 - 80}px;--t:${R() * 900 + 360}deg"></i>`).join('');
+  const off = () => e.remove(); setTimeout(off, 5000); window.addEventListener('hashchange', () => { if (!here()) off(); }, { once: true }); document.body.append(e);
 }
 /** ο γύρος γράφτηκε: ποιος μοιράζει τον επόμενο, και τι είπε, τι έκανε και τι πήρε ο καθένας. Μένει μέχρι να πατηθεί οπουδήποτε */
 function announce(g) {
-  document.querySelector('.wz-next')?.remove(); const r = g.done.length, d = g.done[r - 1], i = W.dealer(g, r), e = document.createElement('div');
+  document.querySelector('.wz-next')?.remove(); const r = g.done.length, d = g.done[r - 1], i = W.dealer(g, r), nw = W.news(g), e = document.createElement('div');
   e.className = 'wz-next'; e.setAttribute('role', 'status');
   e.innerHTML = `<div><div class="a" style="${lit(i)}"><div class="c" aria-hidden="true"><i></i><i></i><i></i></div><div class="t">Γύρος ${r + 1}</div><div class="n">${The(g.names[i])}</div><div class="m">μοιράζει ${cards(r + 1)}</div><div class="f">Παίζει ${W.fem(g.names[W.order(g, r)[0]]) ? 'πρώτη' : 'πρώτος'} ${the(g.names[W.order(g, r)[0]])}</div></div>
+    ${nw ? `<div class="w">${NEWS[nw.k](g.names[nw.i] || '', nw.n)}</div>` : ''}
     <table><tr><th>Γύρος ${r}</th><th>είπε</th><th>έκανε</th><th>πόντοι</th></tr>${g.names.map((x, k) => { const p = W.pts(d.b[k], d.w[k]); return `<tr><td>${esc(x)}</td><td>${d.b[k]}</td><td>${d.w[k]}</td><td class="${cls(p)}">${sp(p)}</td></tr>`; }).join('')}</table></div>`;
   const off = () => e.remove(); e.addEventListener('click', off); window.addEventListener('hashchange', off, { once: true }); document.body.append(e);
 }
 function gameHtml(g) {
-  const t = W.totals(g), m = Math.max(...t), run = g.names.map(() => 0), end = W.over(g), w = W.winners(g), mv = seats(g);
+  const t = W.totals(g), run = g.names.map(() => 0), end = W.over(g), mv = seats(g), mk = W.marks(g);
   if (!end && isFull() && wide.matches) return boardHtml(g);
-  const play = `<div class="wz-tot" ${mv ? 'data-mvs' : ''} style="display:grid;grid-template-columns:repeat(${g.names.length},minmax(0,1fr));gap:8px;margin-bottom:12px">${g.names.map((x, i) => `<div class="card center" data-mv="${i}" data-sw ${mv ? 'data-grip' : ''} style="touch-action:pan-y;user-select:none;-webkit-user-select:none;margin:0;padding:6px 4px 12px;border-top:5px solid ${COL[i]}"><div style="height:32px;font-size:24px;line-height:32px" data-crown="${i}">${g.done.length && t[i] === m ? '👑' : ''}</div><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x)}</div><div class="big" data-tot="${i}">${sg(t[i])}</div></div>`).join('')}</div>
-    ${end ? `<div class="card center wz-end"><div style="font-size:44px;line-height:1.2">🧙</div><div class="mid" data-win>${w.length > 1 ? 'Ισοπαλία: ' : 'Νίκη για: '}${esc(and(w))}</div><div class="muted" style="margin-bottom:12px">${sg(m)} πόντοι, ${g.done.length === 1 ? '1 γύρος' : `${g.done.length} γύροι`}</div><button class="btn primary" style="width:100%" data-again>Νέα παρτίδα, ίδιοι παίκτες</button>${isFull() ? `<div style="margin-top:8px">${exitBtn}</div>` : ''}</div>` : roundHtml(g)}`;
+  const play = end ? endHtml(g) : `<div class="wz-tot" ${mv ? 'data-mvs' : ''} style="display:grid;grid-template-columns:repeat(${g.names.length},minmax(0,1fr));gap:8px;margin-bottom:12px">${g.names.map((x, i) => `<div class="card center" data-mv="${i}" data-sw ${mv ? 'data-grip' : ''} style="touch-action:pan-y;user-select:none;-webkit-user-select:none;margin:0;padding:6px 4px 12px;border-top:5px solid ${COL[i]}"><div style="height:32px;font-size:24px;line-height:32px" data-crown="${i}">${face(x, mk[i])}</div><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x)}</div><div class="big" data-tot="${i}">${sg(t[i])}</div></div>`).join('')}</div>
+    ${roundHtml(g)}`;
   if (isFull()) return `<div class="wz-full">${play}</div>`;
   return `${play}
     ${g.done.length ? `<div class="card"><div class="mid">Πίνακας</div><div class="small muted" style="margin-bottom:6px">Πάτα έναν γύρο για διόρθωση. Κάτω από το σύνολο: πρόβλεψη/μπάζες και πόντοι του γύρου.</div>
@@ -207,7 +226,7 @@ function histHtml() {
   const l = W.games(); if (!l.length) return '<div class="card muted">Καμία παρτίδα ακόμα</div>';
   return l.map((g) => { const t = W.totals(g), end = W.over(g), pl = W.played(g);
     return `<div class="card" data-g="${esc(g.id)}"><div class="row"><b class="grow">${dShort(g.d)}/${g.d.slice(0, 4)}, ${hhmm(g.at)}</b><span class="small muted">${end ? 'Τελείωσε' : `Γύρος ${g.done.length + 1} από ${g.rounds}`}</span></div>
-      ${end ? `<div class="mid" style="margin:4px 0">${W.winners(g).length > 1 ? 'Ισοπαλία: ' : '👑 '}${esc(and(W.winners(g)))}</div>` : ''}
+      ${end ? `<div class="mid" style="margin:4px 0">${W.winners(g).length > 1 ? 'Ισοπαλία: ' : `${face(W.winners(g)[0], 1)} `}${esc(and(W.winners(g)))}</div>` : ''}
       ${pl ? `<div class="small muted" data-dur style="margin-bottom:4px">Κράτησε ${long(pl.min)}, τελείωσε ${hhmm(pl.end)}</div>` : ''}
       ${g.names.map((x, i) => ({ x, i, p: t[i] })).sort((a, b) => b.p - a.p).map((o) => `<div class="row" style="padding:3px 0">${dot(o.i)}<span class="grow">${esc(o.x)}</span><b>${sg(o.p)}</b></div>`).join('')}
       <div class="row" style="margin-top:8px"><button class="btn sm grow" data-open>${end ? 'Άνοιγμα' : 'Συνέχεια'}</button><button class="btn sm ghost" style="color:var(--red)" data-del>Διαγραφή</button></div></div>`; }).join('');
@@ -277,7 +296,7 @@ export default {
     on('[data-prev]', () => saveDraft(g, (x) => { x.ph = 'b'; }));
     on('[data-got]', async (b) => { const [i, v] = b.dataset.got.split('|').map(Number), was = W.draft(g); let all = false; if (was.r !== g.done.length || el.querySelector('[data-busy]')) return;
       const x = W.stepTo(was, (y) => { all = W.take(y, i, v); }); if (!all) { hush(); W.setDraft(x); ui.render(); return; }
-      b.dataset.busy = ''; hush(); open(g.id); await W.close(g, x, was); top(); const now = W.game(g.id); if (now && !W.over(now)) announce(now); });      // μπήκαν όλες: ο γύρος γράφεται μόνος του
+      b.dataset.busy = ''; hush(); open(g.id); await W.close(g, x, was); top(); const now = W.game(g.id); if (now) (W.over(now) ? confetti : announce)(now); });      // μπήκαν όλες: ο γύρος γράφεται μόνος του
     on('[data-r]', (b) => editRound(Number(b.dataset.r)));
     on('[data-set]', () => { F = { id: g.id, n: g.names.length, names: [...g.names, '', ''].slice(0, 4), rounds: g.rounds, min: g.done.length, fix: !seats(g), dealer: g.dealer, rule: g.rule }; top(); });
     on('[data-new]', () => { F = blank(); top(); });
