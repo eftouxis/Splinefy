@@ -1,5 +1,5 @@
 // 🧙 Wizard: σκορ για το παιχνίδι με τις προβλέψεις και τις μπάζες (3 ή 4 παίκτες). Κοινός χώρος: το ιστορικό φαίνεται και στους δύο.
-// wiz = μία παρτίδα {d, at, names, rounds, dealer, rule, done: [{b: προβλέψεις, w: μπάζες}]} · wizp = τα ονόματα των παικτών, τελευταίοι πρώτοι.
+// wiz = μία παρτίδα {d, at, names, rounds, dealer, rule, done: [{b: προβλέψεις, w: μπάζες, t: πότε γράφτηκε ο γύρος}]} · wizp = τα ονόματα των παικτών, τελευταίοι πρώτοι.
 // Οι πόντοι δεν γράφονται πουθενά: βγαίνουν πάντα από τα done, άρα κάθε διόρθωση τους ξαναϋπολογίζει όλους.
 // Ο γύρος που παίζεται τώρα μένει στη συσκευή (localStorage) και γράφεται στην παρτίδα μόλις κλείσει.
 import * as store from './store.js';
@@ -30,6 +30,16 @@ export const order = (g, r) => g.names.map((_, k) => (dealer(g, r) + 1 + k) % g.
 /** κανόνας ±1: το σύνολο των προβλέψεων δεν γίνεται ίσο με τις μπάζες του γύρου */
 export const clash = (g, b, n) => !!g.rule && sum(b) === n;
 
+const H = 3600000;
+/** πότε τελείωσε και πόσα λεπτά κράτησε μια παρτίδα · null = δεν είναι γνωστό. Διάλειμμα πάνω από μία ώρα ανάμεσα σε δύο γύρους δεν μετράει.
+ *  Παρτίδες πριν από την 3.157 δεν έχουν ώρα σε κάθε γύρο: μετράει η τελευταία φορά που γράφτηκαν οι γύροι τους. */
+export function played(g) {
+  if (!over(g) || !g.done.length || !g.at) return null;
+  const t = g.done.map((d) => d.t || 0), end = t[t.length - 1] || parseInt(String(g._t?.done || '').split('.')[0], 36) || 0;
+  if (!(end > g.at)) return null;
+  const all = t.every(Boolean), ms = all ? sum(t.map((x, i) => x - (i ? t[i - 1] : g.at)).filter((x) => x > 0 && x <= H)) : end - g.at;
+  return ms > 0 && (all || ms <= 12 * H) ? { end, min: Math.max(1, Math.round(ms / 60000)) } : null;
+}
 export const players = () => store.records('wizp', [SP])[0]?.list || [];
 export const setPlayers = (list) => store.put(SP, 'wizp', { type: 'wizp', list });
 export const create = (f) => store.put(SP, null, { type: 'wiz', d: today(), at: Date.now(), done: [], ...f });

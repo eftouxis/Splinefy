@@ -45,6 +45,8 @@ const cls = (n) => (n > 0 ? 'pos' : 'neg');
 const dot = (i) => `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${COL[i]};flex:none"></span>`;
 // η γραμμή όποιου λέει τώρα πρόβλεψη, και μετά όποιου παίζει πρώτος: γεμάτη με το χρώμα του, σκούρα γράμματα και στα δύο θέματα
 const lit = (i) => `background:${COL[i]};color:#10161c;--muted:#10161c;`;
+const hhmm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const long = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && (h === 1 ? '1 ώρα' : `${h} ώρες`), r && (r === 1 ? '1 λεπτό' : `${r} λεπτά`)].filter(Boolean).join(' και '); };
 const and = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} και ${a[a.length - 1]}`);
 const step = (k, i, v, lo, hi, name) => `<div class="row" role="group" aria-label="${esc(name)}" style="gap:0;background:var(--chip);border-radius:12px;flex:none">
   <button class="btn ghost" style="width:46px;height:46px;padding:0;font-size:24px" data-st="${k}|${i}|-1" aria-label="Λιγότερες" ${v <= lo ? 'disabled' : ''}>−</button><b style="width:30px;text-align:center;font-size:20px">${v}</b>
@@ -154,9 +156,10 @@ function editRound(r) {
 // ---- ιστορικό ----
 function histHtml() {
   const l = W.games(); if (!l.length) return '<div class="card muted">Καμία παρτίδα ακόμα</div>';
-  return l.map((g) => { const t = W.totals(g), at = new Date(g.at), end = W.over(g);
-    return `<div class="card" data-g="${esc(g.id)}"><div class="row"><b class="grow">${dShort(g.d)}/${g.d.slice(0, 4)}, ${pad(at.getHours())}:${pad(at.getMinutes())}</b><span class="small muted">${end ? 'Τελείωσε' : `Γύρος ${g.done.length + 1} από ${g.rounds}`}</span></div>
+  return l.map((g) => { const t = W.totals(g), end = W.over(g), pl = W.played(g);
+    return `<div class="card" data-g="${esc(g.id)}"><div class="row"><b class="grow">${dShort(g.d)}/${g.d.slice(0, 4)}, ${hhmm(g.at)}</b><span class="small muted">${end ? 'Τελείωσε' : `Γύρος ${g.done.length + 1} από ${g.rounds}`}</span></div>
       ${end ? `<div class="mid" style="margin:4px 0">${W.winners(g).length > 1 ? 'Ισοπαλία: ' : '👑 '}${esc(and(W.winners(g)))}</div>` : ''}
+      ${pl ? `<div class="small muted" data-dur style="margin-bottom:4px">Κράτησε ${long(pl.min)}, τελείωσε ${hhmm(pl.end)}</div>` : ''}
       ${g.names.map((x, i) => ({ x, i, p: t[i] })).sort((a, b) => b.p - a.p).map((o) => `<div class="row" style="padding:3px 0">${dot(o.i)}<span class="grow">${esc(o.x)}</span><b>${sg(o.p)}</b></div>`).join('')}
       <div class="row" style="margin-top:8px"><button class="btn sm grow" data-open>${end ? 'Άνοιγμα' : 'Συνέχεια'}</button><button class="btn sm ghost" style="color:var(--red)" data-del>Διαγραφή</button></div></div>`; }).join('');
 }
@@ -224,7 +227,7 @@ export default {
     on('[data-unfull]', leaveFull);
     on('[data-undo]', async (b) => { b.disabled = true; hush(); await W.undo(g); ui.render(); });
     on('[data-prev]', () => saveDraft(g, (x) => { x.ph = 'b'; }));
-    on('[data-save]', async (b) => { b.disabled = true; open(g.id); const x = W.draft(g), old = g.done; await store.put(W.SP, g.id, { done: [...old, { b: x.b, w: x.w }] }); top();
+    on('[data-save]', async (b) => { b.disabled = true; open(g.id); const x = W.draft(g), old = g.done; await store.put(W.SP, g.id, { done: [...old, { b: x.b, w: x.w, t: Date.now() }] }); top();
       if (!isFull()) ui.toast(`Ο γύρος ${x.r + 1} γράφτηκε`, 7000, { label: 'Αναίρεση', fn: async () => { W.setDraft(x); await store.put(W.SP, g.id, { done: old }); } }); });
     on('[data-r]', (b) => editRound(Number(b.dataset.r)));
     on('[data-set]', () => { F = { id: g.id, n: g.names.length, names: [...g.names, '', ''].slice(0, 4), rounds: g.rounds, min: g.done.length, dealer: g.dealer, rule: g.rule }; top(); });

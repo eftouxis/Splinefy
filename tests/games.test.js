@@ -24,6 +24,13 @@ test('Wizard: πόντοι, γύροι, κανόνας ±1, ισοπαλία', (
   y = W.stepTo(y, (z) => { z.b[1] = 2; z.s[1] = true; }); y = W.stepTo(y, (z) => { z.b[1] = 1; }); y = W.stepTo(y, (z) => { z.ph = 'w'; });
   y = W.back(q, y); assert.deepEqual([y.ph, y.b[1]], ['b', 1]); y = W.back(q, y); assert.equal(y.b[1], 2); y = W.back(q, y); assert.deepEqual([y.s[1], y.u.length], [false, 0]);
   assert.deepEqual(W.back(q, { ...y, b: [0, 2, 1], s: [false, true, true] }).s, [false, true, false]);      // πρόχειρο χωρίς βήματα (παλιότερη έκδοση)
+  const M = 60000, o = { at: 100 * M, rounds: 3, names: N }, rd = (...t) => t.map((x) => ({ b: [0, 0, 0], w: [0, 0, 0], ...(x ? { t: x * M } : {}) }));      // διάρκεια
+  assert.deepEqual(W.played({ ...o, done: rd(110, 125, 165) }), { end: 165 * M, min: 65 });
+  assert.equal(W.played({ ...o, done: rd(110, 800, 820) }).min, 30);                         // διάλειμμα: δεν μετράει
+  assert.equal(W.played({ ...o, done: rd(110, 125) }), null);                                // δεν τελείωσε
+  assert.equal(W.played({ ...o, done: rd(0, 0, 0) }), null);
+  assert.equal(W.played({ ...o, done: rd(0, 0, 0), _t: { done: `${(190 * M).toString(36).padStart(9, '0')}.000.x` } }).min, 90);      // παλιά παρτίδα
+  assert.equal(W.played({ ...o, done: rd(0, 0, 160) }).min, 60);
   const p = W.shift([0, 1, 2], 0, 2), h = { ...g, rounds: 5, ...W.reorder(g, p) };      // ο πρώτος πάει τελευταίος
   assert.deepEqual(p, [1, 2, 0]); assert.deepEqual(h.names, ['Δύο', 'Τρία', 'Ένα']); assert.deepEqual(W.totals(h), [50, 40, 20]);
   assert.equal(h.names[W.dealer(h, 2)], g.names[W.dealer(g, 2)]);
