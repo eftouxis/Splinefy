@@ -76,7 +76,7 @@ export async function undo(g) {
   await store.put(SP, g.id, { done: g.done.slice(0, -1) });
 }
 /** ποιος λέει τώρα πρόβλεψη · null = είπαν όλοι */
-export const turn = (g, x) => x.e ?? order(g, x.r).find((i) => !(x.ph === 'w' ? x.k : x.s)[i]) ?? null;
+export const turn = (g, x) => x.e ?? order(g, x.r).find((i) => !x.s[i]) ?? null;
 /** από τις προβλέψεις στις μπάζες: προεπιλογή του καθενός η πρόβλεψή του */
 export const toTricks = (x) => { x.w = x.w.map((v, i) => (x.k[i] ? v : x.b[i])); x.ph = 'w'; x.e = null; };
 /** όσες μπάζες μένουν για τον i, αφού βγουν όσες μπήκαν στους άλλους */
