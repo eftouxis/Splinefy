@@ -52,7 +52,7 @@ function exportSheet(ui) {
       try {
         const all = sel.size === parts.length && !el.querySelector('[data-from]').value && !el.querySelector('[data-to]').value && !el.querySelector('[data-q]').value.trim();
         const n = await EX.excel(all ? {} : { parts: sel, from: el.querySelector('[data-from]').value, to: el.querySelector('[data-to]').value, q: el.querySelector('[data-q]').value });
-        if (n < 0) ui.toast('Δεν υπάρχει τίποτα με αυτές τις επιλογές'); else { ui.toast(`Excel με ${n.toLocaleString('el-GR')} γραμμές ✓`); close(); }
+        if (n < 0) ui.toast('Δεν υπάρχει τίποτα με αυτές τις επιλογές'); else { ui.ok(`Excel με ${n.toLocaleString('el-GR')} γραμμές ✓`); close(); }
       } catch (err) { ui.toast('Σφάλμα: ' + err.message, 4000); }
       e.target.disabled = false;
     });
@@ -70,7 +70,7 @@ function sbalSheet(ui) {
     el.querySelector('[data-ok]').onclick = async () => {
       const d = el.querySelector('[data-d]').value; const a = parseAmount(el.querySelector('[data-a]').value);
       if (!d || a == null) { ui.toast('Βάλε ημερομηνία και ποσό'); return; }
-      await store.put(mySpace(), 'balstart', { type: 'pref', d, a }); close(); ui.render(); ui.toast('Αποθηκεύτηκε ✓');
+      await store.put(mySpace(), 'balstart', { type: 'pref', d, a }); close(); ui.render(); ui.ok('Αποθηκεύτηκε ✓');
     };
     el.querySelector('[data-clr]')?.addEventListener('click', async () => { await store.del(mySpace(), 'balstart', { quiet: true }); close(); ui.render(); });
   });
@@ -149,7 +149,7 @@ export default {
     root.querySelector('[data-restore]')?.addEventListener('click', () => restoreSheet(ui));
     root.querySelector('[data-gcnow]')?.addEventListener('click', async () => {
       const r = await gcalRun(ui, true);
-      ui.toast(!r ? 'Ελέγχει ήδη…' : r.err ? 'Ημερολόγιο: ' + r.err : r.ask ? `${r.ask} ${r.ask === 1 ? 'μάθημα θέλει' : 'μαθήματα θέλουν'} απάντηση στα Μαθήματα` : r.auto ? `✓ Πέρασαν ${r.auto} ${r.auto === 1 ? 'αλλαγή' : 'αλλαγές'} από το ημερολόγιο` : '✓ Όλα ίδια με το ημερολόγιο', 5000);
+      if (r?.err) ui.toast('Ημερολόγιο: ' + r.err, 5000); else if (r?.ask) ui.toast(`${r.ask} ${r.ask === 1 ? 'μάθημα θέλει' : 'μαθήματα θέλουν'} απάντηση στα Μαθήματα`, 5000);
     });
     root.querySelector('[data-gconnect]')?.addEventListener('click', async () => {
       const client = root.querySelector('[name=gcid]').value.trim(), cal = root.querySelector('[name=gcal]').value.trim() || 'Εργασία', from = root.querySelector('[name=gfrom]').value || today();
@@ -158,7 +158,7 @@ export default {
       try {
         await GC.signIn('consent'); const cs = await GC.calendars();
         const ok = cs.some((c) => c.summary === cal || c.summary?.toLowerCase() === cal.toLowerCase());
-        ui.toast(ok ? `✓ Συνδέθηκε — ημερολόγιο «${cal}»` : `Συνδέθηκε, αλλά δεν βρέθηκε το «${cal}». Υπάρχουν: ${cs.map((c) => c.summary).join(', ')}`, 6000);
+        if (!ok) ui.toast(`Συνδέθηκε, αλλά δεν βρέθηκε το «${cal}». Υπάρχουν: ${cs.map((c) => c.summary).join(', ')}`, 6000);
       } catch (e) { ui.toast('Google: ' + e.message, 5000); }
       ui.render();
     });
@@ -168,20 +168,20 @@ export default {
       const cc = root.querySelector('[name=rmcc]').value.trim();
       if (cc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cc)) { ui.toast('Το email δεν είναι σωστό'); return; }
       await RM.setPref({ url, cc: cc || null, key: root.querySelector('[name=rmkey]').value.trim() || null });
-      try { await RM.test(url); ui.toast('✓ Στάλθηκε — κοίτα το email σου σε λίγο', 5000); } catch (e) { ui.toast('Δεν στάλθηκε: ' + e.message, 5000); }
+      try { await RM.test(url); ui.ok('✓ Στάλθηκε — κοίτα το email σου σε λίγο', 5000); } catch (e) { ui.toast('Δεν στάλθηκε: ' + e.message, 5000); }
       if (hasLessons() && GC.pref().from && GC.viaScript()) {          // και δοκιμή του ημερολογίου μέσω script
-        const r = await gcalRun(ui); if (r) setTimeout(() => ui.toast(r.err ? 'Ημερολόγιο μέσω script: ' + r.err : '✓ Το ημερολόγιο διαβάζεται μέσω script — αυτόματα σε κάθε άνοιγμα', 6000), 2500);
+        const r = await gcalRun(ui); if (r?.err) setTimeout(() => ui.toast('Ημερολόγιο μέσω script: ' + r.err, 6000), 2500);
       }
       ui.render();
     });
     root.querySelector('[data-rmcopy]')?.addEventListener('click', async () => {
-      try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); }
+      try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.ok('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); }
     });
-    root.querySelector('[data-rmoff]')?.addEventListener('click', async () => { await RM.setPref({ url: null }); ui.toast('Σταμάτησαν τα email'); ui.render(); });
+    root.querySelector('[data-rmoff]')?.addEventListener('click', async () => { await RM.setPref({ url: null }); ui.ok('Σταμάτησαν τα email'); ui.render(); });
     root.querySelector('[data-qrsave]')?.addEventListener('click', async () => {
       const sp = store.state.spaces.find((s) => s.owner === store.state.user && s.members.length === 1)?.id || 'shared';
       await store.put(sp, 'qr', { type: 'pref', worker: root.querySelector('[name=qrw]').value.trim() || null, key: root.querySelector('[name=qrk]').value.trim() || null });
-      ui.toast('Αποθηκεύτηκε ✓');
+      ui.ok('Αποθηκεύτηκε ✓');
     });
     root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', async () => { await store.setUser(b.dataset.user); ui.render(); }));
     root.querySelector('[data-signin]')?.addEventListener('click', () => sync.signIn().catch((e) => ui.toast(e.message, 4000)));
@@ -194,7 +194,7 @@ export default {
     root.querySelector('[data-syncnow]')?.addEventListener('click', () => ui.syncNow(true));
     root.querySelector('[data-savefolders]')?.addEventListener('click', async () => {
       const list = store.state.spaces.map((sp) => ({ ...sp, folder: root.querySelector(`[data-folder="${sp.id}"]`)?.value.trim() || sp.folder }));
-      await store.setSpaces(list); ui.toast('Αποθηκεύτηκε ✓');
+      await store.setSpaces(list); ui.ok('Αποθηκεύτηκε ✓');
     });
     root.querySelector('[data-import]')?.addEventListener('change', async (e) => {
       for (const file of e.target.files) {
@@ -203,7 +203,7 @@ export default {
           if (j.splinefy === 'pet' || j.splinefy === 'health') {      // booklet history (κατοικίδιο / Υγεία του παιδιού): same as «Εισαγωγή ιστορικού» inside the app
             const m = j.splinefy === 'pet' ? await import('../pet.js') : await import('../health.js');
             const n = await m.importFile(file, askFile(ui));
-            ui.toast(`${j.splinefy === 'pet' ? '🐕 Κατοικίδιο' : '🩺 Υγεία'}: ${n} εγγραφές ✓`, 3500); continue;
+            if (n) ui.ok(`${j.splinefy === 'pet' ? '🐕 Κατοικίδιο' : '🩺 Υγεία'}: ${n} εγγραφές ✓`, 3500); else ui.toast('Δεν μπήκε τίποτα καινούργιο', 4000); continue;
           }
           if (j.mode === 'changes') {                    // corrections over several spaces
             const by = {};
@@ -214,7 +214,7 @@ export default {
               (by[c.sp] = by[c.sp] || []).push(c.delete ? { id: c.id, del: true } : { id: c.id, set: c.set });
             }
             let n = 0; for (const [sp, ch] of Object.entries(by)) n += await store.addFile(sp, ch, askFile(ui));
-            ui.toast(`${j.what || file.name}: ${n} αλλαγές ✓`, 3500); continue;
+            if (n) ui.ok(`${j.what || file.name}: ${n} αλλαγές ✓`, 3500); else ui.toast('Δεν μπήκε τίποτα καινούργιο', 4000); continue;
           }
           if (!j.space || !j.records) throw new Error('άγνωστη μορφή');
           if (j.mode === 'merge') {                      // e.g. lessons from the Excel: added as normal changes (they sync)
@@ -227,13 +227,13 @@ export default {
             }
             const n = await store.addFile(j.space.id, ch, askFile(ui));
             for (const [sp, c2] of Object.entries(other)) await store.putMany(sp, c2, { quiet: true });
-            ui.toast(`${j.what || file.name}: ${n} εγγραφές ✓`, 3000); continue;
+            if (n) ui.ok(`${j.what || file.name}: ${n} εγγραφές ✓`, 3000); else ui.toast('Δεν μπήκε τίποτα καινούργιο', 4000); continue;
           }
           // πλήρες αντίγραφο ενώ υπάρχουν ήδη δεδομένα: εδώ θα άλλαζε μόνο αυτή τη συσκευή, χωρίς να φτάσει στις άλλες
           if (store.state.data[j.space.id]?.recs.size) throw new Error('είναι πλήρες αντίγραφο. Άνοιξέ το από την «Επαναφορά από αντίγραφο»');
           if (!store.spaceById(j.space.id)) await store.setSpaces([...store.state.spaces, { ...j.space, folder: j.space.name, owner: j.space.members[0] }]);
           await store.importBase(j.space.id, BK.keepPrefs(j));
-          ui.toast(`${file.name}: ${j.records.length.toLocaleString('el-GR')} εγγραφές ✓`);
+          ui.ok(`${file.name}: ${j.records.length.toLocaleString('el-GR')} εγγραφές ✓`);
         } catch (err) { ui.toast(`${file.name}: ${err.message}`, 4000); }
       }
       ui.render();
@@ -241,7 +241,7 @@ export default {
     root.querySelector('[data-wxset]')?.addEventListener('click', () => weatherSheet(ui));
     root.querySelector('[data-sbal]')?.addEventListener('click', () => sbalSheet(ui));
     root.querySelector('[data-xlsx]')?.addEventListener('click', () => exportSheet(ui));
-    root.querySelector('[data-json]')?.addEventListener('click', () => { const n = EX.json(); ui.toast(`Αντίγραφο ${n.toLocaleString('el-GR')} εγγραφών ✓`); });
+    root.querySelector('[data-json]')?.addEventListener('click', () => { const n = EX.json(); ui.ok(`Αντίγραφο ${n.toLocaleString('el-GR')} εγγραφών ✓`); });
     root.querySelectorAll('[data-appn]').forEach((b) => b.addEventListener('change', async () => { await RM.setPref({ [b.dataset.appn]: b.checked }); import('../native.js').then((N) => N.update()); }));
     root.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
       const v = b.dataset.theme;
@@ -271,7 +271,7 @@ function restoreSheet(ui) {
       if (!x.ch.length) { ui.toast('Ίδιο με τώρα — τίποτα να αλλάξει'); return; }
       const ok = await ui.confirm(`Επαναφορά «${esc(snap.space.name)}» στο αντίγραφο ${label};\n${x.add} θα ξαναμπούν · ${x.upd} θα αλλάξουν · ${x.del} θα σβηστούν (όσα μπήκαν μετά).`, 'Επαναφορά', true);
       if (!ok) return;
-      await BK.restore(snap); close(); ui.toast('Έγινε η επαναφορά ✓ — συγχρονίζεται', 4000); ui.syncNow?.(true);
+      await BK.restore(snap); close(); ui.ok('Έγινε η επαναφορά ✓ — συγχρονίζεται', 4000); ui.syncNow?.(true);
     };
     const load = async () => {
       el.querySelectorAll('[data-sp]').forEach((b) => b.classList.toggle('on', b.dataset.sp === cur));

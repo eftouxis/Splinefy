@@ -91,7 +91,7 @@ function visitSheet(ui, v = null, title = '') {
       const o = x.t2 && S.overlap({ ...x, id: v?.id });
       if (o && !(await ui.confirm(`Υπάρχουν ήδη ώρες ${dShort(o.d)}, ${o.t1}–${o.t2}, που πέφτουν πάνω σε αυτές. Να γραφτούν και αυτές;`, 'Να γραφτούν', false))) { busy = false; return; }
       const id = await store.put(S.SP, v?.id || null, { type: 'sv', ...x }); close();
-      if (thenPay) afterSheet(() => paySheet(ui, id)); else ui.toast('Αποθηκεύτηκε ✓');
+      if (thenPay) afterSheet(() => paySheet(ui, id)); else ui.ok('Αποθηκεύτηκε ✓');
     };
     el.querySelector('[data-ok]').onclick = () => save(false); el.querySelector('[data-pay]')?.addEventListener('click', () => save(true));
     el.querySelector('[data-no]').onclick = close;
@@ -146,7 +146,7 @@ function paySheet(ui, left = null) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-still]')?.addEventListener('click', async () => { close(); await store.put(S.SP, left, { t2: null }); });
     el.querySelector('[data-wrong]')?.addEventListener('click', async () => { close(); await SC.remove([S.visits().find((v) => v.id === left)]); });
-    el.querySelector('[data-cover]').onclick = async () => { if (busy) return; busy = true; const l = chosen(); close(); await S.cover(l); ui.toast('Καλύφθηκε από την προπληρωμή ✓'); };
+    el.querySelector('[data-cover]').onclick = async () => { if (busy) return; busy = true; const l = chosen(); close(); await S.cover(l); ui.ok('Καλύφθηκε από την προπληρωμή ✓'); };
     el.querySelector('[data-ok]').onclick = async () => {
       if (busy) return; const a = amt(), d = el.querySelector('[name=d]').value, cat = el.querySelector('[name=cat]').value;
       if (!(a > 0)) { ui.toast('Λείπει το ποσό'); return; } if (!d || d > today()) { ui.toast('Διάλεξε μέρα ως σήμερα'); return; }
@@ -173,7 +173,7 @@ function oldSheet(ui) {
     };
     el.querySelector('[name=q]').addEventListener('input', (e) => { q = e.target.value.trim(); draw(); }); draw();
     el.querySelector('[data-no]').onclick = close;
-    ok.onclick = async () => { ok.disabled = true; const l = sel(); close(); await S.adopt(l); ui.toast(l.length === 1 ? 'Μπήκε 1 πληρωμή ✓' : `Μπήκαν ${l.length} πληρωμές ✓`); };
+    ok.onclick = async () => { ok.disabled = true; const l = sel(); close(); await S.adopt(l); ui.ok(l.length === 1 ? 'Μπήκε 1 πληρωμή ✓' : `Μπήκαν ${l.length} πληρωμές ✓`); };
   });
 }
 

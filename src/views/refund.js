@@ -54,7 +54,7 @@ function cancelSheet(ui, r, end) {
     <label class="f"><span>Πόσα περιμένω</span><input class="amount" name="rfa" inputmode="decimal" value="${cm(s.total)}"></label>
     <button class="btn primary" data-ok>Περιμένω τα χρήματα</button><button class="btn" data-now>Ήρθαν ήδη</button><button class="btn ghost" data-x>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-x]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async (e) => { const a = amount(ui, el, s.total); if (a == null) return; e.target.disabled = true; await R.cancel(r, a); close(); afterSheet(() => { ui.toast('Σημειώθηκε ✓'); end(); }); };
+    el.querySelector('[data-ok]').onclick = async (e) => { const a = amount(ui, el, s.total); if (a == null) return; e.target.disabled = true; await R.cancel(r, a); close(); afterSheet(() => { ui.ok('Σημειώθηκε ✓'); end(); }); };
     el.querySelector('[data-now]').onclick = () => { const a = amount(ui, el, s.total); if (a == null) return; close(); afterSheet(() => arrivedSheet(ui, r, end, a)); };
   });
 }
@@ -73,7 +73,7 @@ export function arrivedSheet(ui, r, end, a0 = null) {
       const a = amount(ui, el, s.total); if (a == null) return; const d = el.querySelector('[name=rfd]').value || today();
       if (d > today()) { ui.toast('Η μέρα δεν έχει έρθει ακόμα'); return; }
       e.target.disabled = true; await R.arrived(r, a, d); close();
-      afterSheet(() => { if (again) ui.toast('Αποθηκεύτηκε ✓'); else done({ kind: 'Έσοδο', a, icon: '↩️', what: nameOf(r), note: s.total - a > 0.004 ? `Μένουν στα έξοδα ${eur(s.total - a)}` : '' }); end(); });
+      afterSheet(() => { if (again) ui.ok('Αποθηκεύτηκε ✓'); else done({ kind: 'Έσοδο', a, icon: '↩️', what: nameOf(r), note: s.total - a > 0.004 ? `Μένουν στα έξοδα ${eur(s.total - a)}` : '' }); end(); });
     };
   });
 }

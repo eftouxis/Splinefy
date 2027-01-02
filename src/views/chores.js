@@ -106,7 +106,7 @@ export function choreSheet(ui, c = null, office = false) {
     const spHint = () => { const h = el.querySelector('[data-sphint]'); if (h) h.textContent = spSel === 'shared' ? `Τη βλέπουν: ${(store.spaceById('shared')?.members || []).join(', ')} — την τσεκάρει όποιος την κάνει.` : 'Μόνο εσύ — δεν φτάνει καν στη συσκευή του άλλου.'; };
     el.querySelectorAll('[data-spseg] button').forEach((b) => b.addEventListener('click', () => { spSel = b.dataset.val; el.querySelectorAll('[data-spseg] button').forEach((x) => x.classList.toggle('on', x === b)); spHint(); })); spHint();
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-doneon]')?.addEventListener('click', async () => { const d = q('dd').value || t; await C.done(c, d > t ? t : d, q('dn').value.trim() || null); close(); ui.toast(`✓ Έγινε ${d === t ? 'σήμερα' : dFull(d)}`); });
+    el.querySelector('[data-doneon]')?.addEventListener('click', async () => { const d = q('dd').value || t; await C.done(c, d > t ? t : d, q('dn').value.trim() || null); close(); ui.ok(`✓ Έγινε ${d === t ? 'σήμερα' : dFull(d)}`); });
     el.querySelector('[data-allh]')?.addEventListener('click', () => { close(); tab = 'hist'; hOne = c.id; hq = ''; ui.render(); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(c.name)}»;`, 'Διαγραφή'))) return; await store.del(c._sp, c.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
@@ -114,7 +114,7 @@ export function choreSheet(ui, c = null, office = false) {
       if (!v.last && !v.next) v.next = t;
       const sp = office ? (c?._sp || C.mySpace() || 'shared') : spSel;
       if (c && sp !== c._sp) await store.move(c._sp, sp, { ...c, ...v }); else await store.put(sp, c?.id || null, { type: 'chore', ...v, ...(c ? {} : { by: store.state.user, office: office ? 1 : null }) });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -144,9 +144,9 @@ function histSheet(ui, c, d0) {
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn" data-open>Άνοιγμα εργασίας</button>
     <button class="btn" data-del style="color:var(--red)">Διαγραφή αυτής της φοράς</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async () => { const d = el.querySelector('[name=d]').value || e.d; await C.editHist(c, d0, { d: d > t ? t : d, n: el.querySelector('[name=n]').value.trim() || null }); close(); ui.toast('Αποθηκεύτηκε ✓'); };
+    el.querySelector('[data-ok]').onclick = async () => { const d = el.querySelector('[name=d]').value || e.d; await C.editHist(c, d0, { d: d > t ? t : d, n: el.querySelector('[name=n]').value.trim() || null }); close(); ui.ok('Αποθηκεύτηκε ✓'); };
     el.querySelector('[data-open]').onclick = () => { close(); choreSheet(ui, c); };
-    el.querySelector('[data-del]').onclick = async () => { if (!(await ui.confirm(`Να σβηστεί η φορά ${dFull(e.d)};`, 'Διαγραφή'))) return; await C.editHist(c, d0, null); close(); ui.toast('Σβήστηκε'); };
+    el.querySelector('[data-del]').onclick = async () => { if (!(await ui.confirm(`Να σβηστεί η φορά ${dFull(e.d)};`, 'Διαγραφή'))) return; await C.editHist(c, d0, null); close(); ui.ok('Σβήστηκε'); };
   });
 }
 const view = (office) => ({
@@ -181,7 +181,7 @@ const view = (office) => ({
     root.querySelector('[data-hone]')?.addEventListener('click', () => { hOne = null; ui.render(); });
     const bindHist = (box) => box.querySelectorAll('[data-he]').forEach((r) => r.addEventListener('click', () => { const [id, d, sk] = r.dataset.he.split('|'); const c = store.records('chore').find((x) => x.id === id); if (!c) return;
       if (!sk) { histSheet(ui, c, d); return; }
-      ui.confirm(`«${esc(c.name)}»: προσπεράστηκε η ${dFull(d)}${(c.skips || []).find((x) => x.d === d)?.by ? ` (${esc((c.skips || []).find((x) => x.d === d).by)})` : ''}. Να σβηστεί από το ιστορικό; (η λήξη δεν αλλάζει)`, 'Σβήσιμο').then(async (ok) => { if (ok) { await C.delSkip(c, d); ui.toast('Σβήστηκε'); } }); }));
+      ui.confirm(`«${esc(c.name)}»: προσπεράστηκε η ${dFull(d)}${(c.skips || []).find((x) => x.d === d)?.by ? ` (${esc((c.skips || []).find((x) => x.d === d).by)})` : ''}. Να σβηστεί από το ιστορικό; (η λήξη δεν αλλάζει)`, 'Σβήσιμο').then(async (ok) => { if (ok) { await C.delSkip(c, d); ui.ok('Σβήστηκε'); } }); }));
     const hb = root.querySelector('[data-hb]');
     if (hb) {
       bindHist(hb); let tm;

@@ -193,7 +193,7 @@ function details(e) {
 }
 function paintSoon(p, ok, undo = null) {
   paint(); document.querySelectorAll('.toast').forEach((t) => t.remove());
-  p.then((r) => { paint(); document.querySelectorAll('.toast').forEach((t) => t.remove()); ui.toast(ok, undo ? 6000 : 2200, undo ? { label: 'Αναίρεση', fn: () => undo(r) } : null); }).catch((x) => { paint(); ui.toast('Δεν έγινε: ' + fmtErr(x), 5000); });
+  p.then((r) => { paint(); document.querySelectorAll('.toast').forEach((t) => t.remove()); ui.ok(ok, undo ? 6000 : 2200, undo ? { label: 'Αναίρεση', fn: () => undo(r) } : null); }).catch((x) => { paint(); ui.toast('Δεν έγινε: ' + fmtErr(x), 5000); });
 }
 function edit(e, base = null) {
   const src = e || base || {}; const writable = X.cals.filter((c) => c.own || c.id === src.cal);
@@ -250,7 +250,7 @@ function menu() {
     <label class="row" style="gap:10px;margin:12px 4px 0"><input type="checkbox" data-hx style="width:22px;height:22px" ${X.prefs().hideX ? 'checked' : ''}> Απόκρυψη ακυρωμένων</label>
     <div class="grid2" style="margin-top:12px"><button class="btn" data-sync>⟳ Συγχρονισμός</button><button class="btn" data-code>📋 Κώδικας script</button></div>
     <a class="btn" href="#/calexp" style="margin-top:10px;display:block;text-align:center">💶 Προγραμματισμένα έξοδα</a>`, (el, close) => {
-    el.querySelector('[data-code]').onclick = async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε ο κώδικας του script'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } };
+    el.querySelector('[data-code]').onclick = async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.ok('✓ Αντιγράφηκε ο κώδικας του script'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } };
     el.querySelector('[data-hx]').onchange = (ev) => { X.setPrefs({ hideX: ev.target.checked }); paint(); import('../native.js').then((n) => n.calWidget()).catch(() => {}); };
     el.querySelector('[data-v]').onclick = (ev) => { const n = Number(ev.target.dataset.val); if (!n) return; X.setPrefs({ view: n }); start = fixStart(n === 7 ? start : start); close(); paint(); load(); };
     el.querySelector('[data-m]').onclick = (ev) => { if (ev.target.dataset.val == null) return; copyMode = ev.target.dataset.val === '1'; close(); paint(); };
@@ -287,7 +287,7 @@ function bindTop() {
   root.querySelectorAll('[data-pg]').forEach((b) => { b.onclick = () => goTo(addDays(start, Number(b.dataset.pg) * nDays())); });
   q('[data-new]').onclick = () => edit(null);
   q('[data-menu]').onclick = () => { if (X.cals.length) menu(); else X.loadCals().then(menu).catch((e) => ui.toast(fmtErr(e))); };
-  q('[data-mode]').onclick = () => { copyMode = !copyMode; ui.toast(copyMode ? '⧉ Σύρσιμο = αντιγραφή' : '✥ Σύρσιμο = μετακίνηση', 1500); paint(); };
+  q('[data-mode]').onclick = () => { copyMode = !copyMode; ui.ok(copyMode ? '⧉ Σύρσιμο = αντιγραφή' : '✥ Σύρσιμο = μετακίνηση', 1500); paint(); };
   const di = q('[data-date]'); q('[data-goto]').onclick = (ev) => { if (ev.target !== di) { try { di.showPicker(); } catch (_) { di.focus(); di.click(); } } };
   di.onchange = () => { if (di.value) goTo(fixStart(di.value), false); };
 }
@@ -316,7 +316,7 @@ function bind() {
   const q = (s) => root.querySelector(s);
   bindTop();
   const bs = q('[data-bs]'), hs = q('[data-hs]'); if (bs) bs.addEventListener('scroll', () => onScroll(bs, hs), { passive: true });
-  q('[data-copycode]')?.addEventListener('click', async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.toast('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } });
+  q('[data-copycode]')?.addEventListener('click', async () => { try { const txt = await (await fetch('tools/reminders-gas.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); ui.ok('✓ Αντιγράφηκε'); } catch (e) { ui.toast('Δεν αντιγράφηκε: ' + e.message, 5000); } });
   q('[data-retry]')?.addEventListener('click', () => { X.forget(); load(true); });
   q('[data-bdhelp]')?.addEventListener('click', bdHelp);
   root.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { X.quick(b.dataset.q); paint(); load(true); }; });

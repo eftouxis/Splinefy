@@ -216,7 +216,7 @@ export default {
       b.disabled = true; const f = F, typed = f.names.map((x) => x.trim()).filter(Boolean), names = [nm(f, 0), nm(f, 1)];
       if (names[0] === names[1]) { b.disabled = false; ui.toast('Τα δύο ονόματα είναι ίδια'); return; }
       await D.save({ ...f, names }); await W.setPlayers([...new Set([...typed, ...W.players()])]);
-      F = null; D.setDraft(null); tab = 'hist'; top(); ui.toast('Η παρτίδα γράφτηκε');
+      F = null; D.setDraft(null); tab = 'hist'; top(); ui.ok('Η παρτίδα γράφτηκε');
     });
   },
 };

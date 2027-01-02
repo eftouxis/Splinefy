@@ -34,7 +34,7 @@ export function mount(root, ui) {
   root.querySelectorAll('[data-rw]').forEach((b) => b.addEventListener('click', async () => { await R.go(R.prog().wk + Number(b.dataset.rw)); sel = null; ui.render(); }));
   root.querySelector('[data-rdone]')?.addEventListener('click', async () => {
     if (pain == null) { ui.toast('Πες πρώτα αν πόνεσε (0–2 / 3–4 / 5+)'); return; }
-    const msg = await R.done(sel, pain, feel); sel = null; pain = null; feel = null;
-    ui.toast(`Μπήκε στις Προπονήσεις ✓ · ${msg}`, 4500); ui.render();
+    const msg = await R.done(sel, pain, feel), hurt = pain >= 3; sel = null; pain = null; feel = null;
+    if (hurt) ui.toast(msg, 4500); ui.render();
   });
 }

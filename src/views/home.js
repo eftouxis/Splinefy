@@ -141,15 +141,15 @@ export default {
       e.stopPropagation(); const v = b.dataset.dis, i = v.indexOf('|'); const k = v.slice(0, i), id = v.slice(i + 1);
       if (k === SEEN) {                // επαναλαμβανόμενο: ✓ = πληρώθηκε σήμερα → η κίνηση παίρνει τη σημερινή ημερομηνία
         const r = movements().find((x) => x.id === id);
-        if (r && r.rec && r.d < today()) { await store.put(r._sp, id, { type: 'recx', d: today() }); ui.toast(`${r.desc || r.cat}: μπήκε με σημερινή ημερομηνία ✓`); }
+        if (r && r.rec && r.d < today()) { await store.put(r._sp, id, { type: 'recx', d: today() }); ui.ok(`${r.desc || r.cat}: μπήκε με σημερινή ημερομηνία ✓`); }
       }
       await disAdd(k, id); ui.render();
     }));
     root.querySelectorAll('[data-clash]').forEach((b) => b.addEventListener('click', async () => {
       const [i, back] = b.dataset.clash.split('|'), x = clash[i]; if (!x) return; b.disabled = true;
-      if (back) { if (await store.restore(x.t)) ui.toast('Επανήλθε ✓'); } else { await TR.settle(x); ui.toast('Μένει σβησμένο ✓'); }
+      if (back) { if (await store.restore(x.t)) ui.ok('Επανήλθε ✓'); } else { await TR.settle(x); ui.ok('Μένει σβησμένο ✓'); }
     }));
-    root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.toast(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
+    root.querySelector('[data-tidy]')?.addEventListener('click', async (e) => { e.stopPropagation(); e.target.disabled = true; const n = await TD.moveMine(); ui.ok(`${n} κινήσεις πήγαν στα Προσωπικά ✓`); });
     root.querySelector('[data-seen]')?.addEventListener('click', async (e) => { e.stopPropagation(); await setSeen(SEEN, today()); await setSeen(`${SEEN}_x`, ''); ui.render(); });
     root.querySelectorAll('[data-crem]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const [a, id] = b.dataset.crem.split('|'); ({ done: remDone, odo: odoSheet, ndone: noteDone, nsnz: noteSnooze }[a] || remSnooze)(ui, id); }));
     root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => ui.go(b.dataset.go)));

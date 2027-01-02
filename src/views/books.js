@@ -135,12 +135,12 @@ function editSheet(ui, b0 = null) {
       el.querySelector('[name=fq]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); fsearch(); } });
       el.querySelector('[data-isbn]')?.addEventListener('change', async (e) => {
         const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-        ui.toast('Ψάχνω το barcode…', 8000);
+        ui.wait('Ψάχνω το barcode…', 8000);
         try {
           const r = await CI.readPhoto(file); if (!r) { ui.toast('Δεν βρέθηκε barcode — φωτογράφισέ το πιο κοντά, με φως', 5000); return; }
-          ui.toast(`ISBN ${r.code} — ψάχνω τα στοιχεία…`, 8000);
+          ui.wait(`ISBN ${r.code} — ψάχνω τα στοιχεία…`, 8000);
           const info = await B.lookup(r.code); read(); f = { ...f, ...Object.fromEntries(Object.entries(info).filter(([, v]) => v)) }; re();
-          ui.toast(info.title ? 'Βρέθηκε ✓' : 'Δεν βρέθηκαν στοιχεία — γράψε τον τίτλο', 4000);
+          if (info.title) ui.ok('Βρέθηκε ✓'); else ui.toast('Δεν βρέθηκαν στοιχεία — γράψε τον τίτλο', 4000);
         } catch (err) { ui.toast('Δεν διαβάστηκε: ' + err.message, 5000); }
       });
       el.querySelector('[data-ok]').onclick = async () => {
@@ -150,7 +150,7 @@ function editSheet(ui, b0 = null) {
         const { id, _t, _u, _m, _x, _sp, _cu, ...rest } = f;
         const nid = await B.save(b0?.id, rest); close();
         if (!b0) ui.go(`#/books/b/${nid}`); else ui.render();
-        if (!rest.cover) B.autofill(nid).then((ok) => { if (ok) ui.toast('Βρέθηκε εξώφυλλο ✓ — αν δεν είναι η δική σου έκδοση, πάτα το εξώφυλλο'); }).catch(() => {});
+        if (!rest.cover) B.autofill(nid).then((ok) => { if (ok) ui.ok('Βρέθηκε εξώφυλλο ✓ — αν δεν είναι η δική σου έκδοση, πάτα το εξώφυλλο'); }).catch(() => {});
       };
     };
     bind();
@@ -165,7 +165,7 @@ function pickEdition(ui, b) {
     ${photoBtn}<div data-res class="small muted" style="margin-top:8px">Ψάχνω…</div>
     <button class="btn ghost" data-no style="width:100%">Κλείσιμο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-cphoto]').addEventListener('change', async (e) => { const fl = e.target.files[0]; if (!fl) return; await B.save(b.id, { cover: await coverFromPhoto(fl) }); close(); ui.toast('Το εξώφυλλο μπήκε ✓'); });
+    el.querySelector('[data-cphoto]').addEventListener('change', async (e) => { const fl = e.target.files[0]; if (!fl) return; await B.save(b.id, { cover: await coverFromPhoto(fl) }); close(); ui.ok('Το εξώφυλλο μπήκε ✓'); });
     el.querySelector('[name=q]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); run(); } });
     const run = async () => {
       q = el.querySelector('[name=q]').value.trim();
@@ -177,7 +177,7 @@ function pickEdition(ui, b) {
       box.querySelectorAll('[data-i]').forEach((r) => r.addEventListener('click', async () => {
         const x = l[Number(r.dataset.i)];
         await B.save(b.id, { cover: x.cover || b.cover || null, isbn: x.isbn || b.isbn || null, year: x.year || b.year || null, ...(x.len && !B.isAudio(b) ? { len: x.len } : {}), ...(!b.author && x.author ? { author: x.author } : {}) });
-        close(); ui.toast('Ενημερώθηκε ✓');
+        close(); ui.ok('Ενημερώθηκε ✓');
       }));
     };
     el.querySelector('[data-go]').onclick = run; run();
@@ -216,7 +216,7 @@ export default {
       return;
     }
     const b = B.get(p[1]); if (!b) return;
-    if (!b.cover && !tried.has(b.id)) { tried.add(b.id); B.autofill(b.id).then((ok) => { if (ok) ui.toast('Βρέθηκε εξώφυλλο ✓ — πάτα το για άλλη έκδοση'); }).catch(() => {}); }
+    if (!b.cover && !tried.has(b.id)) { tried.add(b.id); B.autofill(b.id).then((ok) => { if (ok) ui.ok('Βρέθηκε εξώφυλλο ✓ — πάτα το για άλλη έκδοση'); }).catch(() => {}); }
     const up = (f) => B.save(b.id, f);
     root.querySelector('[data-edit]')?.addEventListener('click', () => editSheet(ui, b));
     root.querySelectorAll('[data-st]').forEach((x) => x.addEventListener('click', async () => {
@@ -224,7 +224,7 @@ export default {
       if (st === 'now' && !b.start) f.start = today();
       if ((st === 'done' || st === 'drop') && !b.end) f.end = today();
       if (st === 'want') f.end = null;
-      await up(f); if (st === 'done') ui.toast('Μπράβο! Βάλε και αστέρια ★');
+      await up(f); if (st === 'done') ui.ok('Μπράβο! Βάλε και αστέρια ★');
     }));
     root.querySelectorAll('[data-want]').forEach((x) => x.addEventListener('click', () => { const w = new Set(b.want || []); w.has(x.dataset.want) ? w.delete(x.dataset.want) : w.add(x.dataset.want); up({ want: [...w] }); }));
     root.querySelectorAll('[data-rate]').forEach((x) => x.addEventListener('click', () => up({ rating: Number(x.dataset.rate) === b.rating ? null : Number(x.dataset.rate) })));

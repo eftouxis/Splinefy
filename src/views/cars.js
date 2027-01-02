@@ -72,7 +72,7 @@ function specSheet(ui, c) {
   sheet(`<div class="mid">${K.icon(c)} Στοιχεία & ανταλλακτικά · ${esc(c.name)}</div><div style="margin-top:10px">${F.map(([k, n]) => `<label class="f"><span>${n}</span><input name="${k}" autocomplete="off" value="${esc(c[k] || '')}"></label>`).join('')}</div>
     <button class="btn primary" data-ok>Αποθήκευση</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async () => { await store.put('shared', c.id, Object.fromEntries(F.map(([k]) => [k, el.querySelector(`[name=${k}]`).value.trim() || null]))); close(); ui.toast('Αποθηκεύτηκε ✓'); };
+    el.querySelector('[data-ok]').onclick = async () => { await store.put('shared', c.id, Object.fromEntries(F.map(([k]) => [k, el.querySelector(`[name=${k}]`).value.trim() || null]))); close(); ui.ok('Αποθηκεύτηκε ✓'); };
   });
 }
 function photosHtml(c) {
@@ -93,7 +93,7 @@ function tyreSheet(ui, c) {
     el.querySelector('[data-ok]').onclick = async () => {
       const x = Object.fromEntries(K.TYRE.map((k) => [k, g(k)])), P = (k) => K.toPsi(x[k]) || 0;
       if ([['tf', 'tfl', 'tfm'], ['tr', 'trl', 'trm']].some(([a, l, m]) => x[m] && Math.max(P(a), P(l)) > P(m))) { ui.toast('Η πίεση είναι πάνω από το μέγιστο του λάστιχου', 4000); return; }
-      await store.put('shared', c.id, { ...x, tu: null }); close(); ui.toast('Αποθηκεύτηκε ✓');
+      await store.put('shared', c.id, { ...x, tu: null }); close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -137,7 +137,7 @@ function noteSheet(ui, carId, n) {
         const er = await PH.sendAll(more, { car: carId, name: `${c?.name || ''} ${title || K.noteParts({ text }).title}`, note: id });
         if (er) { busy = false; ok.disabled = false; ok.textContent = 'Αποθήκευση'; draw(); ui.toast(`Η σημείωση αποθηκεύτηκε, οι φωτογραφίες όχι: ${er}`, 6000); return; }
       }
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -236,7 +236,7 @@ export function odoSheet(ui, id) {
       const pr = K.kmProblem(id, d, k); if (pr) { ui.toast(pr, 5000); return; }
       await store.put('shared', null, { type: 'odo', car: id, d, km: k }); close();
       const next = K.reminders(id).filter((r) => r.kmLeft != null && !r.period).sort((a, b) => a.kmLeft - b.kmLeft)[0];
-      ui.toast(next ? `Αποθηκεύτηκε ✓ · ${next.what}: ${next.kmLeft > 0 ? `σε ${km(next.kmLeft)} km` : `πέρασαν ${km(-next.kmLeft)} km`}` : 'Αποθηκεύτηκε ✓', 4000);
+      if (next && next.kmLeft <= 0) ui.toast(`${next.what}: πέρασαν ${km(-next.kmLeft)} km`, 4000); else ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -256,7 +256,7 @@ export function remDone(ui, id) {
       el.querySelector('[data-no]').onclick = close;
       el.querySelector('[data-ok]').onclick = async () => {
         if (!from.value || !to.value || to.value <= from.value) { ui.toast('Διάλεξε από–έως'); return; }
-        await store.put('shared', id, { kind: 'period', last: from.value, until: to.value, renewed: today(), snooze: null }); close(); ui.toast(`Ισχύει έως ${dFull(to.value)} ✓`);
+        await store.put('shared', id, { kind: 'period', last: from.value, until: to.value, renewed: today(), snooze: null }); close(); ui.ok(`Ισχύει έως ${dFull(to.value)} ✓`);
       };
     });
     return;
@@ -268,7 +268,7 @@ export function remDone(ui, id) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => {
       const d = el.querySelector('[name=d]').value || today(); const k = num(el.querySelector('[name=km]')?.value);
-      await store.put('shared', id, { last: d, lastKm: k ?? K.lastKm(r.car), until: null, snooze: null }); close(); ui.toast('Σημειώθηκε ✓');
+      await store.put('shared', id, { last: d, lastKm: k ?? K.lastKm(r.car), until: null, snooze: null }); close(); ui.ok('Σημειώθηκε ✓');
     };
   });
 }
@@ -285,7 +285,7 @@ function snoozeSheet(ui, what, near, save) {
     ${near && !opts.some(([n]) => addDays(t, n) === near) ? `<button class="btn" data-n="${near}">Μέχρι ${dFull(near)} (μια μέρα πριν)</button>` : ''}
     <button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', async () => { await save(b.dataset.n); close(); ui.toast(`Ξανά στις ${dFull(b.dataset.n)}`); }));
+    el.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', async () => { await save(b.dataset.n); close(); ui.ok(`Ξανά στις ${dFull(b.dataset.n)}`); }));
   });
 }
 function remSheet(ui, r) {
@@ -327,7 +327,7 @@ function remSheet(ui, r) {
       const num = (x) => (x ? parseAmount(x) : null);
       const P = kind === 'period';
       await store.put('shared', r?.id || null, { type: 'crem', kind, car: g('car'), what: g('what'), last: g('last') || null, lastKm: P ? null : num(g('lastKm')), months: num(g('months')), km: P ? null : num(g('km')), until: (P ? g('until2') : g('until')) || null });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -351,7 +351,7 @@ function carSheet(ui, c) {
     el.querySelector('[data-ok]').onclick = async () => {
       const g = (n) => el.querySelector(`[name=${n}]`).value.trim(); if (!g('name')) return;
       await store.put('shared', c?.id || null, { type: 'car', vk: vk === 'car' ? null : vk, name: g('name'), plate: light() ? null : g('plate') || null, model: g('model') || null, fuel: light() ? null : fuel, sold: el.querySelector('[name=sold]')?.checked || null });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }

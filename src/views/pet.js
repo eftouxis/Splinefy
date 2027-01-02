@@ -142,8 +142,8 @@ function attachMount(el, ids, getDate, getTitle) {
   el.querySelector('[data-pick]').onchange = (e) => { if (e.target.value && !ids.includes(e.target.value)) ids.push(e.target.value); e.target.value = ''; draw(); };
   el.querySelector('[data-file]').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return; const d = getDate() || today(); const title = getTitle() || f.name.replace(/\.\w+$/, '');
-    ui.toast('Ανέβασμα στο OneDrive…', 6000);
-    try { const nm = await P.upload(f, d, title); const id = await store.put(P.SP, null, { type: 'pdoc', d, title, file: nm, mime: f.type || null }); ids.push(id); draw(); ui.toast('Ανέβηκε ✓'); } catch (er) { ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
+    ui.wait('Ανέβασμα στο OneDrive…', 6000);
+    try { const nm = await P.upload(f, d, title); const id = await store.put(P.SP, null, { type: 'pdoc', d, title, file: nm, mime: f.type || null }); ids.push(id); draw(); ui.ok('Ανέβηκε ✓'); } catch (er) { ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
   };
   draw();
 }
@@ -171,7 +171,7 @@ function evSheet(e = null, kind = null) {
       if (!title && kind === 'Ζύγισμα' && w != null) title = 'Ζύγισμα';
       if (!title) { ui.toast('Γράψε τίτλο'); return; }
       await store.put(P.SP, e?.id || null, { type: 'pevent', d: g('d') || today(), kind, title, text: g('text') || null, vacc: lines('vacc'), meds: lines('meds'), w, cost: P.num(g('cost')), vet: g('vet') || null, glands: el.querySelector('[name=glands]').checked || null, sev: e?.sev || null, docs });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -192,7 +192,7 @@ function docSheet(d = null) {
         let file = d?.file || null, mime = d?.mime || null;
         if (f) { file = await P.upload(f, dd, title, d?.file); mime = f.type || mime; }
         await store.put(P.SP, d?.id || null, { type: 'pdoc', title, d: dd, file, mime });
-        close(); ui.toast('Αποθηκεύτηκε ✓');
+        close(); ui.ok('Αποθηκεύτηκε ✓');
       } catch (er) { ev.target.disabled = false; ev.target.textContent = 'Αποθήκευση'; ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
     };
   });
@@ -263,7 +263,7 @@ export default {
   mount(root, p, u) {
     ui = u; const tab = TABS.some(([k]) => k === p[0]) ? p[0] : 'sum';
     root.querySelector('[data-back]')?.addEventListener('click', () => (q ? ((q = ''), u.render()) : u.go('#/apps')));
-    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await P.importFile(e.target.files[0], askFile(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
+    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await P.importFile(e.target.files[0], askFile(u)); if (n) u.ok(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); else u.toast('Δεν μπήκε τίποτα καινούργιο', 4000); } catch (er) { u.toast(er.message, 4000); } });
     root.querySelector('[data-prof0]')?.addEventListener('click', profSheet);
     const body = root.querySelector('[data-body]'); if (!body) return;
     const inp = root.querySelector('[data-q]');

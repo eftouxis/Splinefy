@@ -14,7 +14,7 @@ const money = (x) => (x.eu ? eur(x.a) : `${x.a.toFixed(2).replace('.', ',')} ${e
 /** ό,τι μπαίνει μόνο του, με την εφαρμογή ανοιχτή */
 export async function take(ui) {
   const l = await G.run();
-  if (l.length) ui.toast(l.length === 1 ? `Μπήκε: ${l[0].desc} ${eur(l[0].a)}` : `Μπήκαν ${l.length} έξοδα από το Πορτοφόλι`, 5000, l.length === 1 ? { label: 'Αναίρεση', fn: () => G.undo(l[0].gw) } : null);
+  if (l.length) ui.ok(l.length === 1 ? `Μπήκε: ${l[0].desc} ${eur(l[0].a)}` : `Μπήκαν ${l.length} έξοδα από το Πορτοφόλι`, 5000, l.length === 1 ? { label: 'Αναίρεση', fn: () => G.undo(l[0].gw) } : null);
   ui.refresh();
 }
 
@@ -51,8 +51,8 @@ async function act(h, ui) {
   const name = esc(r?.desc || x.r?.n || x.shop), a = eur(r?.a ?? x.a);
   setTimeout(async () => {
     if (!ok && !(await ui.confirm(what === 'put' ? `Να μπει ${name} ${a};` : `Να φύγει ${name} ${a};`, 'Ναι', false))) return;
-    if (what === 'undo') { await G.undo(id); if (!r) ui.toast('Δεν μπαίνει'); ui.render(); }
-    else if (what === 'skip') { G.mark(id); ui.toast('Εντάξει, δεν μπαίνει ξανά'); ui.render(); }
+    if (what === 'undo') { await G.undo(id); if (!r) ui.ok('Δεν μπαίνει'); ui.render(); }
+    else if (what === 'skip') { G.mark(id); ui.ok('Εντάξει, δεν μπαίνει ξανά'); ui.render(); }
     else if (what === 'put' && x) put(ui, x);
   }, 300);
 }
@@ -83,7 +83,7 @@ export default {
     on('[data-back]', () => ui.back()); on('[data-apk]', getApk); on('[data-get]', () => S.openUrl(HELPER)); on('[data-open]', () => S.payOpen());
     root.querySelector('[data-on]')?.addEventListener('change', async (e) => { await G.setOn(e.target.checked); G.conf(); });
     root.querySelectorAll('[data-gwk]').forEach((s) => s.addEventListener('click', async (e) => { const v = e.target.dataset.ask; if (v === undefined) return; await G.setAsk(s.dataset.gwk, !!v); G.conf(); ui.render(); }));
-    root.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => { await G.forget(b.dataset.forget); G.conf(); ui.toast('Την επόμενη φορά θα ρωτήσει'); ui.render(); }));
+    root.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => { await G.forget(b.dataset.forget); G.conf(); ui.ok('Την επόμενη φορά θα ρωτήσει'); ui.render(); }));
     bindPayCard(root, ui);
   },
 };

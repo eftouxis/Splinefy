@@ -35,14 +35,14 @@ export default {
       const name = root.querySelector('[name=nc]').value.trim(), kind = root.querySelector('[name=nk]').value;
       if (!name) return; const cats = st().cats || [];
       if (cats.some((c) => c.name.toLowerCase() === name.toLowerCase())) { ui.toast('Υπάρχει ήδη'); return; }
-      await save({ cats: [...cats, { name, kind }] }); ui.toast('Προστέθηκε ✓');
+      await save({ cats: [...cats, { name, kind }] }); ui.ok('Προστέθηκε ✓');
     });
     root.querySelectorAll('[data-delkw]').forEach((b) => b.addEventListener('click', async () => {
       const kw = [...(st().billKw || [])]; kw.splice(Number(b.dataset.delkw), 1); await save({ billKw: kw });
     }));
     root.querySelector('[data-addkw]').addEventListener('click', async () => {
       const k = root.querySelector('[name=kk]').value.trim().toLowerCase(), v = root.querySelector('[name=kv]').value.trim();
-      if (!k || !v) return; await save({ billKw: [...(st().billKw || []), [k, v]] }); ui.toast('Προστέθηκε ✓');
+      if (!k || !v) return; await save({ billKw: [...(st().billKw || []), [k, v]] }); ui.ok('Προστέθηκε ✓');
     });
   },
 };

@@ -53,7 +53,7 @@ function goalSheet(ui, g) {
       const target = parseAmount(q('target').value), m = parseAmount(q('m').value);
       if (!target || !m) { ui.toast('Γράψε στόχο και ποσό τον μήνα'); return; }
       await store.put(g?._sp || PL.goalSpace(), g?.id || null, { type: 'goal', name: q('name').value.trim() || 'Στόχος', target, m, from: q('from').value || cur, start: parseAmount(q('start').value) || 0, cat: 'Αποταμίευση' });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }

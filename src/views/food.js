@@ -82,7 +82,7 @@ export default {
     const P = F.plan();
     root.querySelector('[data-actsync]')?.addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true;
-      try { if (!G.hasToken()) await G.signIn(''); await actFetch(P); ui.toast('Ημερολόγιο ✓'); ui.render(); } catch (err) { ui.toast(String(err.message || err)); b.disabled = false; }
+      try { if (!G.hasToken()) await G.signIn(''); await actFetch(P); ui.ok('Ημερολόγιο ✓'); ui.render(); } catch (err) { ui.toast(String(err.message || err)); b.disabled = false; }
     });
     if (G.pref().client && G.hasToken() && Date.now() - actGet().at > 30 * 60e3) actFetch(P).then(() => ui.refresh()).catch(() => {});   // σιωπηλά, όταν υπάρχει ήδη σύνδεση
     root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { sel = Number(b.dataset.day); ui.render(); }));
@@ -99,7 +99,7 @@ export default {
       const P2 = F.plan(); const pr = F.prefs(); const nt = F.notes(); const lines = [];
       for (const [k, v] of Object.entries(pr)) { if (!v) continue; const [di, mi] = k.split('-').map(Number); const m = P2?.days?.[di]?.meals?.[mi]; if (!m) continue; lines.push(`${v > 0 ? '👍' : '👎'} ${DN[di]} · ${m.k}: ${m.t}${nt[k] ? ` — «${nt[k]}»` : ''}`); }
       const txt = `Διατροφή — σχόλια (πρόγραμμα ${P2?.ver || ''}):\n${lines.join('\n') || '(κανένα ακόμα)'}`;
-      try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); ui.toast('Αντιγράφηκε ✓ — στείλ’ το στον Claude'); } } catch { try { await navigator.clipboard.writeText(txt); ui.toast('Αντιγράφηκε ✓'); } catch { /* */ } }
+      try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); ui.ok('Αντιγράφηκε ✓ — στείλ’ το στον Claude'); } } catch { try { await navigator.clipboard.writeText(txt); ui.ok('Αντιγράφηκε ✓'); } catch { /* */ } }
     });
     root.querySelectorAll('[data-shop]').forEach((c) => c.addEventListener('change', () => { const s = shopGet(); s[c.dataset.shop] = c.checked ? 1 : 0; try { localStorage.setItem(shopKey, JSON.stringify(s)); } catch { /* */ } ui.render(); }));
     root.querySelector('[data-shopclr]')?.addEventListener('click', () => { try { localStorage.removeItem(shopKey); } catch { /* */ } ui.render(); });
@@ -107,7 +107,7 @@ export default {
       const w = parseAmount(root.querySelector('[name=fw]').value, true), fat = parseAmount(root.querySelector('[name=ffat]').value || '', true);
       const d = root.querySelector('[name=fwd]').value || today();
       if (!(w > 20 && w < 300)) { ui.toast('Γράψε βάρος σε κιλά'); return; }
-      await F.addWeight(d, w, fat > 0 && fat < 70 ? fat : null); ui.toast('Καταχωρίστηκε ✓');
+      await F.addWeight(d, w, fat > 0 && fat < 70 ? fat : null); ui.ok('Καταχωρίστηκε ✓');
     });
     root.querySelectorAll('[data-wdel]').forEach((b) => b.addEventListener('click', async () => { if (await ui.confirm('Διαγραφή μέτρησης;', 'Διαγραφή')) await F.delWeight(b.dataset.wdel); }));
   },

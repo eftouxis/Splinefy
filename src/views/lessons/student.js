@@ -148,7 +148,7 @@ export default {
     root.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.step), ui)));
     root.querySelector('[data-back]')?.addEventListener('click', () => ui.go('#/lessons'));
     root.querySelector('[data-xl]')?.addEventListener('click', async () => { const EX = await import('../../export.js'); const st = L.student(id);
-      const n = await EX.excel({ stu: id, parts: new Set(['stu', 'les', 'pay']), name: `Mathitis_${greeklish(st.full || st.name || 'x')}_${today()}.xlsx` }); ui.toast(n < 0 ? 'Τίποτα για εξαγωγή' : 'Excel μαθητή ✓'); });
+      const n = await EX.excel({ stu: id, parts: new Set(['stu', 'les', 'pay']), name: `Mathitis_${greeklish(st.full || st.name || 'x')}_${today()}.xlsx` }); if (n < 0) ui.toast('Τίποτα για εξαγωγή'); });
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 1 + Number(b.dataset.m), 1);
       month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; ui.render();

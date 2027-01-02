@@ -21,3 +21,9 @@ test('styles.css: η σκέτη κλάση «done» δεν έχει δικό τ�
   const css = read('styles.css');
   assert.equal(/(^|[},]\s*)\.done\s*[{,]/m.test(css), false);
 });
+
+test('μήνυμα κάτω μόνο όταν κάτι δεν πάει καλά ή έχει κουμπί: το «έγινε ✓» πάει στο ui.ok()', () => {
+  const bad = [];
+  for (const f of src) for (const m of read(f).matchAll(/\.toast\((['`])((?:(?!\1).)*)\1([^\n]{0,160})/g)) if (/[✓✅]/.test(m[2]) && !/label:/.test(m[3])) bad.push(`${f}: ${m[2]}`);
+  assert.deepEqual(bad, []);
+});

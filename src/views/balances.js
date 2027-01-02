@@ -30,8 +30,8 @@ export function balancesHtml() {
 }
 export function balancesMount(root, ui) {
   const svSet = (v, set) => { const [sp, id] = v.split('|'); return store.put(sp, id, set); };
-  root.querySelectorAll('[data-sv-yes]').forEach((b) => b.addEventListener('click', async () => { await svSet(b.dataset.svYes, { cat: 'Επενδύσεις' }); ui.toast('Έγινε Επένδυση ✓'); }));
-  root.querySelectorAll('[data-sv-no]').forEach((b) => b.addEventListener('click', async () => { await svSet(b.dataset.svNo, { svok: 1 }); ui.toast('Μένει έξοδο ✓'); }));
+  root.querySelectorAll('[data-sv-yes]').forEach((b) => b.addEventListener('click', async () => { await svSet(b.dataset.svYes, { cat: 'Επενδύσεις' }); ui.ok('Έγινε Επένδυση ✓'); }));
+  root.querySelectorAll('[data-sv-no]').forEach((b) => b.addEventListener('click', async () => { await svSet(b.dataset.svNo, { svok: 1 }); ui.ok('Μένει έξοδο ✓'); }));
   root.querySelector('[data-bal]')?.addEventListener('click', () => {
     const pr = balPref();
     sheet(`<div class="mid">⚖️ Ισολογισμός</div><div class="small muted">Όλα σου τα έσοδα μείον όλα σου τα έξοδα (το μερίδιό σου) από μια ημερομηνία.</div>

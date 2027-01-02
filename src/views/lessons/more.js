@@ -90,7 +90,7 @@ export const editView = {
       const n = L.lessons({ stu: id, to: today() }).length + L.payments(id).length;
       if (!(await ui.confirm(n ? `Ο μαθητής έχει ${n} μαθήματα/πληρωμές. Καλύτερα βάλε ημερομηνία «Σταμάτησε». Να διαγραφεί οριστικά;` : 'Διαγραφή μαθητή;', 'Διαγραφή'))) return;
       await store.putMany(L.LSP, [{ id, del: true }, ...L.slots(id).map((s) => ({ id: s.id, del: true }))]);
-      ui.toast('Διαγράφηκε'); ui.go('#/lessons');
+      ui.ok('Διαγράφηκε'); ui.go('#/lessons');
     });
     // πάει στον επόμενο / προηγούμενο: ό,τι άλλαξε αποθηκεύεται πρώτα, με «Αναίρεση»
     const snap = () => JSON.stringify([[...root.querySelectorAll('input[name]')].map((i) => i.value), paym, link()]);
@@ -109,7 +109,7 @@ export const editView = {
       const rec = { type: 'student', name, full, bday: bday || null, start: g('start') || today(), end: g('end') || null, note: g('note') || null, ref: g('ref').replace(/\s+/g, ' ') || null, cal: g('cal').replace(/\s+/g, ' ').trim() || null, addr: g('addr').replace(/\s+/g, ' ').trim() || null, open: parseAmount(g('open')), ph: g('ph') || null, php: g('php') || null, php2: g('php2') || null, ...link(), floor: sp('floor'), phpn: sp('phpn'), phpv: sp('phpv'), php2n: sp('php2n'), php2v: sp('php2v'), voc: g('voc') || null, pay: paym === 'none' ? null : paym, paySince: paym !== 'none' && paym !== (st?.pay || 'none') ? today() : st?.paySince || null };
       if (!st) {
         const nid = await store.put(L.LSP, null, { ...rec, price, dur });
-        ui.toast('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
+        ui.ok('Προστέθηκε ✓ — πρόγραμμα μόνο αν έχει σταθερό'); ui.go(`#/lessons/s/${nid}`); setTimeout(() => slotSheet(ui, nid), 300); return;
       }
       const was = (n) => root.querySelector(`[name=${n}]`).defaultValue;   // ό,τι έδειχνε η φόρμα όταν άνοιξε
       const ch = L.rateChange(L.priceAt(st), { price: parseAmount(was('price')), dur: hrs(was('dur')) }, { price, dur });
@@ -133,10 +133,10 @@ export const editView = {
       const old = Object.fromEntries(Object.keys(rec).map((k) => [k, st[k] ?? null]));
       await tr(id, () => store.put(L.LSP, id, rec));
       if (stay) {
-        ui.toast(`${name}: αποθηκεύτηκε ✓`, 5000, { label: 'Αναίρεση', fn: async () => { await tr(id, () => store.put(L.LSP, id, old)); ui.toast('Επανήλθε ✓'); if (location.hash === `#/lessons/edit/${id}`) ui.render(); } });
+        ui.toast(`${name}: αποθηκεύτηκε ✓`, 5000, { label: 'Αναίρεση', fn: async () => { await tr(id, () => store.put(L.LSP, id, old)); ui.ok('Επανήλθε ✓'); if (location.hash === `#/lessons/edit/${id}`) ui.render(); } });
         return true;
       }
-      ui.toast('Αποθηκεύτηκε ✓'); ui.go(`#/lessons/s/${id}`); return true;
+      ui.ok('Αποθηκεύτηκε ✓'); ui.go(`#/lessons/s/${id}`); return true;
     }
   },
 };
@@ -226,7 +226,7 @@ function salSheet(ui, s) {
     <label class="f" style="margin-top:10px"><span>Ποσό</span><input name="a" inputmode="decimal" value="${esc(String(s.a).replace('.', ','))}"></label>
     <button class="btn primary" data-save>Αποθήκευση</button><button class="btn" data-del style="color:var(--red)">Διαγραφή</button><button class="btn ghost" data-no>Άκυρο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-save]').onclick = async () => { await store.put(L.LSP, s.id, { a: parseAmount(el.querySelector('[name=a]').value) }); close(); ui.toast('Αποθηκεύτηκε ✓'); };
+    el.querySelector('[data-save]').onclick = async () => { await store.put(L.LSP, s.id, { a: parseAmount(el.querySelector('[name=a]').value) }); close(); ui.ok('Αποθηκεύτηκε ✓'); };
     el.querySelector('[data-del]').onclick = async () => { await store.del(L.LSP, s.id); close(); };
   });
 }
@@ -247,7 +247,7 @@ function salAddSheet(ui, Y) {
       if (!src || !a) { ui.toast('Πηγή και ποσό'); return; }
       const have = new Set(store.records('sal', [L.LSP]).map((s) => `${s.src}|${s.m}`));
       const ch = months.filter((m) => m >= m1 && m <= m2 && !have.has(`${src}|${m}`)).map((m) => ({ id: null, set: { type: 'sal', src, m, a } }));
-      await store.putMany(L.LSP, ch); close(); ui.toast(`${ch.length} μήνες ✓`);
+      await store.putMany(L.LSP, ch); close(); ui.ok(`${ch.length} μήνες ✓`);
     };
   });
 }
@@ -343,7 +343,7 @@ function holSheet(ui, h) {
     el.querySelector('[data-ok]').onclick = async () => {
       const name = el.querySelector('[name=name]').value.trim(), from = el.querySelector('[name=from]').value, to = el.querySelector('[name=to]').value || null;
       if (!name || !from) { ui.toast('Περιγραφή και ημερομηνία'); return; }
-      await store.put(L.LSP, h?.id || null, { type: 'hol', name, from, to, kind }); close(); ui.toast('Αποθηκεύτηκε ✓');
+      await store.put(L.LSP, h?.id || null, { type: 'hol', name, from, to, kind }); close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }

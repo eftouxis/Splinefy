@@ -37,7 +37,7 @@ function planSheet(ui, p) {
     el.querySelector('[data-del]')?.addEventListener('click', async () => { await store.put(p._sp, p.id, { plan: null }); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
       const m = parseAmount(M.value); if (!(m > 0)) { ui.toast('Γράψε πόσα τον μήνα'); return; }
-      await store.put(p._sp, p.id, { plan: { m, from: F.value || cur, buffer: parseAmount(el.querySelector('[name=buf]').value) || 0 } }); close(); ui.toast('Το πλάνο μπήκε ✓');
+      await store.put(p._sp, p.id, { plan: { m, from: F.value || cur, buffer: parseAmount(el.querySelector('[name=buf]').value) || 0 } }); close(); ui.ok('Το πλάνο μπήκε ✓');
     };
   });
 }
@@ -111,7 +111,7 @@ function movSheet(ui, pid, k, m) {
     el.querySelector('[data-ok]').onclick = async () => {
       const a = parseAmount(el.querySelector('[name=a]').value); if (!a && !(k === 'set' && a === 0)) { ui.toast('Γράψε ποσό'); return; }
       await store.put(m?._sp || p._sp || P.peopleSpace(), m?.id || null, { type: 'pmov', p: pid, k, a: Math.abs(a), sign: k === 'set' ? (a < 0 ? -sign : sign) : null, d: el.querySelector('[name=d]').value || today(), note: el.querySelector('[name=note]').value.trim() || null });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
   setTimeout(() => document.querySelector('.sheet [name=a]')?.focus(), 50);

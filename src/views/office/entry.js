@@ -227,7 +227,7 @@ export function entryView(k) {
           if (!f.id && f.rep) {
             const fr = FQ.toRec({ fq: f.repf || 'm1', cn: f.repfn, cu: f.repfu }) || { unit: 'm', every: 1 };
             await store.put(O.OSP, null, { type: 'rec', biz: 1, name: rec.desc, a, cat: rec.cat, kind: 'Έξοδο', payer: PB, for: PB, asrc: rec.asrc, inv: rec.inv, ivat: rec.ivat, part: rec.part, how: rec.pay, note: rec.note, unit: fr.unit, every: fr.every, start: rec.d, pay: f.rpay === 'auto' ? 'auto' : 'manual' });
-            st[k] = null; ui.toast('Μπήκε στα επαναλαμβανόμενα του γραφείου ✓'); ui.go('#/office'); return;
+            st[k] = null; ui.ok('Μπήκε στα επαναλαμβανόμενα του γραφείου ✓'); ui.go('#/office'); return;
           }
         }
         await store.put(O.OSP, f.id || null, rec);
@@ -236,7 +236,7 @@ export function entryView(k) {
           if (want !== had) await store.put(O.OSP, 'office', { type: 'opref', ...O.cpUpdate(rec.cl, rec.svc, want) });
         }
         if (k === 'in' && !f.id && (f.clPhone?.trim() || f.clEmail?.trim() || f.clSrc) && !O.clientCard(rec.cl)) await store.put(O.OSP, null, { type: 'ocl', name: rec.cl, phone: f.clPhone?.trim() || null, email: f.clEmail?.trim() || null, src: f.clSrc || null, srcWho: f.clSrc && f.clSrc !== 'Συνεργαζόμενος χώρος' ? f.clSrcWho?.trim() || null : null, srcPart: f.clSrc === 'Συνεργαζόμενος χώρος' ? (await resolvePart(f.clSrcPart, f.clSrcPartN)) || f.part || null : null });
-        ui.toast('Καταχωρίστηκε ✓');
+        ui.ok('Καταχωρίστηκε ✓');
         if (again) { const d = f.d; st[k] = { ...blank(k), d, ...(k === 'in' ? { pay: f.pay } : {}) }; ui.render(); } else { st[k] = null; ui.go('#/office'); }
       };
       root.querySelector('[data-save]').addEventListener('click', () => save(false));
@@ -262,7 +262,7 @@ function pricesSheet(ui) {
     draw();
     el.querySelector('[data-add]').onclick = () => { grab(); list.push({ name: '', price: null }); draw(); el.querySelector('[data-row]:last-child [name=pn]')?.focus(); };
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async () => { grab(); await store.put(O.OSP, 'office', { type: 'opref', prices: list.filter((x) => x.name) }); close(); ui.toast('Οι τιμές αποθηκεύτηκαν ✓'); ui.render(); };
+    el.querySelector('[data-ok]').onclick = async () => { grab(); await store.put(O.OSP, 'office', { type: 'opref', prices: list.filter((x) => x.name) }); close(); ui.ok('Οι τιμές αποθηκεύτηκαν ✓'); ui.render(); };
   }));
 }
 /** add / remove office expense categories (old expenses keep theirs) */

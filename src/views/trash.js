@@ -27,7 +27,7 @@ export default {
     root.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
       const [sp, id] = b.dataset.restore.split('|'); const t = store.anyRecord(sp, id); if (!t) return;
       t._sp = sp; b.disabled = true;
-      if (await tr(null, () => store.restore(t))) ui.toast('Επανήλθε ✓');
+      if (await tr(null, () => store.restore(t))) ui.ok('Επανήλθε ✓');
     }));
   },
 };

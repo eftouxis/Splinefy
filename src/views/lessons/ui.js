@@ -103,7 +103,7 @@ export function moveAsk(ui, stu, d, h) {
     ${c.map((x) => `<button class="btn" data-od="${x.d}">↔ Αντί για ${dShort(x.d)}${x.time ? ' · ' + esc(String(x.time).slice(0, 5)) : ''}</button>`).join('')}
     <button class="btn ghost" data-no>Όχι, είναι έκτακτο</button>`, (el, close) => {
     el.querySelector('[data-no]').onclick = close;
-    el.querySelectorAll('[data-od]').forEach((b) => b.addEventListener('click', async () => { await doMove(stu, b.dataset.od, d, h); close(); ui.toast('Μεταφέρθηκε ✓'); }));
+    el.querySelectorAll('[data-od]').forEach((b) => b.addEventListener('click', async () => { await doMove(stu, b.dataset.od, d, h); close(); ui.ok('Μεταφέρθηκε ✓'); }));
   });
   return true;
 }
@@ -146,8 +146,8 @@ export function lessonSheet(stu, d, ui) {
       if (imp) await store.put(L.LSP, null, { type: 'lnote', stu, d, text: imp, imp: 1, done: null });
       if (nt) await store.put(L.LSP, null, { type: 'lnote', stu, d, text: nt, imp: null });
     };
-    el.querySelector('[data-dellesson]')?.addEventListener('click', async () => { await tr(stu, () => store.del(L.LSP, l.ov)); close(); ui.toast('Το μάθημα σβήστηκε ✓'); });
-    el.querySelector('[data-reset]')?.addEventListener('click', async () => { await tr(stu, () => store.del(L.LSP, l.ov, { quiet: true })); close(); ui.toast('Όπως το πρόγραμμα ✓'); });
+    el.querySelector('[data-dellesson]')?.addEventListener('click', async () => { await tr(stu, () => store.del(L.LSP, l.ov)); close(); ui.ok('Το μάθημα σβήστηκε ✓'); });
+    el.querySelector('[data-reset]')?.addEventListener('click', async () => { await tr(stu, () => store.del(L.LSP, l.ov, { quiet: true })); close(); ui.ok('Όπως το πρόγραμμα ✓'); });
     el.querySelector('[data-slotfrom]')?.addEventListener('click', () => { close(); slotSheet(ui, stu, slot, d); });
     el.querySelector('[data-ismove]')?.addEventListener('click', () => { close(); setTimeout(() => moveAsk(ui, stu, d, l.h), 0); });
     el.querySelector('[data-move]')?.addEventListener('click', () => { close(); setTimeout(() => {
@@ -155,7 +155,7 @@ export function lessonSheet(stu, d, ui) {
         <div class="grid2"><label class="f"><span>Νέα μέρα</span><input type="date" name="nd" value="${today()}"></label><label class="f"><span>Ώρα έναρξης</span><input type="time" name="nt" value="${esc(startHM(l.time))}"></label></div>
         <button class="btn primary" data-ok>Μεταφορά</button><button class="btn ghost" data-no>Άκυρο</button>`, (e2, c2) => {
         e2.querySelector('[data-no]').onclick = c2;
-        e2.querySelector('[data-ok]').onclick = async () => { const nd = e2.querySelector('[name=nd]').value; if (!nd || nd === d) { ui.toast('Διάλεξε άλλη μέρα'); return; } await doMove(stu, d, nd, l.h, spanOf(e2.querySelector('[name=nt]').value, l.h) || ''); c2(); ui.toast(`Μεταφέρθηκε στις ${dShort(nd)} ✓`); };
+        e2.querySelector('[data-ok]').onclick = async () => { const nd = e2.querySelector('[name=nd]').value; if (!nd || nd === d) { ui.toast('Διάλεξε άλλη μέρα'); return; } await doMove(stu, d, nd, l.h, spanOf(e2.querySelector('[name=nt]').value, l.h) || ''); c2(); ui.ok(`Μεταφέρθηκε στις ${dShort(nd)} ✓`); };
       });
     }, 0); });
     el.querySelector('[data-sdel]')?.addEventListener('click', async () => {
@@ -165,7 +165,7 @@ export function lessonSheet(stu, d, ui) {
         if (ans === 'one') await store.put(L.LSP, `lx:${stu}:${d}`, { type: 'lx', stu, d, h: 0, time: null });
         else { if (l?.ov) await store.del(L.LSP, l.ov); if (ans === 'fwd') await slotFrom(slot, d, null); else await slotAll(slot, null); }
       }, `Μάθημα ${L.label(st)} · ${dShort(d)}${ans === 'one' ? '' : ans === 'fwd' ? ' και τα επόμενα' : ' (όλα)'}`));
-      close(); ui.toast(ans === 'one' ? 'Διαγράφηκε ✓' : ans === 'fwd' ? 'Διαγράφηκε από εδώ και πέρα ✓' : 'Διαγράφηκε ✓');
+      close(); ui.ok(ans === 'one' ? 'Διαγράφηκε ✓' : ans === 'fwd' ? 'Διαγράφηκε από εδώ και πέρα ✓' : 'Διαγράφηκε ✓');
     });
     el.querySelector('[data-ok]').onclick = async () => {
       await saveNotes();
@@ -177,9 +177,9 @@ export function lessonSheet(stu, d, ui) {
       const same = Math.abs(h - sched) < 1e-9 && (time === (l?.time || '') || !l?.ov);
       const onlyThis = async () => {
         if (same && sched) { if (l?.ov) await tr(stu, () => store.del(L.LSP, l.ov, { quiet: true })); }
-        else if (!sched && !h) { if (l?.ov) await tr(stu, () => store.del(L.LSP, l.ov)); close(); ui.toast('Το μάθημα σβήστηκε ✓'); return; }   // extra lesson that did not happen → gone
+        else if (!sched && !h) { if (l?.ov) await tr(stu, () => store.del(L.LSP, l.ov)); close(); ui.ok('Το μάθημα σβήστηκε ✓'); return; }   // extra lesson that did not happen → gone
         else await tr(stu, () => store.put(L.LSP, id, { type: 'lx', stu, d, h: Math.round(h * 1e6) / 1e6, time: time || null }));
-        close(); ui.toast(h ? 'Αποθηκεύτηκε ✓' : 'Σημειώθηκε ότι δεν έγινε');
+        close(); ui.ok(h ? 'Αποθηκεύτηκε ✓' : 'Σημειώθηκε ότι δεν έγινε');
       };
       const timeCh = time !== (l?.time || '');
       if (!slot || (same && !timeCh) || (Math.abs(h - sched) < 1e-9 && !timeCh)) return onlyThis();
@@ -189,7 +189,7 @@ export function lessonSheet(stu, d, ui) {
       if (ans === 'one') return onlyThis();
       const set = h ? { h: Math.round(h * 1e6) / 1e6, time: spanOf(time || slot.time, h) } : null;
       await tr(stu, async () => { if (l?.ov) await store.del(L.LSP, l.ov, { quiet: true }); if (ans === 'fwd') await slotFrom(slot, d, set); else await slotAll(slot, set); });
-      close(); ui.toast(!h ? 'Σταμάτησε ✓ — τα προηγούμενα μένουν' : ans === 'fwd' ? 'Άλλαξε από εδώ και πέρα ✓' : 'Άλλαξε σε όλα ✓');
+      close(); ui.ok(!h ? 'Σταμάτησε ✓ — τα προηγούμενα μένουν' : ans === 'fwd' ? 'Άλλαξε από εδώ και πέρα ✓' : 'Άλλαξε σε όλα ✓');
     };
   });
 }
@@ -214,7 +214,7 @@ export function addLessonSheet(ui, stu0 = null, d0 = today()) {
       const ex = L.lessons({ stu, from: d, to: d, all: true })[0];
       const more = ex && ex.h > 0, nt = spanOf(t0, h);
       await tr(stu, () => store.put(L.LSP, `lx:${stu}:${d}`, { type: 'lx', stu, d, h: Math.round(((more ? ex.h : 0) + h) * 1e6) / 1e6, time: more ? L.joinTimes(ex.time, nt) : nt }));
-      close(); ui.toast('Προστέθηκε ✓');
+      close(); ui.ok('Προστέθηκε ✓');
       if (!(ex && ex.sched)) setTimeout(() => moveAsk(ui, stu, d, h), 300);
     };
   });
@@ -260,7 +260,7 @@ export function paySheet(ui, stu0 = null, tx = null) {
     });
     bindChips(el, 'stu', (id) => { stu = id; if (!tx) inp.value = String(suggest(id)).replace('.', ','); showBal(); });
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm('Διαγραφή της πληρωμής;', 'Διαγραφή'))) return; await store.del(L.LSP, tx.id); close(); ui.toast('Διαγράφηκε'); });
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm('Διαγραφή της πληρωμής;', 'Διαγραφή'))) return; await store.del(L.LSP, tx.id); close(); ui.ok('Διαγράφηκε'); });
     el.querySelector('[data-ok]').onclick = async () => {
       const a = parseAmount(inp.value); if (!a) { ui.toast('Γράψε ποσό'); return; }
       const st = L.student(stu); const dd0 = el.querySelector('[name=d]').value || today();
@@ -272,7 +272,7 @@ export function paySheet(ui, stu0 = null, tx = null) {
       const dd = el.querySelector('[name=d]').value || today(); const imp = el.querySelector('[name=nimp]').value.trim(), nt = el.querySelector('[name=nnote]').value.trim();
       if (imp) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: imp, imp: 1, done: null });
       if (nt) await store.put(L.LSP, null, { type: 'lnote', stu, d: dd, text: nt, imp: null });
-      close(); ui.toast('Πληρωμή καταχωρίστηκε ✓');
+      close(); ui.ok('Πληρωμή καταχωρίστηκε ✓');
     };
   });
 }
@@ -335,7 +335,7 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
       if (!ans) return;
       await tr(stu, () => store.batch(async () => { if (ans === 'fwd') await slotFrom(slot, next, null); else if (started) await slotAll(slot, null); else await store.del(L.LSP, slot.id); },
         `Πρόγραμμα ${L.label(st)}${ans === 'fwd' && next ? ` · από ${dShort(next)}` : ''}`));
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     });
     el.querySelector('[data-ok]').onclick = async () => {
       const v = vals(); if (!v.h) { ui.toast('Γράψε ώρες'); return; }
@@ -352,7 +352,7 @@ export function slotSheet(ui, stu, slot = null, from0 = null) {
         const from = q('from').value || slot.from; if (to && to < from) { ui.toast('Το «τελευταίο» είναι πριν από το «πρώτο»'); return; }
         await tr(stu, () => store.put(L.LSP, slot.id, { ...v, from, to }));
       }
-      close(); ui.toast('Το πρόγραμμα αποθηκεύτηκε ✓');
+      close(); ui.ok('Το πρόγραμμα αποθηκεύτηκε ✓');
     };
   });
 }
@@ -457,7 +457,7 @@ export function gcalPush(ms = 1200) {
     if (gcBusy) { gcalPush(2000); return; }
     gcBusy = true; let n = 0;
     try { n = await GC.push(); if (n) gcErr = ''; } catch (e) { gcErr = notWritten(e); }
-    gcBusy = false; if (n && !document.querySelector('.toast.undo')) uiRef?.toast('📅 Άλλαξε και στο ημερολόγιο ✓');
+    gcBusy = false; if (n && !document.querySelector('.toast.undo')) uiRef?.ok('📅 Άλλαξε και στο ημερολόγιο ✓');
     uiRef?.refresh?.();
   }, ms);
 }
@@ -524,7 +524,7 @@ export async function confirmPay(ui, x, a, d = today()) {
   try {
     const ex = L.samePay(st.id, a, d);
     if (ex && !(await ui.confirm(`Υπάρχει ήδη πληρωμή ${eur(a)} από ${esc(L.label(st))} στις ${dShort(d)}. Να μπει και δεύτερη;`, 'Ναι, και δεύτερη', false))) {
-      await cAck(x, 'paid', a); ui.toast('Δεν μπήκε ξανά — η πληρωμή υπάρχει ήδη'); return;
+      await cAck(x, 'paid', a); ui.ok('Δεν μπήκε ξανά — η πληρωμή υπάρχει ήδη'); return;
     }
     if (ex) await store.put(ex._sp || L.LSP, ex.id, { dupok: 1 });
     await payNow(ui, x, a, d, st, m, ex ? 1 : null, o);
@@ -535,7 +535,7 @@ async function payNow(ui, x, a, d, st, m, dupok, o) {
     note: o?.ms.length ? o.ms.map((k) => MONTHS[Number(k.slice(5)) - 1]).join(' + ') : x.parts && x.parts.length > 1 && a >= x.a - 0.005 ? x.parts.filter((p) => p.m).map((p) => MONTHS[Number(p.m.slice(5)) - 1]).reverse().join(' + ') : m ? `${MONTHS[Number(m.slice(5)) - 1]}` : null, md: m ? mdOf(m, d) : null });
   await cAck(x, 'paid', a);
   cashPop(a);
-  ui.toast(`+${eur(a)} από ${L.label(st)} — μπήκε στα έσοδα ✓`, 3500);
+  ui.ok(`+${eur(a)} από ${L.label(st)} — μπήκε στα έσοδα ✓`, 3500);
 }
 /** «Άλλο ποσό» */
 export function confirmOther(ui, x) {
@@ -548,7 +548,7 @@ export function confirmOther(ui, x) {
     setTimeout(() => el.querySelector('[name=a]').select(), 50);
     el.querySelector('[data-no]').onclick = close;
     el.querySelector('[data-ok]').onclick = async () => { const a = parseAmount(el.querySelector('[name=a]').value); close();
-      if (a > 0) await confirmPay(ui, x, a, el.querySelector('[name=d]').value || t); else { await cAck(x, 'later'); ui.toast('Δεν μπήκε πληρωμή — μένει στα «Μου χρωστάνε»'); } };
+      if (a > 0) await confirmPay(ui, x, a, el.querySelector('[name=d]').value || t); else { await cAck(x, 'later'); ui.ok('Δεν μπήκε πληρωμή — μένει στα «Μου χρωστάνε»'); } };
   });
 }
 export function bindConfirm(root, ui) {
@@ -556,18 +556,18 @@ export function bindConfirm(root, ui) {
   if (!root.querySelector('[data-pyes],[data-pmode],[data-pnudge],[data-pdup]')) return;
   root.querySelectorAll('[data-pdup]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation();
     const [act, ids] = b.dataset.pdup.split('|'); const ps = ids.split(',').map((id) => L.payments().find((p) => p.id === id)).filter(Boolean); if (ps.length < 2) return;
-    if (act === 'ok') { for (const p of ps) await store.put(p._sp || L.LSP, p.id, { dupok: 1 }); ui.toast('Εντάξει, μένουν όλες'); return; }
-    for (const p of ps.slice(1)) await store.del(p._sp || L.LSP, p.id); ui.toast(`Διαγράφηκε${ps.length > 2 ? 'αν οι διπλές' : ' η μία'} ✓`); }));
+    if (act === 'ok') { for (const p of ps) await store.put(p._sp || L.LSP, p.id, { dupok: 1 }); ui.ok('Εντάξει, μένουν όλες'); return; }
+    for (const p of ps.slice(1)) await store.del(p._sp || L.LSP, p.id); ui.ok(`Διαγράφηκε${ps.length > 2 ? 'αν οι διπλές' : ' η μία'} ✓`); }));
   const list = L.toConfirm(); const t = today();
   const ack = cAck; const pay = (x, a, d = t) => confirmPay(ui, x, a, d);
   const get = (b, k) => list[Number(b.dataset[k])];
   root.querySelectorAll('[data-pyes]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pyes'); if (x) pay(x, x.opts?.[Number(b.dataset.opt)]?.a ?? x.a, x.d); }));
-  root.querySelectorAll('[data-plater]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'plater'); if (!x) return; await ack(x, 'later'); ui.toast(`${L.label(x.st)}: μένει στα «Μου χρωστάνε»`); }));
+  root.querySelectorAll('[data-plater]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'plater'); if (!x) return; await ack(x, 'later'); ui.ok(`${L.label(x.st)}: μένει στα «Μου χρωστάνε»`); }));
   root.querySelectorAll('[data-pnot]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const x = get(b, 'pnot'); if (!x) return;
-    await tr(x.st.id, () => store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null })); await ack(x, 'no', null, true); ui.toast('Σημειώθηκε ότι δεν έγινε'); }));
+    await tr(x.st.id, () => store.put(L.LSP, `lx:${x.st.id}:${x.d}`, { type: 'lx', stu: x.st.id, d: x.d, h: 0, time: null })); await ack(x, 'no', null, true); ui.ok('Σημειώθηκε ότι δεν έγινε'); }));
   root.querySelectorAll('[data-pother]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = get(b, 'pother'); if (x) confirmOther(ui, x); }));
   root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const [id, v] = b.dataset.pmode.split('|');
-    const st = L.student(id); await store.put(L.LSP, id, { pay: v, paySince: t }); ui.toast(`${st ? L.label(st) : ''}: ${(L.PAYMODES.find((m) => m[0] === v) || [0, ''])[1]} ✓`); }));
+    const st = L.student(id); await store.put(L.LSP, id, { pay: v, paySince: t }); ui.ok(`${st ? L.label(st) : ''}: ${(L.PAYMODES.find((m) => m[0] === v) || [0, ''])[1]} ✓`); }));
   root.querySelector('[data-pnudge]')?.addEventListener('click', (e) => { e.stopPropagation(); try { localStorage.setItem(NUDGE, '1'); } catch (_) { /* */ } ui.render(); });
 }
 
@@ -643,7 +643,7 @@ export function msgSheet(ui, stu, kind0 = 'remind', opt = {}) {
       el.querySelectorAll('[data-mk] .chip').forEach((x) => x.classList.toggle('on', x === b)); el.querySelectorAll('[data-mto] button').forEach((x) => x.classList.toggle('on', x.dataset.val === to)); fill(); }));
     el.querySelectorAll('[data-mto] button').forEach((b) => b.addEventListener('click', () => { to = b.dataset.val; el.querySelectorAll('[data-mto] button').forEach((x) => x.classList.toggle('on', x === b)); fill(); }));
     send.addEventListener('click', () => { if (opt.onSent) opt.onSent(); setTimeout(close, 300); });
-    el.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); ui.toast('Αντιγράφηκε ✓'); } catch (_) { ta.select(); } };
+    el.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); ui.ok('Αντιγράφηκε ✓'); } catch (_) { ta.select(); } };
     el.querySelector('[data-no]').onclick = close;
   });
 }
@@ -705,6 +705,6 @@ export function bindPlan(root, ui) {
     // όχι με tr(): το ημερολόγιο είναι η πηγή· μια εβδομάδα που λείπει εκεί ακυρώνεται εδώ από τον έλεγχο, δεν γράφεται εκεί
     if (yes.length) await store.putMany(L.LSP, yes.map(({ n, ...x }) => ({ id: null, set: { type: 'sched', ...x } })));
     await skip(l.filter((x) => !got.has(x.stu))); planOff.clear(); ui.render();
-    if (yes.length) { ui.toast('Το πρόγραμμα μπήκε ✓'); if (GC.canAuto()) gcalRun(ui); }
+    if (yes.length) { ui.ok('Το πρόγραμμα μπήκε ✓'); if (GC.canAuto()) gcalRun(ui); }
   });
 }

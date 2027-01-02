@@ -82,13 +82,13 @@ function editSheet(c = null) {
     el.querySelectorAll('[data-pin] button').forEach((b) => b.addEventListener('click', () => { pin = Number(b.dataset.val); el.querySelectorAll('[data-pin] button').forEach((x) => x.classList.toggle('on', x === b)); }));
     const got = (code, f) => {
       qq('code').value = code;
-      if (!f || B.TYPES.some(([v]) => v === f)) { if (f) qq('fmt').value = f; prev(); ui.toast('Βρέθηκε ✓'); return; }
+      if (!f || B.TYPES.some(([v]) => v === f)) { if (f) qq('fmt').value = f; prev(); ui.ok('Βρέθηκε ✓'); return; }
       prev(); ui.toast(`Βρέθηκε, αλλά είναι κωδικός ${f.replace('_', ' ')} — δεν μπορώ να τον δείξω ίδιο. Αν η κάρτα έχει και barcode (γραμμές), φωτογράφισε εκείνο.`, 8000);
     };
     el.querySelector('[data-scan]')?.addEventListener('click', () => scan(got));
     el.querySelector('[data-photo]').addEventListener('change', async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      ui.toast('Ψάχνω τον κωδικό…', 8000);
+      ui.wait('Ψάχνω τον κωδικό…', 8000);
       try { const r = await CI.readPhoto(f); if (r) got(r.code, r.fmt); else ui.toast('Δεν βρέθηκε κωδικός — δοκίμασε πιο κοντά, με φως και χωρίς θάμπωμα', 5000); }
       catch (err) { ui.toast('Δεν διαβάστηκε: ' + err.message, 5000); }
     });
@@ -103,7 +103,7 @@ function editSheet(c = null) {
       let id = c?.id;
       if (c && sp !== c._sp) id = await store.move(c._sp, sp, { ...c, ...v }); else id = await store.put(c?._sp || sp, c?.id || null, { type: 'card', ...v }) || c?.id;
       const fresh = K.all().find((x) => x.id === id); if (fresh && (K.pinOf(fresh) || 0) !== pin) await K.setPin(fresh, pin);
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -141,7 +141,7 @@ function widSheet() {
       else if (b.dataset.up) sw(+b.dataset.up, +b.dataset.up - 1); else if (b.dataset.dn) sw(+b.dataset.dn, +b.dataset.dn + 1); else return;
       redraw(); });
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async () => { await K.setWid(ids); close(); ui.toast('Το widget ενημερώνεται σε λίγα δευτερόλεπτα ✓', 3000); };
+    el.querySelector('[data-ok]').onclick = async () => { await K.setWid(ids); close(); ui.ok('Το widget ενημερώνεται σε λίγα δευτερόλεπτα ✓', 3000); };
   });
 }
 /** εισαγωγή από Catima: διαλέγεις ποιες και ποιανού είναι, πριν αποθηκευτούν */
@@ -160,7 +160,7 @@ function importSheet(list) {
       el.querySelectorAll('[data-iw]').forEach((b) => b.addEventListener('click', () => { const [i, p] = b.dataset.iw.split('|'); list[i].who = p || null; if (p !== me()) list[i].priv = false; redraw(); }));
     }; bind();
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-ok]').onclick = async () => { const n = await K.importCards(list); close(); ui.toast(`Μπήκαν ${n} κάρτες ✓`, 4000); };
+    el.querySelector('[data-ok]').onclick = async () => { const n = await K.importCards(list); close(); ui.ok(`Μπήκαν ${n} κάρτες ✓`, 4000); };
   });
 }
 
@@ -185,7 +185,7 @@ export default {
   },
   mount(root, p, u) {
     ui = u;
-    if (!fixed) { fixed = true; K.fixPrivate().then((n) => { if (n) u.toast(`${n} δικές σου κάρτες πήγαν στον προσωπικό σου χώρο — δεν τις βλέπει πια ο άλλος`, 5000); }); }
+    if (!fixed) { fixed = true; K.fixPrivate().then((n) => { if (n) u.ok(`${n} δικές σου κάρτες πήγαν στον προσωπικό σου χώρο — δεν τις βλέπει πια ο άλλος`, 5000); }); }
     root.querySelector('[data-back]').addEventListener('click', () => u.go('#/apps'));
     root.querySelector('[data-new]').addEventListener('click', () => editSheet());
     root.querySelector('[data-wid]')?.addEventListener('click', () => widSheet());

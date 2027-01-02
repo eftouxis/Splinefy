@@ -88,7 +88,7 @@ export function weatherSheet(ui) {
     el.querySelector('[data-here]').addEventListener('change', async (e) => {
       const c = e.target; sel = ''; if (!c.checked) { WX.hereOff(); mine(); draw(); return; }
       c.disabled = true;
-      try { await WX.useHere(); draw(); ui.toast('Δείχνει τον καιρό εκεί που βρίσκεσαι ✓'); }
+      try { await WX.useHere(); draw(); ui.ok('Δείχνει τον καιρό εκεί που βρίσκεσαι ✓'); }
       catch (err) { c.checked = false; ui.toast({ apk: 'Θέλει τη νέα έκδοση της εφαρμογής του κινητού', denied: 'Δεν δόθηκε άδεια για την τοποθεσία' }[err.code] || 'Δεν βρέθηκε η τοποθεσία. Είναι ανοιχτή στο κινητό;', 4000); }
       c.disabled = false; mine();
     });

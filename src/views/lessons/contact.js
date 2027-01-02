@@ -39,7 +39,7 @@ export function bindLink(root, st, ui, now, fill) {
     if (failed(r, ui)) return;
     const c = card(r); const diff = compare(c, now());
     const done = () => { ck = c.uri; ckn = c.name; draw(); };
-    if (!diff.length) { done(); ui.toast(q.op === 'pick' ? 'Συνδέθηκε ✓ Δεν έχει κάτι παραπάνω' : 'Δεν έχει κάτι καινούργιο'); return; }
+    if (!diff.length) { done(); if (q.op !== 'pick') ui.toast('Δεν έχει κάτι καινούργιο'); return; }
     sheet(`<div class="mid">👤 ${esc(c.name || 'Επαφή')}</div>
       <div class="small muted" style="margin:4px 2px 10px">Τσεκαρισμένα είναι όσα λείπουν από τον μαθητή. Μπορείς να τα διορθώσεις.</div>
       ${diff.map((d) => `<div class="row" style="gap:10px;margin:0 0 10px;align-items:flex-end"><input type="checkbox" data-on="${d.k}" aria-label="${LABELS[d.k]}" ${d.now ? '' : 'checked'} style="width:22px;height:22px;flex:none;margin:0 0 12px">
@@ -100,7 +100,7 @@ function preview(got, ui) {
     el.querySelector('[data-ok]').onclick = async () => {
       const on = (i, k) => el.querySelector(`[data-c="${i}.${k}"]`).checked;
       await store.putMany(L.LSP, got.map((g, i) => ({ id: g.st.id, set: { ck: g.c.uri, ckn: g.c.name || null, ...Object.fromEntries(g.add.filter((d, k) => on(i, k)).map((d) => [d.k, d.val])) } })));
-      close(); ui.toast(`Συνδέθηκαν ${got.length} ✓`); ui.render();
+      close(); ui.ok(`Συνδέθηκαν ${got.length} ✓`); ui.render();
     };
   });
 }

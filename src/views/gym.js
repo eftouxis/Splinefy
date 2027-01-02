@@ -91,16 +91,12 @@ function wSheet(w = null, copy = null) {
       const id = await store.put(sp, w?.id || null, { type: 'gwod', ...v });
       const wid = w?.id || id;
       // ρεκόρ από το strength
-      const pn = qq('pn').value.trim(), pv = num('pv'), pr = Math.max(1, num('pr') || 1); let msg = 'Αποθηκεύτηκε ✓';
+      const pn = qq('pn').value.trim(), pv = num('pv'), pr = Math.max(1, num('pr') || 1);
       if (pn && pv != null) {
         const pf = { type: 'gpr', name: pn, kind: 'kg', reps: pr, v: pv, d: v.d, w: wid };
-        const pid = await store.put(prs[0]?._sp || sp, prs[0]?.id || null, pf);
-        const b = G.isBest({ ...pf, id: prs[0]?.id || pid }); if (b === 'pr') msg = `🏆 Νέο ρεκόρ: ${G.plabel(pf)} ${G.pval(pf)}!`;
+        await store.put(prs[0]?._sp || sp, prs[0]?.id || null, pf);
       } else if (prs[0]) await store.del(prs[0]._sp, prs[0].id);
-      // σύγκριση με την προηγούμενη ίδια
-      const p = G.same({ ...v, id: wid })[0];
-      if (p && msg === 'Αποθηκεύτηκε ✓') { const c = G.better(v, p); if (c > 0) msg = `💪 Καλύτερα από ${dFull(p.d)} (${G.result(p)})`; }
-      close(); ui.toast(msg, 4000);
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -130,9 +126,7 @@ function pSheet(p = null, base = null) {
       const v = kind === 'time' ? G.toSec(raw) : (raw === '' || isNaN(Number(raw.replace(',', '.'))) ? null : Number(raw.replace(',', '.')));
       if (!name) { ui.toast('Γράψε ποια άσκηση'); return; } if (v == null) { ui.toast(kind === 'time' ? 'Ο χρόνος γράφεται λλ:δδ, π.χ. 3:45' : 'Γράψε τον αριθμό'); return; }
       const f = { type: 'gpr', name, kind, reps: kind === 'kg' ? Math.max(1, Number(qq('reps').value) || 1) : null, v, d: qq('d').value || t, n: qq('n').value.trim() || null, ...(p?.w ? { w: p.w } : {}) };
-      const id = await store.put(p?._sp || G.space(), p?.id || null, f);
-      const b = G.isBest({ ...f, id: p?.id || id }); close();
-      ui.toast(b === 'pr' ? `🏆 Νέο ρεκόρ: ${G.plabel(f)} ${G.pval(f)}!` : 'Αποθηκεύτηκε ✓', 4000);
+      await store.put(p?._sp || G.space(), p?.id || null, f); close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }

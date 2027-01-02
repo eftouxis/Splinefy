@@ -91,7 +91,7 @@ const listView = {
     root.querySelector('[data-sug-ok]')?.addEventListener('click', async () => {
       for (const el of root.querySelectorAll('[data-sug]')) { const r = store.records('rec').find((x) => x.id === el.dataset.sug); if (!r) continue;
         for (const p of chain(r)) await store.put(p._sp, p.id, el.checked ? { pay: 'manual', payFrom: today() } : { pay: 'auto' }); }
-      ui.toast('Έγινε ✓'); ui.render();
+      ui.ok('Έγινε ✓'); ui.render();
     });
     root.querySelector('[data-sug-no]')?.addEventListener('click', async () => {
       for (const el of root.querySelectorAll('[data-sug]')) { const r = store.records('rec').find((x) => x.id === el.dataset.sug); if (r) for (const p of chain(r)) await store.put(p._sp, p.id, { pay: 'auto' }); }
@@ -195,7 +195,7 @@ const formView = {
       rec.ooff = rec.ofc && f.payer !== PB && f.payer !== 'Και οι 2' && f.ooff && f.ooff !== 'false' ? 1 : null;
       const personal = personalSpace();
       const target = personal && f.payer === store.state.user && (rec.for === store.state.user || (f.kind === 'Έσοδο' && !rec.for)) ? personal.id : 'shared';
-      if (!cur) { await store.put(target, null, rec); f = null; ui.toast('Προστέθηκε ✓'); ui.go('#/rec'); return; }
+      if (!cur) { await store.put(target, null, rec); f = null; ui.ok('Προστέθηκε ✓'); ui.go('#/rec'); return; }
       const money = ['a', 'payer', 'for', 'shf', 'unit', 'every', 'kind', 'ofc', 'ooff', 'tax', ...(cur.biz ? ['inv', 'ivat'] : [])].some((k) => String(cur[k] ?? '') !== String(rec[k] ?? '')) || JSON.stringify(cur.oth || null) !== JSON.stringify(rec.oth || null);
       const freqCh = unit !== (cur.unit || 'm') || Number(every) !== Number(cur.every || 1);
       const nx = nextDate(cur, today());
@@ -207,7 +207,7 @@ const formView = {
         if (cur.start < nx) { await store.put(sp, cur.id, { end: addDays(nx, -1) }); await store.put(target, null, { ...rec, start: ns, end: rec.end && rec.end >= ns ? rec.end : null }); }
         else if (target !== sp) await store.move(sp, target, { ...cur, ...rec, start: ns }); else await store.put(sp, cur.id, { ...rec, start: ns });
         if (cur.cat !== rec.cat || cur.name !== rec.name || (cur.pay || null) !== rec.pay) for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { cat: rec.cat, name: rec.name, pay: rec.pay, payFrom: rec.payFrom });
-        f = null; ui.toast(`Από ${dShort(ns)} κάθε ${rec.dom} του μήνα ✓`); ui.go('#/rec'); return;
+        f = null; ui.ok(`Από ${dShort(ns)} κάθε ${rec.dom} του μήνα ✓`); ui.go('#/rec'); return;
       }
       // the same question as everywhere: «this time» = the next time
       const ans = !money ? 'all' : !nx ? 'all' : await askScope('Αποθήκευση αλλαγής', esc(cur.name), { one: '', fwd: `Από την επόμενη (${dShort(nx)}) και πέρα` });
@@ -223,14 +223,14 @@ const formView = {
       if (cur.cat !== rec.cat || cur.name !== rec.name || (cur.pay || null) !== rec.pay) {
         for (const p of chain(cur)) if (p.id !== cur.id) await store.put(p._sp, p.id, { cat: rec.cat, name: rec.name, pay: rec.pay, payFrom: rec.payFrom });
       }
-      f = null; ui.toast('Αποθηκεύτηκε ✓'); ui.go('#/rec');
+      f = null; ui.ok('Αποθηκεύτηκε ✓'); ui.go('#/rec');
     });
     root.querySelector('[data-del]')?.addEventListener('click', async () => {
       const nx = nextDate(cur, today());
       const ans = await askScope('Διαγραφή', esc(cur.name), { one: '', fwd: nx ? `Από την επόμενη (${dShort(nx)}) και πέρα` : '', del: true });
       if (!ans) return;
       if (ans === 'fwd') await delFrom(cur, nx); else await delAll(cur);
-      f = null; ui.toast(ans === 'fwd' ? 'Σταμάτησε ✓ — οι παλιές φορές μένουν' : 'Διαγράφηκε'); ui.go('#/rec');
+      f = null; ui.ok(ans === 'fwd' ? 'Σταμάτησε ✓ — οι παλιές φορές μένουν' : 'Διαγράφηκε'); ui.go('#/rec');
     });
   },
 };

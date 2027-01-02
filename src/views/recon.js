@@ -42,10 +42,10 @@ export default {
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { window.__listSet?.({ month: b.dataset.m, q: '', view: 'mine' }); ui.go('#/list'); }));
     const accts = () => R.cfg()?.accts || ['Μετρητά'];
     const got = () => Object.fromEntries(accts().map((a) => [a, num(vals[a]) || 0]));
-    root.querySelector('[data-save]')?.addEventListener('click', async () => { await R.save(got(), false); ui.toast('Ο έλεγχος αποθηκεύτηκε ✓'); ui.render(); });
+    root.querySelector('[data-save]')?.addEventListener('click', async () => { await R.save(got(), false); ui.ok('Ο έλεγχος αποθηκεύτηκε ✓'); ui.render(); });
     root.querySelector('[data-accept]')?.addEventListener('click', async () => {
       if (!(await ui.confirm('Τα σημερινά ποσά γίνονται η νέα αφετηρία — ο επόμενος έλεγχος μετράει από σήμερα. Η διαφορά μέχρι τώρα δεν θα ξαναφαίνεται.', 'Αποδέχομαι'))) return;
-      await R.save(got(), true); vals = {}; ui.toast('Νέα αφετηρία ✓'); ui.render();
+      await R.save(got(), true); vals = {}; ui.ok('Νέα αφετηρία ✓'); ui.render();
     });
     root.querySelector('[data-accts]')?.addEventListener('click', () => {
       sheet(`<div class="mid">Λογαριασμοί</div><div class="small muted" style="margin:4px 0 8px">Ένας ανά γραμμή. Οι επενδύσεις δεν μπαίνουν εδώ.</div>

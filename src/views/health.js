@@ -214,7 +214,7 @@ function logSheet(k, x = null) {
       if (k === 'sym' && !x && el.querySelector('[name=track]')?.checked) {   // με εξέλιξη: γίνεται «συμβάν» που ενημερώνεις κάθε μέρα
         if (!g('title')) { ui.toast('Γράψε τι συμβαίνει'); return; }
         const id = await store.put(H.spOf(), null, { ...C(), ups: [], type: 'hevent', title: g('title'), d: g('d') || today(), text: [g('text'), g('dr') && `👩‍⚕️ ${g('dr')}`].filter(Boolean).join('\n') || null });
-        close(); ui.toast('Αποθηκεύτηκε ✓'); setTimeout(() => evSheet(H.events().find((y) => y.id === id)), 60); return;
+        close(); ui.ok('Αποθηκεύτηκε ✓'); setTimeout(() => evSheet(H.events().find((y) => y.id === id)), 60); return;
       }
       const rec = { type: 'hlog', k, t: `${g('d') || today()}T${g('tm') || '12:00'}`, title: g('title') || null, text: g('text') || null, val: k === 'temp' || amt ? nv('val') : null, unit: amt ? g('unit') || null : null };
       if (k === 'sym' || k === 'visit') rec.dr = g('dr') || null;
@@ -233,9 +233,9 @@ function logSheet(k, x = null) {
         if (!x || x.dr !== rec.dr) {                      // 2. the medicines → Φάρμακα, with the reminder (preview, times and notification in the next screen)
           if (parseRx(rec.dr).length) { rxSheet(ui, { who: H.firstName(H.profile(child)) || null, text: rec.dr }); return; }
         }
-        ui.toast('Αποθηκεύτηκε ✓'); return;
+        ui.ok('Αποθηκεύτηκε ✓'); return;
       }
-      ui.toast('Αποθηκεύτηκε ✓');
+      ui.ok('Αποθηκεύτηκε ✓');
     };
     setTimeout(() => el.querySelector(k === 'temp' ? '[name=val]' : '[name=title]')?.focus(), 50);
   });
@@ -277,7 +277,7 @@ function adviceSheet(rec) {
     el.querySelector('[data-gave]')?.addEventListener('click', async () => {
       const r = rec.child ? { child: rec.child } : {};
       await store.put(H.spOf(), null, { ...r, type: 'hlog', k: 'med', t: nowT(), title: a.drug.name, val: a.dose.ml, unit: 'ml', text: `Για πυρετό ${dec(rec.val)}°C (οδηγίες)` });
-      close(); ui.toast(`✓ ${a.drug.name} ${dec(a.dose.ml)} ml`);
+      close(); ui.ok(`✓ ${a.drug.name} ${dec(a.dose.ml)} ml`);
     });
   });
 }
@@ -360,7 +360,7 @@ function feverNow(child = null, edit = null) {
       else if (T0) await store.del(sp, T0.id);
       if (pick) await store.put(sp, M0?.id || null, { ...(M0 ? {} : r), type: 'hlog', k: 'med', t: at, title: pick.t, val: pick.val, unit: pick.unit || 'ml', ...(tv == null ? { text: note } : {}) });
       else if (M0) await store.del(sp, M0.id);
-      close(); ui.toast(`✓ ${[tv != null && `${dec(tv)}°C`, pick && `${pick.t}${pick.val != null ? ` ${dec(pick.val)} ml` : ''}`].filter(Boolean).join(' · ')}`);
+      close(); ui.ok(`✓ ${[tv != null && `${dec(tv)}°C`, pick && `${pick.t}${pick.val != null ? ` ${dec(pick.val)} ml` : ''}`].filter(Boolean).join(' · ')}`);
     };
   });
 }
@@ -380,7 +380,7 @@ function reportSheet() {
     el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { rg = b.dataset.r; el.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
     el.querySelector('[name=desc]').addEventListener('input', draw);
     el.querySelector('[data-x]').onclick = close;
-    const copy = async () => { try { await navigator.clipboard.writeText(txt); ui.toast('Αντιγράφηκε ✓'); } catch { ui.toast('Δεν αντιγράφηκε'); } };
+    const copy = async () => { try { await navigator.clipboard.writeText(txt); ui.ok('Αντιγράφηκε ✓'); } catch { ui.toast('Δεν αντιγράφηκε'); } };
     el.querySelector('[data-cp]').onclick = copy;
     el.querySelector('[data-sh]').onclick = async () => { try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { if (e?.name === 'AbortError') return; } copy(); };
   });
@@ -407,7 +407,7 @@ function feverSheet() {
       const drugs = [...el.querySelectorAll('[data-drug]')].map((c) => Object.fromEntries([...c.querySelectorAll('[data-f]')].map((i) => [i.dataset.f, i.value.trim() || null]))).filter((d) => d.name);
       const v = (n) => el.querySelector(`[name=${n}]`).value.trim() || null;
       if (!v('threshold') || !drugs.length) { ui.toast('Γράψε το όριο πυρετού και τουλάχιστον ένα φάρμακο'); return; }
-      await store.put(H.SP, 'hfever', { type: 'hfever', threshold: v('threshold'), crossH: v('crossH'), withinH: null, notes: v('notes'), drugs }); close(); ui.toast('Αποθηκεύτηκε ✓');
+      await store.put(H.SP, 'hfever', { type: 'hfever', threshold: v('threshold'), crossH: v('crossH'), withinH: null, notes: v('notes'), drugs }); close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -424,7 +424,7 @@ function guideSheet(g = null, pre = {}) {
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (await ui.confirm(`Διαγραφή «${esc(g.title)}»;`, 'Διαγραφή')) { await store.del(H.SP, g.id); close(); } });
     el.querySelector('[data-ok]').onclick = async () => {
       if (!val('title') || !val('text')) { ui.toast('Γράψε τίτλο και οδηγία'); return; }
-      await store.put(g?._sp || H.spOf(), g?.id || null, { ...(g ? {} : C()), type: 'hguide', title: val('title'), keys: val('keys'), text: val('text'), src: val('src') }); close(); ui.toast('Αποθηκεύτηκε ✓');
+      await store.put(g?._sp || H.spOf(), g?.id || null, { ...(g ? {} : C()), type: 'hguide', title: val('title'), keys: val('keys'), text: val('text'), src: val('src') }); close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -659,8 +659,8 @@ async function openDoc(id) {
     el.innerHTML = `${b.type.startsWith('image') ? `<img src="${url}" style="width:100%;border-radius:10px"><button class="btn" data-ed style="width:100%;margin-top:8px">✂️ Περικοπή / περιστροφή</button>` : ''}<a class="btn primary" href="${url}" target="_blank" rel="noopener" style="width:100%;margin-top:8px">Άνοιγμα</a><a class="btn" href="${url}" download="${esc(d.file)}" style="width:100%;margin-top:8px">Λήψη</a>`;
     el.querySelector('[data-ed]')?.addEventListener('click', async () => {
       const f = await editPhoto(new File([b], d.file, { type: b.type })); if (!f) return;
-      ui.toast('Ανέβασμα…', 6000);
-      try { const name = await H.upload(f, d.d, d.title, d.file); await store.put(d._sp || H.SP, d.id, { file: name, mime: 'image/jpeg' }); close(); ui.toast('Αποθηκεύτηκε ✓'); } catch (er) { ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
+      ui.wait('Ανέβασμα…', 6000);
+      try { const name = await H.upload(f, d.d, d.title, d.file); await store.put(d._sp || H.SP, d.id, { file: name, mime: 'image/jpeg' }); close(); ui.ok('Αποθηκεύτηκε ✓'); } catch (er) { ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
     });
   } catch (e) { el.textContent = 'Δεν άνοιξε: ' + e.message; }
 }
@@ -673,8 +673,8 @@ function attachMount(el, ids, getDate, getTitle) {
   el.querySelector('[data-pick]').onchange = (e) => { if (e.target.value && !ids.includes(e.target.value)) ids.push(e.target.value); e.target.value = ''; draw(); };
   el.querySelectorAll('[data-file]').forEach((inp) => inp.onchange = async (e) => {
     let f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.type.startsWith('image')) { f = await editPhoto(f); if (!f) return; } const d = getDate() || today(); const title = getTitle() || f.name.replace(/\.\w+$/, '');
-    ui.toast('Ανέβασμα στο OneDrive…', 6000);
-    try { const name = await H.upload(f, d, title); const id = await store.put(H.spOf(), null, { type: 'hdoc', d, title, file: name, mime: f.type || null, ...C() }); ids.push(id); draw(); ui.toast('Ανέβηκε ✓'); } catch (er) { ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
+    ui.wait('Ανέβασμα στο OneDrive…', 6000);
+    try { const name = await H.upload(f, d, title); const id = await store.put(H.spOf(), null, { type: 'hdoc', d, title, file: name, mime: f.type || null, ...C() }); ids.push(id); draw(); ui.ok('Ανέβηκε ✓'); } catch (er) { ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
   });
   draw();
 }
@@ -696,7 +696,7 @@ function visitSheet(v = null) {
     el.querySelector('[data-ok]').onclick = async () => {
       if (!g('title')) { ui.toast('Γράψε τίτλο'); return; }
       await store.put(H.spOf(), v?.id || null, { ...(v ? {} : C()), type: 'hvisit', d: g('d') || today(), kind: g('kind'), title: g('title'), text: g('text') || null, meds: g('meds') ? g('meds').split('\n').map((s) => s.trim()).filter(Boolean) : null, w: nv('w'), h: nv('h'), hc: nv('hc'), docs });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -731,7 +731,7 @@ function labSheet(l = null) {
       read(); const out = rows.filter((r) => r[0] && r[1]).map((r) => [H.aKey(r[0]), r[1], r[2], r[3]]);
       if (!out.length) { ui.toast('Γράψε τουλάχιστον μία τιμή'); return; }
       await store.put(H.spOf(), l?.id || null, { ...(l ? {} : C()), type: 'hlab', d: g('d') || today(), place: g('place') || '—', note: g('note') || null, rows: out, docs });
-      document.querySelectorAll('.sheet-bg').forEach((x) => x.remove()); ui.toast('Αποθηκεύτηκε ✓');
+      document.querySelectorAll('.sheet-bg').forEach((x) => x.remove()); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -760,7 +760,7 @@ function vacSheet(v = null) {
       read(); const disease = el.querySelector('[name=disease]').value.trim(); if (!disease) { ui.toast('Γράψε το εμβόλιο'); return; }
       const ds = doses.filter((d) => d.d || d.from); const done = ds.filter((d) => d.d).sort((a, b) => (a.d < b.d ? -1 : 1)), plan = ds.filter((d) => !d.d).sort((a, b) => (a.from < b.from ? -1 : 1));
       await store.put(H.spOf(), v?.id || null, { ...(v ? {} : C()), type: 'hvac', disease, note: el.querySelector('[name=note]').value.trim() || null, doses: [...done, ...plan], ...(v ? {} : { ord: H.vaccines().length }) });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -792,7 +792,7 @@ function docSheet(d = null, pre = null) {
         let file = d?.file || null, mime = d?.mime || null;
         if (f) { file = await H.upload(f, dd, title, d?.file); mime = f.type || mime; }
         await store.put(H.spOf(), d?.id || null, { type: 'hdoc', title, d: dd, file, mime, ...(d ? {} : C()) });
-        close(); ui.toast('Αποθηκεύτηκε ✓');
+        close(); ui.ok('Αποθηκεύτηκε ✓');
       } catch (er) { e.target.disabled = false; e.target.textContent = 'Αποθήκευση'; ui.toast('Δεν ανέβηκε: ' + er.message, 4000); }
     };
   });
@@ -819,7 +819,7 @@ function profSheet(isNew = false, adult0 = false) {
       const nsp = H.SP;   // όλα τα προφίλ στον κοινό χώρο
       H.setCur(nid); await store.put(nsp, nid, { type: 'hprofile', ...vals, ...(adult ? { adult: 1 } : {}) });
       if (el.querySelector('[name=cpv]')?.checked) await store.putMany(H.SP, vacs.map((v, i) => ({ id: `${nid}-x${i}`, set: { type: 'hvac', child: nid === H.FIRST ? null : nid, ord: v.ord ?? i, disease: v.disease, tags: v.tags || null, note: null, doses: [] } })));
-      H.setCur(nid); close(); ui.toast(adult ? 'Έτοιμο ✓ — πρόσθεσε εξετάσεις' : 'Νέο παιδί ✓');
+      H.setCur(nid); close(); ui.ok(adult ? 'Έτοιμο ✓ — πρόσθεσε εξετάσεις' : 'Νέο παιδί ✓');
     };
   });
 }
@@ -851,7 +851,7 @@ function evSheet(e = null) {
     el.querySelector('[data-evsave]').onclick = async () => {
       const g = (n) => el.querySelector(`[name=${n}]`).value.trim(); if (!g('title')) { ui.toast('Γράψε τι έγινε'); return; }
       const id = await store.put(e?._sp || H.spOf(), e?.id || null, { ...(e ? {} : { ...C(), ups: [] }), type: 'hevent', title: g('title'), d: g('d') || today(), text: g('text') || null });
-      close(); ui.toast('Αποθηκεύτηκε ✓'); if (!e) setTimeout(() => evSheet(H.events().find((x) => x.id === id)), 60);
+      close(); ui.ok('Αποθηκεύτηκε ✓'); if (!e) setTimeout(() => evSheet(H.events().find((x) => x.id === id)), 60);
     };
     if (!e) return;
     el.querySelectorAll('[data-upf]').forEach((b) => b.addEventListener('click', () => { f = b.dataset.upf; el.querySelectorAll('[data-upf]').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -860,7 +860,7 @@ function evSheet(e = null) {
       await store.put(e._sp, e.id, { ups: [...(e.ups || []), { d: today(), text: t || null, f }] }); reopen();
     };
     el.querySelectorAll('[data-updel]').forEach((b) => b.addEventListener('click', async () => { const ups = (e.ups || []).filter((_, i) => i !== Number(b.dataset.updel)); await store.put(e._sp, e.id, { ups }); reopen(); }));
-    el.querySelector('[data-evdone]').onclick = async () => { await store.put(e._sp, e.id, { done: e.done ? null : today() }); close(); ui.toast(e.done ? 'Ξανά ανοιχτό' : 'Περαστικά πια ✅'); };
+    el.querySelector('[data-evdone]').onclick = async () => { await store.put(e._sp, e.id, { done: e.done ? null : today() }); close(); ui.ok(e.done ? 'Ξανά ανοιχτό' : 'Περαστικά πια ✅'); };
     el.querySelector('[data-evdel]').onclick = async () => { if (!(await ui.confirm('Διαγραφή με όλη την εξέλιξη;', 'Διαγραφή', false))) return; await store.del(e._sp, e.id); close(); };
   });
 }
@@ -927,10 +927,10 @@ export default {
         close(); const txt = H.exportText(); const name = `Istoriko_ygeias_${(H.firstName(H.profile()) || 'export')}.md`;
         const file = new File([txt], name, { type: 'text/markdown' });
         try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
-        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); u.toast('Κατέβηκε ✓');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); u.ok('Κατέβηκε ✓');
       };
     }));
-    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0], askFile(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
+    root.querySelector('[data-seed]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0], askFile(u)); if (n) u.ok(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); else u.toast('Δεν μπήκε τίποτα καινούργιο', 4000); } catch (er) { u.toast(er.message, 4000); } });
     if (!body0(root)) { root.querySelector('[data-newchild]')?.addEventListener('click', () => profSheet(true)); root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true)); return; }
     root.querySelector('[data-newme]')?.addEventListener('click', () => profSheet(true, true));
     root.querySelectorAll('[data-child]').forEach((b) => b.addEventListener('click', () => { H.setCur(b.dataset.child); u.render(); }));
@@ -964,7 +964,7 @@ export default {
       body.querySelector('[data-rxmed]')?.addEventListener('click', () => rxSheet(u, { who: H.firstName(H.profile()) }));
       if (body.querySelector('[data-med]')) bindMeds(body, u);
       body.querySelectorAll('[data-newchild]').forEach((b) => b.addEventListener('click', () => profSheet(true)));
-      body.querySelector('[data-imp]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0], askFile(u)); u.toast(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); } catch (er) { u.toast(er.message, 4000); } });
+      body.querySelector('[data-imp]')?.addEventListener('change', async (e) => { try { const n = await H.importFile(e.target.files[0], askFile(u)); if (n) u.ok(`Φορτώθηκαν ${n} εγγραφές ✓`, 4000); else u.toast('Δεν μπήκε τίποτα καινούργιο', 4000); } catch (er) { u.toast(er.message, 4000); } });
       body.querySelectorAll('[data-labv]').forEach((b) => b.addEventListener('click', () => { labView = b.dataset.labv; u.render(); }));
       body.querySelectorAll('[data-gid]').forEach((b) => b.addEventListener('click', () => guideSheet(H.guides().find((g) => g.id === b.dataset.gid))));
       body.querySelectorAll('[data-logf]').forEach((b) => b.addEventListener('click', () => { logF = b.dataset.logf; u.render(); }));

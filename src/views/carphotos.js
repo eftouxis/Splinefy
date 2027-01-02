@@ -31,7 +31,7 @@ export function addSheet(ui, c) {
     const go = async () => {
       if (busy) return; busy = true; again.hidden = true; st.textContent = 'Ανέβασμα…';
       const er = await sendAll(l, { car: c.id, name: c.name }); busy = false;
-      if (er) { st.textContent = `Δεν ανέβηκε: ${er}`; again.hidden = false; } else { close(); ui.toast('Αποθηκεύτηκε ✓'); }
+      if (er) { st.textContent = `Δεν ανέβηκε: ${er}`; again.hidden = false; } else { close(); ui.ok('Αποθηκεύτηκε ✓'); }
     };
     bindPick(el, ui, (x) => { l = l.concat(x); go(); }); again.onclick = go; el.querySelector('[data-no]').onclick = close;
   });
@@ -50,7 +50,7 @@ export function view(ui, id, changed = () => {}) {
       paint(v);
       v.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { id = l[(i + Number(b.dataset.go) + l.length) % l.length].id; draw(); }));
       v.querySelector('[data-no]').onclick = close;
-      v.querySelector('[data-main]')?.addEventListener('click', async () => { await store.put('shared', p.car, { photo: p.id }); close(); ui.toast('Κύρια φωτογραφία ✓'); });
+      v.querySelector('[data-main]')?.addEventListener('click', async () => { await store.put('shared', p.car, { photo: p.id }); close(); ui.ok('Κύρια φωτογραφία ✓'); });
       v.querySelector('[data-del]').onclick = async () => { if (!(await ui.confirm('Διαγραφή της φωτογραφίας;', 'Διαγραφή'))) return; await store.del('shared', p.id); changed(); close(); };
     };
     draw();

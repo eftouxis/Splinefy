@@ -26,8 +26,8 @@ export function bindDue(root, ui, getList) {
   const put = (r, f) => store.put(r._sp, r.id, { type: 'recx', ...f });
   // ✓ = πληρώθηκε σήμερα: μπαίνει με τη σημερινή ημερομηνία (όχι της προγραμματισμένης)
   const okToday = (r) => put(r, { ok: 1, ...(r.d !== today() ? { d: today() } : {}) });
-  root.querySelectorAll('[data-due-ok]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const r = find(b.dataset.dueOk); if (r) await okToday(r); ui.toast(`${r?.desc || ''}: πληρώθηκε σήμερα ✓`); }));
-  root.querySelector('[data-due-all]')?.addEventListener('click', async (e) => { e.stopPropagation(); const l = getList(); if (!(await ui.confirm(`Πληρώθηκαν σήμερα και τα ${l.length};`, '✓ Ναι, όλα'))) return; for (const r of l) await okToday(r); ui.toast('Μπήκαν στα έξοδα ✓'); });
+  root.querySelectorAll('[data-due-ok]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const r = find(b.dataset.dueOk); if (r) await okToday(r); ui.ok(`${r?.desc || ''}: πληρώθηκε σήμερα ✓`); }));
+  root.querySelector('[data-due-all]')?.addEventListener('click', async (e) => { e.stopPropagation(); const l = getList(); if (!(await ui.confirm(`Πληρώθηκαν σήμερα και τα ${l.length};`, '✓ Ναι, όλα'))) return; for (const r of l) await okToday(r); ui.ok('Μπήκαν στα έξοδα ✓'); });
   root.querySelectorAll('[data-due-skip]').forEach((b) => b.addEventListener('click', async (e) => {
     e.stopPropagation(); const r = find(b.dataset.dueSkip); if (!r) return;
     if (!(await ui.confirm(`${esc(r.desc)}: δεν θα πληρωθεί αυτή τη φορά;`, 'Όχι αυτή τη φορά'))) return; await put(r, { skip: 1 });
@@ -48,7 +48,7 @@ export function bindDue(root, ui, getList) {
           const def = store.records('rec').find((x) => x.id === r.rec);
           if (def) { let n = 0; while (nth(def, n) <= od && n < 20000) n++; const nx = nth(def, n); await RO.fromHere(def, nx, { a, start: nx }); }
         }
-        close(); ui.toast(btn.dataset.ok === 'fwd' ? 'Πληρώθηκε · νέο ποσό και για τα επόμενα ✓' : 'Πληρώθηκε ✓');
+        close(); ui.ok(btn.dataset.ok === 'fwd' ? 'Πληρώθηκε · νέο ποσό και για τα επόμενα ✓' : 'Πληρώθηκε ✓');
       }; });
     });
   }));

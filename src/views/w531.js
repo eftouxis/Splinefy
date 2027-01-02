@@ -97,6 +97,6 @@ export function mount(root, ui) {
     const pain = P.some((x) => res[x.lift]?.feel === 'pain');
     const ch = await W.finish(Object.fromEntries(P.map((x) => [x.lift, { ...res[x.lift], reps: Number(res[x.lift]?.reps) }])), { d: res.d || today(), acc, note: (res.note || '').trim() });
     for (const k of Object.keys(res)) delete res[k]; res.acc = {};
-    ui.toast(`Μπήκε στις Προπονήσεις ✓ · ${pain ? 'με πόνο δεν ανεβαίνουν κιλά — αν συνεχίζει, φυσικοθεραπευτής' : ch.length ? ch.join(' · ') : `επόμενη: Μέρα ${W.session().dayName}`}`, 5500); ui.render();
+    if (pain) ui.toast('Με πόνο δεν ανεβαίνουν κιλά — αν συνεχίζει, φυσικοθεραπευτής', 5500); ui.render();
   });
 }

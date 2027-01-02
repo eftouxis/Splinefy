@@ -443,7 +443,7 @@ export default {
       const g = f.inst.g; const all = store.records('tx').filter((r) => r.inst && r.inst.g === g);
       if (!(await ui.confirm(`Να διαγραφούν και οι ${all.length} δόσεις (${eur(f.inst.total)});`, 'Διαγραφή', false))) return;
       for (const r of all) await store.del(r._sp, r.id, { quiet: true });
-      f = null; ui.toast(`Διαγράφηκαν ${all.length} δόσεις (υπάρχουν στα «Πρόσφατα διαγραμμένα»)`); ui.back();
+      f = null; ui.ok(`Διαγράφηκαν ${all.length} δόσεις (υπάρχουν στα «Πρόσφατα διαγραμμένα»)`); ui.back();
     });
     root.querySelector('[data-cancel]')?.addEventListener('click', () => { f = null; ui.back(); });
     root.querySelectorAll('[data-via]').forEach((c) => c.addEventListener('change', () => { read(); f.via = c.checked ? c.dataset.via : ''; ui.render(); }));
@@ -530,7 +530,7 @@ export default {
         <textarea readonly rows="8" style="width:100%;font-size:12px">${esc(i.text || '')}</textarea>
         <button class="btn" data-copy>Αντιγραφή (για να το στείλεις)</button><button class="btn ghost" data-no>Κλείσιμο</button>`, (el, close) => {
         el.querySelector('[data-no]').onclick = close;
-        el.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(`QR: ${i.qr || '-'}\n${i.text || ''}`); ui.toast('Αντιγράφηκε ✓'); } catch (_) { ui.toast('Δεν έγινε αντιγραφή'); } };
+        el.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(`QR: ${i.qr || '-'}\n${i.text || ''}`); ui.ok('Αντιγράφηκε ✓'); } catch (_) { ui.toast('Δεν έγινε αντιγραφή'); } };
       }); });
     root.querySelector('[data-showtrip]')?.addEventListener('click', () => { read(); f.showTrip = 1; f.moreOpen = 1; ui.render(); });
     root.querySelectorAll('[data-scan]').forEach((inp) => inp.addEventListener('change', async (e) => {
@@ -578,8 +578,8 @@ export default {
         const nOth = f.kind === 'Έξοδο' && f.withOth ? readOth(root) : null; const othJ = (x) => JSON.stringify(x && x.length ? x : null);
         const othCh = f.kind === 'Έξοδο' && othJ(nOth) !== othJ(was.oth);
         const m0 = autoPm(f); const pm = !m0 || (f.pm || '-') === m0 ? null : f.pm || '-'; const pmCh = pm !== (ovr?.pm || null);   // μόνο ό,τι διάλεξε με το χέρι γράφεται
-        if (Math.abs((was.a || 0) - amt) < 0.001 && was.payer === f.payer && was.d === nd && (was.note || '') === (f.note || '').trim() && (was.for || '') === (f.for || '') && !othCh) { if (pmCh) { await store.put(f.sp, f.id, { type: 'recx', pm }); ui.toast('Αποθηκεύτηκε ✓'); } f = null; ui.back(); return; }
-        const onlyThis = async () => { await store.put(f.sp, f.id, { type: 'recx', a: amt, payer: f.payer, for: (f.for || '') !== (def.for || '') ? f.for : null, d: nd !== d ? nd : null, note: f.note?.trim() || null, skip: f.skipped || null, ...(pmCh ? { pm } : {}), ...(othCh ? { oth: othJ(nOth) === othJ(def.oth) ? null : (nOth || []) } : {}) }); f = null; ui.toast('Άλλαξε μόνο αυτή τη φορά ✓'); ui.back(); };
+        if (Math.abs((was.a || 0) - amt) < 0.001 && was.payer === f.payer && was.d === nd && (was.note || '') === (f.note || '').trim() && (was.for || '') === (f.for || '') && !othCh) { if (pmCh) { await store.put(f.sp, f.id, { type: 'recx', pm }); ui.ok('Αποθηκεύτηκε ✓'); } f = null; ui.back(); return; }
+        const onlyThis = async () => { await store.put(f.sp, f.id, { type: 'recx', a: amt, payer: f.payer, for: (f.for || '') !== (def.for || '') ? f.for : null, d: nd !== d ? nd : null, note: f.note?.trim() || null, skip: f.skipped || null, ...(pmCh ? { pm } : {}), ...(othCh ? { oth: othJ(nOth) === othJ(def.oth) ? null : (nOth || []) } : {}) }); f = null; ui.ok('Άλλαξε μόνο αυτή τη φορά ✓'); ui.back(); };
         const ans = await askScope('Αποθήκευση αλλαγής', `${esc(def.name)} · ${dFull(d)}`);
         if (!ans) return;
         if (ans === 'one') return onlyThis();
@@ -592,7 +592,7 @@ export default {
         if (ovr && oid !== f.id) await store.del(f.sp, f.id, { quiet: true });
         if (ovr && oid === f.id) await store.put(f.sp, oid, { type: 'recx', a: null, payer: null, for: null, oth: null, d: null, note: null, skip: null, pm: null, ...keep });
         else if (Object.keys(keep).length) await store.put(f.sp, oid, { type: 'recx', ...keep });
-        f = null; ui.toast(ans === 'fwd' ? 'Άλλαξε από εδώ και πέρα ✓' : 'Άλλαξε σε όλες ✓'); ui.back();
+        f = null; ui.ok(ans === 'fwd' ? 'Άλλαξε από εδώ και πέρα ✓' : 'Άλλαξε σε όλες ✓'); ui.back();
         return;
       }
       if (f.kind !== 'Μεταφορά' && !f.cat) { ui.toast('Διάλεξε κατηγορία'); return; }
@@ -671,9 +671,9 @@ export default {
       if (f.gws && f.gwL && f.kind === 'Έξοδο') { await GW.learn(f.gws, { ...rec, inst: rec.inst || ((f.inst === true || f.inst === 'on') && amt >= 100) }); GW.conf(); }
       if (f.ce && !f.id) { const ce = f.ce; f.ce = null; import('../calexp.js').then((CE) => CE.done(ce)).catch(() => {}); }        // 💶 από συμβάν του ημερολογίου: δεν ξαναρωτάει
       const rxTodo = await hvSave(f, rec, f._txSp, f._txId).catch(() => null);
-      if (f.id) ui.toast('Καταχωρίστηκε ✓');
+      if (f.id) ui.ok('Καταχωρίστηκε ✓');
       const chT = await choreSave(f, chx, rec.d, f._txSp, f._txId).catch(() => null);
-      if (chT) { document.querySelectorAll('.toast:not(.undo)').forEach((t) => t.remove()); ui.toast(chT.text, 5000, chT.undo ? { label: 'Αναίρεση', fn: chT.undo } : null); }
+      if (chT) { document.querySelectorAll('.toast:not(.undo)').forEach((t) => t.remove()); ui.ok(chT.text, 5000, chT.undo ? { label: 'Αναίρεση', fn: chT.undo } : null); }
       if (rxTodo) setTimeout(() => rxSheet(ui, { who: rxTodo.who, text: rxTodo.text, title: '💊 Φάρμακα από τον γιατρό' }), 350);
       if (again) { const kk = KEY[f.kind]; const d = f.d; f = blank(kk); f.kindKey = kk; f.d = d; ui.render(); }
       else { f = null; ui.go('#/'); }
@@ -681,7 +681,7 @@ export default {
     root.querySelector('[data-save]')?.addEventListener('click', () => save(false));
     root.querySelector('[data-saveadd]')?.addEventListener('click', () => save(true));
     root.querySelector('[data-skip]')?.addEventListener('click', async () => {
-      read(); await store.put(f.sp, f.id, { type: 'recx', skip: f.skipped ? null : 1 }); f = null; ui.toast('Αποθηκεύτηκε ✓'); ui.back();
+      read(); await store.put(f.sp, f.id, { type: 'recx', skip: f.skipped ? null : 1 }); f = null; ui.ok('Αποθηκεύτηκε ✓'); ui.back();
     });
     root.querySelector('[data-odel]')?.addEventListener('click', async () => {      // a time of a recurring item: like Monefy
       const [rid, d] = f.id.split('@'); const def = store.state.data[f.sp].recs.get(rid);
@@ -689,7 +689,7 @@ export default {
       if (ans === 'one') await store.batch(() => store.put(f.sp, f.id, { type: 'recx', skip: 1 }), `${def.name} · ${dFull(d)}`);
       else if (ans === 'fwd') await RO.delFrom(def, d);
       else await RO.delAll(def);
-      f = null; ui.toast(ans === 'one' ? 'Διαγράφηκε αυτή η φορά ✓' : ans === 'fwd' ? 'Διαγράφηκε από εδώ και πέρα ✓' : 'Διαγράφηκε ✓'); ui.back();
+      f = null; ui.ok(ans === 'one' ? 'Διαγράφηκε αυτή η φορά ✓' : ans === 'fwd' ? 'Διαγράφηκε από εδώ και πέρα ✓' : 'Διαγράφηκε ✓'); ui.back();
     });
     root.querySelector('[data-del]')?.addEventListener('click', async () => {
       const pay = store.anyRecord(f.sp, f.id), hrs = S.paidVisits(pay);              // 🧸 πληρωμή φύλαξης: μαζί και οι ώρες της, αν θέλει
@@ -698,7 +698,7 @@ export default {
         if (ans === 'one') { await SC.remove(hrs, { ...pay, _sp: f.sp }); f = null; ui.back(); return; }
       } else if (!(await ui.confirm('Διαγραφή αυτής της κίνησης;', 'Διαγραφή'))) return;
       const { sp, id, chd } = f; await store.batch(async () => { await store.del(sp, id); if (chd) await C.unlink(chd); });      // μαζί και το «έγινε» της εργασίας· η «Αναίρεση» τα φέρνει και τα δύο
-      f = null; ui.toast('Διαγράφηκε'); ui.back();
+      f = null; ui.ok('Διαγράφηκε'); ui.back();
     });
   },
 };

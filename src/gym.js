@@ -36,12 +36,6 @@ export const same = (w) => {
   const kt = w.title ? key(w.title) : '', kw = w.wod ? key(w.wod) : '';
   return workouts().filter((x) => x.id !== w.id && x.d <= (w.d || '9999') && ((kt && key(x.title || '') === kt) || (kw.length > 12 && key(x.wod || '') === kw)));
 };
-/** σύγκριση αποτελεσμάτων: >0 = καλύτερο */
-export function better(a, b) {
-  if (a.fmt === 'amrap' && b.fmt === 'amrap') return ((a.rr || 0) * 1000 + (a.rp || 0)) - ((b.rr || 0) * 1000 + (b.rp || 0));
-  if (a.fmt === 'time' && b.fmt === 'time' && a.tm != null && b.tm != null) return (a.capped ? 1e6 : 0) - (b.capped ? 1e6 : 0) || b.tm - a.tm;
-  return 0;
-}
 
 // ---- ρεκόρ ----
 export const KINDS = [['kg', 'Κιλά'], ['time', 'Χρόνος'], ['reps', 'Επαναλήψεις']];
@@ -59,10 +53,5 @@ export function groups() {
   for (const p of prs()) { if (p.v == null) continue; const k = pkey(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
   return [...m].map(([k, l]) => { l.sort((a, b) => (a.d < b.d ? 1 : -1)); const best = l.reduce((x, y) => (beats(y, x) ? y : x)); return { k, l, best, last: l[0] }; })
     .sort((a, b) => (a.last.d < b.last.d ? 1 : -1));
-}
-/** είναι νέο ρεκόρ; (σε σχέση με όσα υπάρχουν, εκτός από τον εαυτό του) */
-export function isBest(p) {
-  const others = prs().filter((x) => x.id !== p.id && x.v != null && pkey(x) === pkey(p));
-  return !others.length ? 'first' : others.every((x) => beats(p, x)) ? 'pr' : '';
 }
 export const names = () => [...new Set([...prs().map((p) => p.name), ...SUGGEST])];

@@ -72,7 +72,7 @@ function histSheet(m, ui) {
     el.querySelector('[data-no]').onclick = close;
     el.querySelectorAll('[data-late]').forEach((a) => { a.onclick = async (e) => {
       e.preventDefault(); close(); const at = Number(a.dataset.late); const when = await askWhen(m, at); if (!when) return;
-      await M.giveLate(m, at, when); ui?.toast(`✓ ${m.name}: δόθηκε ${M.when(when)}`);
+      await M.giveLate(m, at, when); ui?.ok(`✓ ${m.name}: δόθηκε ${M.when(when)}`);
     }; });
   });
 }
@@ -161,7 +161,7 @@ export function bindMeds(root, ui) {
       el.querySelectorAll('[data-x]').forEach((x) => { x.onclick = async () => {
         close(); const k = x.dataset.x;
         if (k === 'skip') { await M.skipDose(m, Number(at)); ui.toast(`${m.name}: παραλείφθηκε η δόση`, 6000, { label: 'Αναίρεση', fn: () => M.unskip(M.all().find((y) => y.id === id), Number(at)) }); }
-        if (k === 'late') { const c = await M.skipLate(m); const nx = M.status(M.all().find((y) => y.id === id) || m).next; ui.toast(`${m.name}: ${c} δόσεις χάθηκαν${nx ? ` — επόμενη ${M.when(nx.at)}` : ''}`); }
+        if (k === 'late') { const c = await M.skipLate(m); const nx = M.status(M.all().find((y) => y.id === id) || m).next; ui.ok(`${m.name}: ${c} δόσεις χάθηκαν${nx ? ` — επόμενη ${M.when(nx.at)}` : ''}`); }
         if (k === 'stop') stopSheet(m, ui);
       }; });
     });
@@ -281,9 +281,9 @@ export function medSheet(ui, m = null, preset = {}) {
     el.querySelector('[data-padd]').onclick = () => { readPh(); phases.push({ days: 2, h: 6 }); redrawPh(); };
     ['startT', 'durN', 'durU', 'until'].forEach((n) => q(n).addEventListener('change', hint));
     el.querySelector('[data-no]').onclick = close;
-    el.querySelector('[data-undo]')?.addEventListener('click', async () => { await M.ungive(m); close(); ui.toast('Αναιρέθηκε η τελευταία δόση'); });
+    el.querySelector('[data-undo]')?.addEventListener('click', async () => { await M.ungive(m); close(); ui.ok('Αναιρέθηκε η τελευταία δόση'); });
     el.querySelector('[data-stop]')?.addEventListener('click', () => { close(); stopSheet(m, ui); });
-    el.querySelector('[data-cont]')?.addEventListener('click', async () => { close(); await M.unstop([m]); ui.toast(`${m.name}: συνεχίζεται`); });
+    el.querySelector('[data-cont]')?.addEventListener('click', async () => { close(); await M.unstop([m]); ui.ok(`${m.name}: συνεχίζεται`); });
     el.querySelector('[data-mhist]')?.addEventListener('click', () => { close(); histSheet(m, ui); });
     el.querySelector('[data-del]')?.addEventListener('click', async () => { if (!(await ui.confirm(`Διαγραφή «${esc(m.name)}»;`, 'Διαγραφή'))) return; await store.del(m._sp, m.id); close(); });
     el.querySelector('[data-ok]').onclick = async () => {
@@ -295,7 +295,7 @@ export function medSheet(ui, m = null, preset = {}) {
         rx: q('rx').value.trim() || null, rxUrl: q('rxUrl').value.trim() || null, ...getNotify() });
       const sp = q('sp')?.value || 'shared';
       if (m && sp !== m._sp) await store.move(m._sp, sp, { ...m, ...v }); else await store.put(sp, m?.id || null, { type: 'med', ...v });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
@@ -333,7 +333,7 @@ export function rxSheet(ui, { who = null, text = '', title = '📋 Φάρμακ�
       const w = getWho(); if (!w) { ui.toast('Για ποιον;'); return; }
       const sp = q('sp')?.value || 'shared'; const f = M.ms(q('from').value) || Date.now(); const n = getNotify();
       await store.putMany(sp, l.map((p) => ({ id: null, set: { type: 'med', ...M.fromRx(p, w, f), ...n } })));
-      close(); ui.toast(`✓ ${l.length} ${l.length === 1 ? 'φάρμακο' : 'φάρμακα'}`);
+      close(); ui.ok(`✓ ${l.length} ${l.length === 1 ? 'φάρμακο' : 'φάρμακα'}`);
     };
   });
 }

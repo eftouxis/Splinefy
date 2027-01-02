@@ -88,17 +88,25 @@ function swipeAway(t) {
   t.addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
+let waitTimer = null, waitEl = null;
+const endWait = () => { clearTimeout(waitTimer); waitEl?.remove(); waitEl = null; };
 export const ui = {
   go: (h) => afterSheet(() => { if (location.hash === h) render(); else location.hash = h; }),
   replace: (h) => afterSheet(() => location.replace(h)),        // αλλάζει σελίδα χωρίς νέα θέση στο ιστορικό
   back: () => afterSheet(() => (history.length > 1 ? history.back() : ui.go('#/'))),
+  /** κάτι δεν πήγε καλά, κάτι λείπει, ή υπάρχει κουμπί (act). Για «έγινε, όλα καλά» → ok() */
   toast(msg, ms = 2200, act = null) {
-    if (!act && document.querySelector('.toast.undo') && /διαγράφ|σβήστηκε/i.test(msg)) return;     // the «Αναίρεση» message already says it
+    endWait();
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     if (act) { const b = document.createElement('button'); b.textContent = act.label; b.style.cssText = 'margin-left:12px;background:none;border:0;color:inherit;text-decoration:underline;font-weight:700'; b.onclick = () => { t.remove(); act.fn(); }; t.appendChild(b); }
     swipeAway(t); document.body.appendChild(t);
     setTimeout(() => t.remove(), ms);
+    return t;
   },
+  /** όλα πήγαν καλά: δεν λέει τίποτα, εκτός αν υπάρχει κουμπί («Αναίρεση») */
+  ok(msg, ms, act = null) { endWait(); if (act) ui.toast(msg, ms, act); },
+  /** δουλειά που ίσως αργήσει: φαίνεται μόνο αν δεν τελειώσει σε 1,5΄΄, και φεύγει με το επόμενο ok() ή toast() */
+  wait(msg) { endWait(); waitTimer = setTimeout(() => { waitEl = ui.toast(msg, 30000); }, 1500); },
   confirm(text, okLabel = 'Ναι', danger = true, noLabel = 'Άκυρο') {
     return new Promise((res) => {
       const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg._close = () => { bg.remove(); res(false); }; sheetHistory(bg);
@@ -117,14 +125,14 @@ export const ui = {
 // after every delete: «Διαγράφηκε … Αναίρεση» for 10 seconds (one message for a group of deletes)
 const UNDO_MS = 10000;
 store.onDeleted((g) => {
-  document.querySelectorAll('.toast').forEach((x) => { if (x.classList.contains('undo') || /διαγράφ|σβήστηκε/i.test(x.textContent)) x.remove(); });
+  document.querySelectorAll('.toast').forEach((x) => { if (x.classList.contains('undo')) x.remove(); });
   const t = document.createElement('div'); t.className = 'toast undo';
   t.style.cssText = 'display:flex;align-items:center;gap:12px;z-index:60;width:min(90vw,420px)';
   const m = document.createElement('span'); m.style.cssText = 'flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical';
   m.textContent = `Διαγράφηκε: ${TR.title(g)}`;
   const b = document.createElement('button'); b.textContent = 'Αναίρεση'; b.dataset.undo = '';
   b.style.cssText = 'background:none;border:0;color:inherit;text-decoration:underline;font-weight:700;font-size:inherit;padding:4px 0;white-space:nowrap';
-  b.onclick = async () => { t.remove(); if (await tr(null, () => store.restore(store.trashOf(g)))) ui.toast('Επανήλθε ✓'); };
+  b.onclick = async () => { t.remove(); await tr(null, () => store.restore(store.trashOf(g))); };
   t.append(m, b); swipeAway(t); document.body.appendChild(t);
   setTimeout(() => t.remove(), UNDO_MS);
 });
@@ -217,7 +225,7 @@ function calPrefetch() {
 async function syncNow(manual = false) {
   if (!store.state.user) return;
   if (!CONFIG.devServer && !(await sync.signedIn())) { syncState.fresh = true; native.update(); if (manual) ui.go('#/settings'); return; }
-  if (syncState.busy) { if (manual) ui.toast('Συγχρονίζει ήδη…'); return; }        // όχι δύο συγχρονισμοί μαζί
+  if (syncState.busy) return;        // όχι δύο συγχρονισμοί μαζί
   clearTimeout(syncTimer); syncTimer = null;
   syncState.busy = true; syncState.since = Date.now(); syncState.err = ''; refreshSyncBadge();
   setTimeout(refreshSyncBadge, 12500);                                              // αν αργεί, φαίνεται τι κάνει
@@ -231,7 +239,7 @@ async function syncNow(manual = false) {
       if (!syncState.fresh) native.update();             // ειδοποιήσεις / widgets από τα αποθηκευμένα
       idle(); return;
     }
-    if (r.held) { heldNow = true; whenFree(); if (!syncState.fresh) native.update(); if (manual) ui.toast('Ήρθαν αλλαγές· μπαίνουν μόλις κλείσεις τη φόρμα', 3000); if (!r.errors.length) { syncState.err = ''; syncState.signin = false; idle(); return; } }
+    if (r.held) { heldNow = true; whenFree(); if (!syncState.fresh) native.update(); if (!r.errors.length) { syncState.err = ''; syncState.signin = false; idle(); return; } }
     syncState.last = Date.now(); syncState.err = r.errors.join(' · '); syncState.signin = !!r.signin;
     if (r.signin && !sync.offline() && (manual || document.visibilityState === 'visible')) {
       // Microsoft lets a web app keep a sign-in for 24 hours only; renew it by itself (the Microsoft account is remembered, so usually no password)
@@ -239,7 +247,7 @@ async function syncNow(manual = false) {
       const last = Number((await store.kv.get('silentAt')) || 0); const busy = /#\/(add|edit)/.test(location.hash) || document.querySelector('.sheet-bg');
       if (!busy && Date.now() - last > 30 * 60000) { await store.kv.set('silentAt', Date.now()); idle(); sync.signIn(true).catch(() => {}); return; }
     }
-    if (manual) ui.toast(r.errors.length ? 'Πρόβλημα στον συγχρονισμό' : `Συγχρονίστηκε ✓ (${r.up}↑ ${r.down}↓)`);
+    if (manual && r.errors.length) ui.toast('Πρόβλημα στον συγχρονισμό');
   } catch (e) { syncState.err = e.message; }
   syncState.busy = false; syncState.msg = ''; refreshSyncBadge();
   if (!syncState.err) { document.body.classList.remove('synced'); void document.body.offsetWidth; document.body.classList.add('synced'); setTimeout(() => document.body.classList.remove('synced'), 1900); }   // «έγινε»: δες RING
@@ -279,7 +287,7 @@ async function start() {
     if (W.complete(n) && (await W.save(n))) { location.reload(); return; }
     prefill(n);
   }
-  try { if (await sync.handleRedirect()) setTimeout(() => ui.toast('Συνδέθηκες στο OneDrive ✓'), 300); }
+  try { await sync.handleRedirect(); }
   catch (e) { setTimeout(() => ui.toast('Σύνδεση: ' + e.message, 4000), 300); }
   await store.init(); if (!W.ready) store.state.user = null;      // πρώτα τα ονόματα: ούτε σελίδες ούτε συγχρονισμός χωρίς αυτά
   syncState.last = (await store.kv.get('lastSync')) || 0;

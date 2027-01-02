@@ -79,7 +79,7 @@ export function tripSheet(ui, x, after) {
         const ex = T.untaggedIn(start, end);
         if (ex.length && await ui.confirm(`Υπάρχουν ήδη ${ex.length} έξοδα από ${dFull(start)} έως ${dFull(end)} χωρίς ταξίδι (σύνολο ${eur(ex.reduce((s, r) => s + (r.a || 0), 0))}). Να μπουν στο «${esc(name)}»;`, 'Ναι, να μπουν', false)) await tagAll(ex, name);
       }
-      ui.toast('Αποθηκεύτηκε ✓');
+      ui.ok('Αποθηκεύτηκε ✓');
       if (after) after(name); else ui.go(`#/trips/${encodeURIComponent(name)}`);
     };
     el.querySelector('[data-del]')?.addEventListener('click', async () => {

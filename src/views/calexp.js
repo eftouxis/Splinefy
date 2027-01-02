@@ -16,7 +16,7 @@ export const payRow = (x) => `<div class="item" style="display:block">
 export function bindPay(root, ui) {
   const find = (k) => CE.pending().find((x) => x.k === k) || (() => { const e = CE.findKey(k); return e ? { e, k } : null; })();
   root.querySelectorAll('[data-cepay]').forEach((b) => b.addEventListener('click', () => { const x = find(b.dataset.cepay); if (x) ui.go(CE.formHash(x, b.dataset.p)); }));
-  root.querySelectorAll('[data-cedone]').forEach((b) => b.addEventListener('click', async () => { await CE.done(b.dataset.cedone); ui.toast('Εντάξει — δεν θα ρωτήσει ξανά γι᾽ αυτό'); ui.render(); }));
+  root.querySelectorAll('[data-cedone]').forEach((b) => b.addEventListener('click', async () => { await CE.done(b.dataset.cedone); ui.ok('Εντάξει — δεν θα ρωτήσει ξανά γι᾽ αυτό'); ui.render(); }));
 }
 /** κάρτα στην αρχική: ό,τι ήρθε η ώρα του και δεν έχει καταχωρηθεί */
 export function homeCard() {
@@ -54,14 +54,14 @@ export default {
     const s = params[0] || '';
     if (s.startsWith('no/')) { const { k, ok } = readLink(s.slice(3)); const e = CE.findKey(k);
       if (!ok) { ui.go('#/calexp'); if (e) setTimeout(async () => { if (await ui.confirm(`«${esc(X.title(e))}»: χωρίς καταχώρηση εξόδου αυτή τη φορά;`, 'Ναι', false)) { await CE.done(k); ui.render(); } }, 300); return; }
-      CE.done(k).then(() => { ui.toast('Εντάξει, αυτή τη φορά χωρίς καταχώρηση'); ui.go('#/calexp'); }); return; }
+      CE.done(k).then(() => { ui.ok('Εντάξει, αυτή τη φορά χωρίς καταχώρηση'); ui.go('#/calexp'); }); return; }
     bindPay(root, ui);
     root.querySelectorAll('[data-cecal]').forEach((cb) => cb.addEventListener('change', async () => {
       const ids = [...root.querySelectorAll('[data-cecal]:checked')].map((x) => x.dataset.cecal); await CE.setCals(ids); ui.render(); import('../native.js').then((n) => n.update()).catch(() => {});
     }));
     const all = () => { const u = CE.upcoming(60); return [...u.yes, ...u.other]; };
-    root.querySelectorAll('[data-no]').forEach((b) => b.addEventListener('click', async () => { const x = all().find((y) => y.k === b.dataset.no); if (!x) return; await CE.mark(x.e, false); ui.toast(`«${X.title(x.e)}»: δεν είναι έξοδο`); ui.render(); }));
-    root.querySelectorAll('[data-yes]').forEach((b) => b.addEventListener('click', async () => { const x = all().find((y) => y.k === b.dataset.yes); if (!x) return; await CE.mark(x.e, true); ui.toast(`«${X.title(x.e)}»: έξοδο ✓`); ui.render(); }));
+    root.querySelectorAll('[data-no]').forEach((b) => b.addEventListener('click', async () => { const x = all().find((y) => y.k === b.dataset.no); if (!x) return; await CE.mark(x.e, false); ui.ok(`«${X.title(x.e)}»: δεν είναι έξοδο`); ui.render(); }));
+    root.querySelectorAll('[data-yes]').forEach((b) => b.addEventListener('click', async () => { const x = all().find((y) => y.k === b.dataset.yes); if (!x) return; await CE.mark(x.e, true); ui.ok(`«${X.title(x.e)}»: έξοδο ✓`); ui.render(); }));
     root.querySelectorAll('[data-unno]').forEach((b) => b.addEventListener('click', async () => { await CE.unNo(b.dataset.unno); ui.render(); }));
     if (X.ready() && !loading) {
       const t = today(), to = addDays(t, 60);

@@ -113,9 +113,9 @@ const home = {
   },
   mount(root, p, ui) {
     bindCommon(root, ui);
-    root.querySelectorAll('[data-rok]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); await store.put(O.OSP, b.dataset.rok, { rpend: null, rdone: today() }); ui.toast('Η απόδειξη βγήκε από την αναμονή ✓'); }));
+    root.querySelectorAll('[data-rok]').forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); await store.put(O.OSP, b.dataset.rok, { rpend: null, rdone: today() }); ui.ok('Η απόδειξη βγήκε από την αναμονή ✓'); }));
     bindDue(root, ui, O.recDue);
-    root.querySelector('[data-rall]')?.addEventListener('click', async () => { const ids = O.pendingReceipts().map((r) => r.id); if (!(await ui.confirm(`Κόπηκαν και οι ${ids.length} αποδείξεις;`, 'Ναι, όλες'))) return; for (const id of ids) await store.put(O.OSP, id, { rpend: null, rdone: today() }); ui.toast('Έγινε ✓'); });
+    root.querySelector('[data-rall]')?.addEventListener('click', async () => { const ids = O.pendingReceipts().map((r) => r.id); if (!(await ui.confirm(`Κόπηκαν και οι ${ids.length} αποδείξεις;`, 'Ναι, όλες'))) return; for (const id of ids) await store.put(O.OSP, id, { rpend: null, rdone: today() }); ui.ok('Έγινε ✓'); });
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { monthOff = Math.min(0, monthOff + Number(b.dataset.m)); ui.render(); }));
     const fi = root.querySelector('[name=find]'), box = root.querySelector('[data-ac]');
     const showF = () => { const q = norm(fi.value).trim(); if (!q) { box.hidden = true; return; }
@@ -144,7 +144,7 @@ function salarySheet(ui) {
     el.querySelector('[data-ok]').onclick = async () => {
       const a = parseAmount(el.querySelector('[name=a]').value); if (!a) { ui.toast('Γράψε ποσό'); return; }
       await store.put(O.OSP, null, { type: 'rec', name: O.SAL_NAME, a, cat: 'Μισθός', kind: 'Έσοδο', payer: PB, for: '', unit: 'm', every: 1, start: el.querySelector('[name=start]').value || today(), salary: 1 });
-      close(); ui.toast('Ο μισθός μπήκε ✓');
+      close(); ui.ok('Ο μισθός μπήκε ✓');
     };
   });
 }
@@ -243,7 +243,7 @@ function mergeSheet(ui, from) {
 const MOVED = new Map();
 async function moveClient(ui, from, to, ask) {
   if (ask && !(await ui.confirm(`Ένωση: όλα του πελάτη «${esc(from)}» πάνε στον «${esc(to)}». Δεν αναιρείται.`, 'Ένωση'))) return false;
-  await O.renameClient(from, to); MOVED.delete(to); if (from !== to) MOVED.set(from, to); ui.toast(ask ? 'Ενώθηκαν ✓' : 'Αποθηκεύτηκε ✓'); ui.render(); return true;
+  await O.renameClient(from, to); MOVED.delete(to); if (from !== to) MOVED.set(from, to); ui.ok(ask ? 'Ενώθηκαν ✓' : 'Αποθηκεύτηκε ✓'); ui.render(); return true;
 }
 const nowName = (n) => { for (let i = 0; i < 20 && MOVED.has(n); i++) n = MOVED.get(n); return n; };
 /** a client's card: name, phone, e-mail, note (a new name goes to all the past payments too) */
@@ -266,7 +266,7 @@ function clientSheet(ui, c, name = '', page = false) {
       const v = (k) => el.querySelector(`[name=${k}]`).value.trim() || null; const nm = v('name'); if (!nm) return;
       const old = page ? name : c?.name, ren = old && nm !== old;
       const other = O.clKey(nm) !== O.clKey(old || '') && (O.clientCard(nm) || O.clientPays(nm).length);
-      if (!old && O.clientCard(nm)) { close(); ui.toast('Υπάρχει ήδη ✓'); ui.go(`#/office/c/${encodeURIComponent(nm)}`); return; }
+      if (!old && O.clientCard(nm)) { close(); ui.toast('Υπάρχει ήδη'); ui.go(`#/office/c/${encodeURIComponent(nm)}`); return; }
       const card = c || (old ? O.clientCard(old) : null);
       await store.put(O.OSP, card?.id || null, { type: 'ocl', name: ren && card ? card.name : ren ? old : nm, phone: v('phone'), email: v('email'), note: v('note'), src: v('src'), srcWho: v('src') && v('src') !== 'Συνεργαζόμενος χώρος' ? v('srcWho') : null, srcPart: v('src') === 'Συνεργαζόμενος χώρος' ? await resolvePart(v('srcPart'), v('srcPartN')) : null }); close();
       if (ren) await moveClient(ui, old, nm, !!other);
@@ -311,7 +311,7 @@ function partnerSheet(ui, p) {
       const dsc = (parseAmount(el.querySelector('[name=disc]').value.replace('%', ''), true) || 0) / 100;
       if (p && pct !== (p.pct || 0)) await O.freezeFees(p.id);
       await store.put(p?._sp || O.OSP, p?.id || null, { type: 'opart', name, pct, disc: dsc || null, active: el.querySelector('[name=active]').checked });
-      close(); ui.toast('Αποθηκεύτηκε ✓');
+      close(); ui.ok('Αποθηκεύτηκε ✓');
     };
   });
 }
